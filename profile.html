@@ -1,0 +1,3297 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Character Profile Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Be+Vietnam+Pro:wght@400;600;700&family=Comfortaa:wght@500;700&family=Dancing+Script:wght@600;700&family=EB+Garamond:wght@500;700&family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Lora:wght@500;700&family=Mali:wght@500;700&family=Merriweather:wght@400;700&family=Nunito:wght@500;700&family=Pacifico&family=Patrick+Hand&family=Playfair+Display:wght@500;700&family=Quicksand:wght@500;600;700&family=Roboto+Slab:wght@500;700&display=swap" rel="stylesheet" />
+  <!-- Thư viện Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      /* Bảng màu Ảnh 1 - Trang Tạo */
+      --c-bg: #f2c69e;
+      --c-border: #5a463b;
+      --c-yellow: #fdf0b8;
+      --c-pink: #fbe3e4;
+      --c-blue: #d6eef8;
+      --c-tag-orange: #f4b68c;
+      --c-tag-blue: #b8d8eb;
+      --c-tag-pink: #f8cdcf;
+      --c-white: #fffdf9;
+
+      /* Bảng màu Ảnh 2 - Trang Xem */
+      --v-bg: #2a3343;
+      --v-card: #f1ebe1;
+      --v-shadow: #7a86c2;
+      --v-border: #434d63;
+      --v-text: #2c3545;
+      --v-sub: #6c7486;
+
+      /* Màu thẻ hồ sơ bên trong (dịu mắt, đồng bộ) */
+      --g1-bg: #f5ebd1;
+      --g1-border: #d5cebf;
+      --g1-tape: #7a86c2;
+      --v-card-inner: #e9e3d5;
+      --v-sub-bg: #e2dbcc;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body, *, input, textarea, select, button, h1, h2, h3, h4, p, span, div {
+      font-family: var(--char-font, 'Quicksand', sans-serif) !important;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ================= TRANG TẠO (ẢNH 1) ================= */
+    body.creator-mode {
+      background-color: var(--c-bg);
+      color: var(--c-border);
+      padding: 20px 14px 60px;
+    }
+
+    .creator-container {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .cute-card {
+      border: 2px solid var(--c-border);
+      border-radius: 22px;
+      padding: 20px 18px;
+      box-shadow: 0 4px 0 rgba(90, 70, 59, 0.12);
+    }
+
+    .card-yellow { background: var(--c-yellow); }
+    .card-pink { background: var(--c-pink); }
+    .card-blue { background: var(--c-blue); }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .card-title-wrap { display: flex; align-items: center; gap: 12px; }
+
+    .radio-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid var(--c-border);
+      background: var(--c-white);
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 600;
+      margin: 0;
+      color: var(--c-border);
+    }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border: 1.8px solid var(--c-border);
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: var(--c-tag-orange);
+    }
+
+    .tag-pill.blue { background: var(--c-tag-blue); }
+    .tag-pill.pink { background: var(--c-tag-pink); }
+
+    .avatar-row {
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .avatar-box {
+      width: 132px;
+      height: 132px;
+      border: 2px solid var(--c-border);
+      border-radius: 20px;
+      background: var(--c-white);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .avatar-box img { width: 100%; height: 100%; object-fit: cover; }
+
+    .avatar-placeholder {
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 8px;
+      color: #8b7365;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 5px; }
+    .field-group.full { grid-column: 1 / -1; }
+    .field-label { font-size: 0.84rem; font-weight: 700; color: var(--c-border); }
+
+    .cute-input, .cute-textarea, .cute-select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.8px solid var(--c-border);
+      border-radius: 12px;
+      background: var(--c-white);
+      color: var(--c-border);
+      font-family: 'Quicksand', sans-serif;
+      font-size: 0.94rem;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .cute-textarea { min-height: 76px; resize: vertical; }
+
+    .cute-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border: 2px solid var(--c-border);
+      border-radius: 12px;
+      background: var(--c-white);
+      color: var(--c-border);
+      font-family: 'Quicksand', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cute-btn:disabled { opacity: 0.55; cursor: wait; }
+    .cute-btn.primary { background: #f8cdcf; }
+    .cute-btn.accent { background: #f4b68c; }
+    .cute-btn.blue { background: #b8d8eb; }
+    .cute-btn.danger { background: #ffb8b8; padding: 6px 10px; font-size: 0.82rem; }
+    .cute-btn.sm { padding: 6px 12px; font-size: 0.84rem; }
+
+    .custom-field-item {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr auto;
+      gap: 10px;
+      align-items: center;
+      background: rgba(255, 253, 249, 0.7);
+      padding: 10px;
+      border-radius: 14px;
+      border: 1.6px dashed var(--c-border);
+      margin-top: 10px;
+    }
+
+    .section-config-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .section-config-item {
+      background: rgba(255, 253, 249, 0.82);
+      border: 1.8px solid var(--c-border);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .thumb-upload {
+      width: 72px;
+      height: 72px;
+      border: 1.8px solid var(--c-border);
+      border-radius: 14px;
+      background: #fff;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 0.72rem;
+      text-align: center;
+      font-weight: 700;
+      color: #8b7365;
+    }
+
+    .thumb-upload img { width: 100%; height: 100%; object-fit: cover; }
+
+    .npc-item {
+      background: rgba(255, 253, 249, 0.86);
+      border: 1.8px solid var(--c-border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .npc-top { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+
+    .rel-preview-box {
+      margin-top: 14px;
+      background: var(--c-white);
+      border: 2px solid var(--c-border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .rel-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: #fffaf2;
+      border-radius: 12px;
+      border: 1.5px solid #e2d1c3;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .ai-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .ai-summary-box {
+      border: 1.6px solid var(--c-border);
+      border-radius: 12px;
+      padding: 10px;
+      background: #fff;
+      font-size: 0.86rem;
+    }
+
+    .ai-summary-box h4 { margin: 0 0 6px; font-size: 0.9rem; color: var(--c-border); }
+
+    .share-result {
+      margin-top: 14px;
+      padding: 14px;
+      background: #fff;
+      border: 2px solid var(--c-border);
+      border-radius: 16px;
+    }
+
+    .share-link-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+    .saved-char-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .saved-char-card {
+      background: #fff;
+      border: 1.8px solid var(--c-border);
+      border-radius: 16px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .saved-char-head { display: flex; align-items: center; gap: 10px; }
+    .saved-char-head img {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1.5px solid var(--c-border);
+      object-fit: cover;
+      background: #fdf0b8;
+    }
+
+    /* ================= TRANG XEM (ẢNH 2) ================= */
+    body.viewer-mode {
+      background-color: var(--v-bg);
+      color: var(--v-text);
+      padding: 22px 16px 50px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .viewer-wrapper { max-width: 820px; margin: 0 auto; position: relative; z-index: 2; }
+
+    .viewer-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #f4efe6;
+      font-size: 0.9rem;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+      padding: 0 6px;
+      font-weight: 600;
+    }
+
+    .v-card {
+      background: var(--v-card);
+      border: 2px solid var(--v-border);
+      border-radius: 28px;
+      box-shadow: 0 11px 0 var(--v-shadow);
+      padding: 22px 24px;
+      margin-bottom: 28px;
+    }
+
+    .v-player-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.95fr;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .v-playlist-line {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: var(--v-sub);
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .v-playlist-line::after {
+      content: "";
+      flex: 1;
+      height: 1.5px;
+      background: #8f96a8;
+    }
+
+    .v-char-name {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 2.35rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--v-text);
+      margin: 0 0 4px;
+      line-height: 1.08;
+      word-break: break-word;
+    }
+
+    .v-char-sub {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.92rem;
+      text-transform: uppercase;
+      color: #4f576a;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .v-progress-bar {
+      width: 100%;
+      height: 3px;
+      background: #8c93a5;
+      border-radius: 99px;
+      position: relative;
+      margin: 12px 0 16px;
+      cursor: pointer;
+    }
+
+    .v-progress-fill {
+      height: 100%;
+      width: 35%;
+      background: var(--v-shadow);
+      border-radius: 99px;
+      position: relative;
+    }
+
+    .v-progress-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--v-shadow);
+      position: absolute;
+      right: -5px;
+      top: -4px;
+    }
+
+    .v-controls { display: flex; align-items: center; justify-content: space-around; padding-top: 4px; }
+
+    .v-ctrl-btn {
+      background: transparent;
+      border: none;
+      color: #5b6478;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      border-radius: 50%;
+    }
+
+    .v-play-circle {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1.8px solid #5b6478;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .v-banner-box {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 20px;
+      border: 1.8px solid #5b6478;
+      overflow: hidden;
+      background: #cfdcf2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .v-banner-box img { width: 100%; height: 100%; object-fit: cover; }
+
+    .v-menu-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      padding: 4px 2px;
+    }
+
+    .v-menu-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 18px;
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+
+    .v-menu-item:hover { background: rgba(122, 134, 194, 0.12); transform: translateY(-2px); }
+
+    .v-item-thumb {
+      width: 78px;
+      height: 78px;
+      border-radius: 16px;
+      border: 1.8px solid #5b6478;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: #dce5f7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+    }
+
+    .v-item-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .v-item-info { flex: 1; min-width: 0; }
+    .v-item-title {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.06rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--v-text);
+      margin: 0 0 3px;
+      word-break: break-word;
+    }
+    .v-item-caption { font-size: 0.84rem; color: var(--v-sub); font-weight: 600; margin: 0; line-height: 1.3; word-break: break-word; }
+    .v-item-heart { color: var(--v-shadow); flex-shrink: 0; font-size: 1.15rem; }
+
+    .v-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(25, 31, 43, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .v-modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 86vh;
+      background: var(--v-card);
+      border: 2.2px solid var(--v-border);
+      border-radius: 26px;
+      box-shadow: 0 10px 0 var(--v-shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .v-modal-head {
+      padding: 16px 20px;
+      border-bottom: 1.5px solid #d5cebf;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .v-modal-head h3 { margin: 0; font-family: 'Fredoka', sans-serif; font-size: 1.3rem; text-transform: uppercase; color: var(--v-text); }
+
+    .v-modal-close {
+      background: var(--v-shadow);
+      color: #fff;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .v-modal-body { padding: 18px 20px; overflow-y: auto; color: var(--v-text); line-height: 1.55; }
+
+    .v-info-row {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px dashed #d3cbbd;
+      font-size: 0.95rem;
+    }
+
+    .v-info-key { font-weight: 700; color: #4f5a73; }
+
+    .v-npc-card {
+      background: #faf6ef;
+      border: 1.6px solid #7d869c;
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      gap: 14px;
+      margin-bottom: 12px;
+      align-items: flex-start;
+    }
+
+    .v-npc-card img {
+      width: 68px;
+      height: 68px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 1.5px solid #5b6478;
+      flex-shrink: 0;
+      background: #dce5f7;
+    }
+
+    .music-toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--v-card);
+      color: var(--v-text);
+      border: 2px solid var(--v-border);
+      box-shadow: 0 5px 0 var(--v-shadow);
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      z-index: 90;
+      cursor: pointer;
+    }
+
+    .sparkle { display: none !important; }
+
+    /* Đĩa nhạc xoay bên dưới ảnh */
+    @keyframes spinDisc { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .v-mini-disc-bar {
+      margin-top: 10px;
+      background: #faf6ef;
+      border: 1.8px solid #5b6478;
+      border-radius: 16px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .v-disc {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #f1ebe1 18%, #2c3545 20%, #434d63 45%, #2c3545 65%, #7a86c2 100%);
+      border: 2px solid #2c3545;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .v-disc.spinning { animation: spinDisc 4s linear infinite; }
+    .v-disc-center { width: 10px; height: 10px; border-radius: 50%; background: #f1ebe1; border: 1.5px solid #2c3545; }
+
+    /* Giao diện Hồ Sơ kiểu Ảnh 1 (Gizmo) */
+    .g1-wrap {
+      background: var(--g1-bg);
+      border-radius: 20px;
+      padding: 22px 14px 16px;
+      position: relative;
+    }
+    .g1-card {
+      background: #fffdf8;
+      border-radius: 22px;
+      padding: 18px 16px;
+      position: relative;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+      border: 1.8px solid var(--g1-border);
+    }
+    .g1-tape {
+      width: 48px;
+      height: 16px;
+      background: var(--g1-tape);
+      border-radius: 4px;
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .g1-stamp { display: none !important; }
+    .g1-top { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+    .g1-avatar {
+      width: 82px;
+      height: 94px;
+      border-radius: 18px;
+      background: #faf3e0;
+      border: 2px solid #e5d7bd;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .g1-name { font-family: 'Fredoka', sans-serif; font-size: 1.45rem; font-weight: 700; color: #3d352e; margin: 0; }
+    .g1-sub { font-size: 0.85rem; color: #8c7f70; font-weight: 600; margin-top: 2px; }
+    .g1-row {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 8px;
+      padding: 6px 0;
+      font-size: 0.9rem;
+      align-items: center;
+    }
+    .g1-label { font-size: 0.76rem; font-weight: 700; color: #9c8f7e; text-transform: uppercase; letter-spacing: 0.6px; }
+    .g1-val { font-weight: 700; color: #3d352e; }
+    .g1-stats { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 0 4px; font-size: 0.84rem; color: #7a6e60; font-weight: 600; }
+    .g1-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f6efe0;
+      border-radius: 14px;
+      padding: 4px;
+      margin-top: 12px;
+      gap: 4px;
+    }
+    .g1-tab-btn {
+      border: none;
+      background: transparent;
+      padding: 8px;
+      border-radius: 11px;
+      font-family: 'Quicksand', sans-serif;
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: #8c7f70;
+      cursor: pointer;
+    }
+    .g1-tab-btn.active { background: #fff; color: #3d352e; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    .g1-streak {
+      margin-top: 12px;
+      background: #fffdf8;
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1.5px solid #eadec6;
+    }
+
+    /* Giao diện Lưới NPC kiểu Ảnh 2 (Pet Grid) */
+    .g2-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      background: #fff8ee;
+      padding: 12px;
+      border-radius: 18px;
+      border: 1.5px solid #e6d5bc;
+    }
+    .g2-card {
+      background: #fff;
+      border: 1.8px solid #f0dec2;
+      border-radius: 16px;
+      padding: 10px 8px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.15s ease;
+    }
+    .g2-card:hover { transform: translateY(-2px); border-color: #f3a64b; }
+    .g2-badge { position: absolute; top: 6px; left: 8px; font-size: 0.72rem; font-weight: 700; color: #e29537; }
+    .g2-avatar {
+      width: 96px;
+      height: 96px;
+      border-radius: 18px;
+      object-fit: cover;
+      margin: 10px auto 8px;
+      display: block;
+      background: #fdf0b8;
+      border: 2px solid #5b6478;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+    }
+    .g2-lv {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      background: #e5f1ff;
+      color: #4678b2;
+      padding: 2px 7px;
+      border-radius: 8px;
+      margin-bottom: 3px;
+    }
+    .g2-name { font-weight: 700; font-size: 0.86rem; color: #3d352e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .g2-btn {
+      margin-top: 6px;
+      background: linear-gradient(180deg, #ffbe55, #f59b23);
+      color: #fff;
+      border: none;
+      border-radius: 99px;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 680px) {
+      .form-grid, .custom-field-item, .ai-summary-grid, .v-player-grid, .v-menu-grid { grid-template-columns: 1fr; }
+      .v-banner-box { order: -1; }
+      .v-char-name { font-size: 1.8rem; }
+      .v-info-row { grid-template-columns: 1fr; gap: 2px; }
+      .v-card { padding: 18px 16px; border-radius: 24px; }
+      .g2-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  /* Thu gọn các mục bên Trang Tạo */
+    .acc-header { cursor: pointer; user-select: none; margin-bottom: 0 !important; }
+    .acc-body { margin-top: 16px; }
+    .acc-body.collapsed { display: none; }
+    .acc-arrow { font-size: 0.9rem; font-weight: 700; transition: transform 0.2s; }
+    .acc-header.open .acc-arrow { transform: rotate(180deg); }
+
+    /* Nhãn mục có Icon AI + nút cộng */
+    .label-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .label-left { display: inline-flex; align-items: center; gap: 6px; }
+    .field-ai-icon {
+      width: 24px; height: 24px; border-radius: 8px; object-fit: cover;
+      border: 1.5px solid #d9c7ab; background: #fff; flex-shrink: 0;
+      vertical-align: middle; box-shadow: 0 1px 4px rgba(90, 70, 59, 0.12);
+    }
+    .ai-plus-btn {
+      width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--c-border);
+      background: #fff; color: var(--c-border); font-weight: 700; font-size: 0.85rem;
+      line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .ai-plus-btn:hover { background: #f8cdcf; }
+
+    /* Công tắc chế độ Chủ web / Khách xem ở đầu Trang Xem */
+    .owner-switch-bar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      background: rgba(241, 235, 225, 0.95); border: 2px solid var(--v-border);
+      border-radius: 18px; padding: 8px 14px; margin-bottom: 14px;
+      box-shadow: 0 5px 0 var(--v-shadow);
+    }
+    .switch-pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
+      border-radius: 99px; border: 1.8px solid var(--v-border); background: #fff;
+      font-weight: 700; font-size: 0.84rem; cursor: pointer; color: var(--v-text);
+    }
+    .switch-pill.active { background: #7a86c2; color: #fff; }
+
+    /* Full màn hình khi xem các mục */
+    #vModalBackdrop { padding: 0; }
+    #vModalBackdrop .v-modal {
+      width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh;
+      border-radius: 0; border: none; box-shadow: none;
+    }
+    #vModalBackdrop .v-modal-body { max-width: 820px; width: 100%; margin: 0 auto; }
+
+    /* Công tắc gạt nhỏ dưới từng mục */
+    .mini-switch-wrap {
+      display: inline-flex; align-items: center; gap: 8px; margin-top: 6px;
+      font-size: 0.8rem; font-weight: 700; color: var(--c-border); cursor: pointer;
+    }
+    .mini-switch {
+      width: 38px; height: 21px; background: #d6c5b3; border-radius: 99px;
+      border: 1.6px solid var(--c-border); position: relative; transition: background 0.2s;
+    }
+    .mini-switch::after {
+      content: ""; width: 15px; height: 15px; border-radius: 50%; background: #fff;
+      border: 1.5px solid var(--c-border); position: absolute; top: 1px; left: 1px; transition: transform 0.2s;
+    }
+    .mini-switch.on { background: #f4b68c; }
+    .mini-switch.on::after { transform: translateX(17px); }
+
+    /* Nút mũi tên xinh chuyển mục */
+    .nav-arrow-btn {
+      background: #fff; border: 1.8px solid var(--v-border); color: var(--v-text);
+      width: 34px; height: 34px; border-radius: 50%; font-weight: 700; font-size: 1rem;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+
+    /* Full màn hình khi xem các mục */
+    #vModalBackdrop { padding: 0; }
+    #vModalBackdrop .v-modal {
+      width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh;
+      border-radius: 0; border: none; box-shadow: none;
+    }
+    #vModalBackdrop .v-modal-body { max-width: 820px; width: 100%; margin: 0 auto; }
+
+    /* Công tắc gạt nhỏ dưới từng mục */
+    .mini-switch-wrap {
+      display: inline-flex; align-items: center; gap: 8px; margin-top: 6px;
+      font-size: 0.8rem; font-weight: 700; color: var(--c-border); cursor: pointer;
+    }
+    .mini-switch {
+      width: 38px; height: 21px; background: #d6c5b3; border-radius: 99px;
+      border: 1.6px solid var(--c-border); position: relative; transition: background 0.2s;
+    }
+    .mini-switch::after {
+      content: ""; width: 15px; height: 15px; border-radius: 50%; background: #fff;
+      border: 1.5px solid var(--c-border); position: absolute; top: 1px; left: 1px; transition: transform 0.2s;
+    }
+    .mini-switch.on { background: #f4b68c; }
+    .mini-switch.on::after { transform: translateX(17px); }
+
+    /* Nút mũi tên xinh chuyển mục */
+    .nav-arrow-btn {
+      background: #fff; border: 1.8px solid var(--v-border); color: var(--v-text);
+      width: 34px; height: 34px; border-radius: 50%; font-weight: 700; font-size: 1rem;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+
+    /* Áp dụng Font chữ đã chọn cho toàn bộ Trang Xem (kể cả tiêu đề) */
+    body.viewer-mode, body.viewer-mode * {
+      font-family: var(--char-font, 'Quicksand', sans-serif) !important;
+    }
+
+    /* Áp dụng Font chữ đã chọn cho toàn bộ Trang Xem (kể cả tiêu đề) */
+    body.viewer-mode, body.viewer-mode * {
+      font-family: var(--char-font, 'Quicksand', sans-serif) !important;
+    }
+
+    /* Bảng Theme Swatch kiểu Ảnh 1 & 2 */
+    .theme-swatch-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 8px;
+    }
+    .theme-swatch-btn {
+      border: 2px solid var(--c-border); border-radius: 12px; padding: 6px;
+      background: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-size: 0.72rem; font-weight: 700; color: var(--c-border);
+    }
+    .theme-swatch-btn.active { box-shadow: 0 0 0 3px #7a86c2; transform: translateY(-1px); }
+    .theme-dots { display: flex; gap: 3px; }
+    .theme-dots span { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.18); }
+
+    /* Hiệu ứng chuyển động dễ thương (không cản bấm nút) */
+    .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+    .fx-item { position: absolute; user-select: none; will-change: transform, opacity; }
+    @keyframes fxFall {
+      0% { transform: translateY(-10vh) translateX(0) rotate(0deg); opacity: 0; }
+      15% { opacity: 0.9; }
+      100% { transform: translateY(110vh) translateX(35px) rotate(360deg); opacity: 0; }
+    }
+    @keyframes fxRise {
+      0% { transform: translateY(105vh) scale(0.7); opacity: 0; }
+      20% { opacity: 0.9; }
+      100% { transform: translateY(-12vh) scale(1.15); opacity: 0; }
+    }
+    @keyframes fxTwinkle {
+      0%, 100% { transform: scale(0.6) rotate(0deg); opacity: 0.25; }
+      50% { transform: scale(1.25) rotate(25deg); opacity: 1; }
+    }
+
+    /* Thu gọn từng NPC */
+    .npc-acc-head { display: flex; justify-content: space-between; align-items: center; cursor: pointer; gap: 8px; }
+    .npc-acc-body { margin-top: 12px; }
+    .npc-acc-body.collapsed { display: none; }
+
+    /* Đồng bộ màu Trang Chi Tiết với Trang Chính (Dịu mắt, thẩm mỹ) */
+    #vModalBackdrop .v-modal {
+      background-color: var(--v-bg);
+    }
+    #vModalBackdrop .v-modal-head {
+      background: var(--v-card);
+      border-bottom: 2px solid var(--v-border);
+      box-shadow: 0 5px 0 var(--v-shadow);
+      max-width: 820px;
+      width: calc(100% - 24px);
+      margin: 14px auto 0;
+      border-radius: 22px;
+      border: 2px solid var(--v-border);
+    }
+    #vModalBackdrop .v-modal-body {
+      max-width: 820px;
+      width: calc(100% - 24px);
+      margin: 18px auto 24px;
+      background: var(--v-card);
+      border: 2px solid var(--v-border);
+      border-radius: 26px;
+      box-shadow: 0 10px 0 var(--v-shadow);
+      padding: 20px 18px;
+    }
+    #vModalBackdrop .g1-wrap {
+      background: transparent;
+      padding: 12px 0 4px;
+    }
+    #vModalBackdrop .g1-card {
+      background: var(--v-card-inner);
+      border: 1.8px solid var(--g1-border);
+      box-shadow: none;
+    }
+    .sub-toggle-btn {
+      width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px;
+      border: 1.6px solid var(--g1-border); background: var(--v-sub-bg);
+      font-weight: 700; color: var(--v-text); display: flex;
+      justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .sub-toggle-body {
+      padding: 10px 12px; background: var(--v-card); border: 1.6px solid var(--g1-border);
+      border-top: none; border-radius: 0 0 12px 12px; white-space: pre-line; font-size: 0.9rem; color: var(--v-text);
+    }
+
+    /* Decor kiểu Canva (cuộn theo trang) */
+    .decor-layer { position: absolute; inset: 0; pointer-events: none; z-index: 150; overflow: visible; }
+    #vModalBackdrop .v-modal-body { position: relative; }
+    .decor-item {
+      position: absolute; pointer-events: none; user-select: none; touch-action: none;
+      transform-origin: center center;
+    }
+    .decor-item.editable {
+      pointer-events: auto; cursor: move; outline: 2px dashed #7a86c2; border-radius: 8px;
+    }
+    .decor-item img { width: 100%; height: auto; display: block; border-radius: 8px; pointer-events: none; }
+    .decor-del-btn {
+      position: absolute; top: -10px; right: -10px; width: 22px; height: 22px;
+      border-radius: 50%; background: #ff6b6b; color: #fff; border: 1.5px solid #fff;
+      font-size: 0.72rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .decor-handle-resize {
+      position: absolute; bottom: -10px; right: -10px; width: 24px; height: 24px;
+      border-radius: 50%; background: #7a86c2; color: #fff; border: 2px solid #fff;
+      font-size: 0.78rem; font-weight: 700; cursor: nwse-resize;
+      display: flex; align-items: center; justify-content: center; touch-action: none;
+    }
+    .decor-handle-rotate {
+      position: absolute; bottom: -32px; left: 50%; transform: translateX(-50%);
+      width: 24px; height: 24px; border-radius: 50%; background: #fdf0b8; color: #434d63;
+      border: 2px solid #434d63; font-size: 0.85rem; font-weight: 700; cursor: grab;
+      display: flex; align-items: center; justify-content: center; touch-action: none;
+    }
+    #vModalBackdrop .g1-tape {
+      background: var(--v-shadow);
+    }
+    #vModalBackdrop .g1-stamp {
+      border-color: #d5cebf;
+    }
+    #vModalBackdrop .g1-avatar {
+      border-color: var(--v-border);
+      background: #e9e3d5;
+    }
+    #vModalBackdrop .g1-name,
+    #vModalBackdrop .g1-val { color: var(--v-text); }
+    #vModalBackdrop .g1-label,
+    #vModalBackdrop .g1-sub { color: var(--v-sub); }
+    #vModalBackdrop .g2-grid {
+      background: #e8e2d5;
+      border: 1.8px solid #cfc7b6;
+    }
+    #vModalBackdrop .g2-card {
+      background: #f8f4ec;
+      border: 1.8px solid #d3cbbd;
+    }
+    #vModalBackdrop .g2-card:hover {
+      border-color: var(--v-shadow);
+    }
+    #vModalBackdrop .g2-avatar {
+      background: #e6ebf7;
+      border-color: #b7c0d6;
+    }
+    #vModalBackdrop .g2-lv {
+      background: #e2e6f5;
+      color: #4f5d96;
+    }
+    #vModalBackdrop .g2-btn {
+      background: var(--v-shadow);
+      color: #fff;
+    }
+
+    /* Đồng bộ màu Trang Chi Tiết với Trang Chính (Dịu mắt, thẩm mỹ) */
+    #vModalBackdrop .v-modal {
+      background-color: var(--v-bg);
+    }
+    #vModalBackdrop .v-modal-head {
+      background: var(--v-card);
+      border-bottom: 2px solid var(--v-border);
+      box-shadow: 0 5px 0 var(--v-shadow);
+      max-width: 820px;
+      width: calc(100% - 24px);
+      margin: 14px auto 0;
+      border-radius: 22px;
+      border: 2px solid var(--v-border);
+    }
+    #vModalBackdrop .v-modal-body {
+      max-width: 820px;
+      width: calc(100% - 24px);
+      margin: 18px auto 24px;
+      background: var(--v-card);
+      border: 2px solid var(--v-border);
+      border-radius: 26px;
+      box-shadow: 0 10px 0 var(--v-shadow);
+      padding: 20px 18px;
+    }
+    #vModalBackdrop .g1-wrap {
+      background: transparent;
+      padding: 12px 0 4px;
+    }
+    #vModalBackdrop .g1-card {
+      background: var(--v-card-inner);
+      border: 1.8px solid var(--g1-border);
+      box-shadow: none;
+    }
+    .sub-toggle-btn {
+      width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px;
+      border: 1.6px solid var(--g1-border); background: var(--v-sub-bg);
+      font-weight: 700; color: var(--v-text); display: flex;
+      justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .sub-toggle-body {
+      padding: 10px 12px; background: var(--v-card); border: 1.6px solid var(--g1-border);
+      border-top: none; border-radius: 0 0 12px 12px; white-space: pre-line; font-size: 0.9rem; color: var(--v-text);
+    }
+
+    /* Decor kiểu Canva (cuộn theo trang) */
+    .decor-layer { position: absolute; inset: 0; pointer-events: none; z-index: 150; overflow: visible; }
+    #vModalBackdrop .v-modal-body { position: relative; }
+    .decor-item {
+      position: absolute; pointer-events: none; user-select: none; touch-action: none;
+      transform-origin: center center;
+    }
+    .decor-item.editable {
+      pointer-events: auto; cursor: move; outline: 2px dashed #7a86c2; border-radius: 8px;
+    }
+    .decor-item img { width: 100%; height: auto; display: block; border-radius: 8px; pointer-events: none; }
+    .decor-del-btn {
+      position: absolute; top: -10px; right: -10px; width: 22px; height: 22px;
+      border-radius: 50%; background: #ff6b6b; color: #fff; border: 1.5px solid #fff;
+      font-size: 0.72rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .decor-handle-resize {
+      position: absolute; bottom: -10px; right: -10px; width: 24px; height: 24px;
+      border-radius: 50%; background: #7a86c2; color: #fff; border: 2px solid #fff;
+      font-size: 0.78rem; font-weight: 700; cursor: nwse-resize;
+      display: flex; align-items: center; justify-content: center; touch-action: none;
+    }
+    .decor-handle-rotate {
+      position: absolute; bottom: -32px; left: 50%; transform: translateX(-50%);
+      width: 24px; height: 24px; border-radius: 50%; background: #fdf0b8; color: #434d63;
+      border: 2px solid #434d63; font-size: 0.85rem; font-weight: 700; cursor: grab;
+      display: flex; align-items: center; justify-content: center; touch-action: none;
+    }
+    #vModalBackdrop .g1-tape {
+      background: var(--v-shadow);
+    }
+    #vModalBackdrop .g1-stamp {
+      border-color: #d5cebf;
+    }
+    #vModalBackdrop .g1-avatar {
+      border-color: var(--v-border);
+      background: #e9e3d5;
+    }
+    #vModalBackdrop .g1-name,
+    #vModalBackdrop .g1-val { color: var(--v-text); }
+    #vModalBackdrop .g1-label,
+    #vModalBackdrop .g1-sub { color: var(--v-sub); }
+    #vModalBackdrop .g2-grid {
+      background: #e8e2d5;
+      border: 1.8px solid #cfc7b6;
+    }
+    #vModalBackdrop .g2-card {
+      background: #f8f4ec;
+      border: 1.8px solid #d3cbbd;
+    }
+    #vModalBackdrop .g2-card:hover {
+      border-color: var(--v-shadow);
+    }
+    #vModalBackdrop .g2-avatar {
+      background: #e6ebf7;
+      border-color: #b7c0d6;
+    }
+    #vModalBackdrop .g2-lv {
+      background: #e2e6f5;
+      color: #4f5d96;
+    }
+    #vModalBackdrop .g2-btn {
+      background: var(--v-shadow);
+      color: #fff;
+    }
+
+    /* Kho icon AI đã lưu */
+    .saved-icons-tray { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; max-height: 120px; overflow-y: auto; }
+    .saved-icon-chip {
+      width: 42px; height: 42px; border-radius: 10px; border: 2px solid var(--c-border);
+      overflow: hidden; cursor: pointer; background: #fff; padding: 0;
+    }
+    .saved-icon-chip img { width: 100%; height: 100%; object-fit: cover; }
+  </style>
+</head>
+
+<body class="creator-mode">
+
+  <!-- MÀN HÌNH TẠO CHARACTER (ẢNH 1) -->
+  <div id="creatorView" class="creator-container">
+    <div id="dbStatusBadge" class="tag-pill" style="align-self:flex-start;">⏳ Đang kiểm tra kết nối Database...</div>
+
+    <!-- KHỐI 1: THÔNG TIN NHÂN VẬT (ẤN VÀO MỚI MỞ) -->
+    <section class="cute-card card-yellow">
+      <div class="card-header acc-header" onclick="toggleAcc(this)">
+        <div class="card-title-wrap">
+          <div class="radio-dot"></div>
+          <h1 class="card-title">1. Thông tin Character</h1>
+        </div>
+        <span class="acc-arrow">▼</span>
+      </div>
+
+      <div class="acc-body collapsed">
+        <div class="avatar-row">
+          <div style="display:flex; flex-direction:column; gap:6px; width:132px; flex-shrink:0;">
+            <label class="avatar-box" title="Chọn ảnh đại diện từ thư viện">
+              <input type="file" id="charAvatarInput" accept="image/*" hidden />
+              <img id="charAvatarPreview" class="hidden" alt="Avatar" />
+              <div id="charAvatarPlaceholder" class="avatar-placeholder">📷 Chọn Avatar</div>
+            </label>
+            <input class="cute-input" style="font-size:0.75rem; padding:5px 8px;" placeholder="Hoặc dán link ảnh" oninput="currentChar.avatar = this.value.trim(); renderAvatarPreview();" />
+          </div>
+
+          <div class="form-grid">
+            <div class="field-group">
+              <div class="label-row"><span class="label-left"><img id="ico_name" class="field-ai-icon hidden"/><label class="field-label">Tên nhân vật *</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('name')" title="Tạo icon AI">+</button></div>
+              <input id="f_name" class="cute-input" />
+            </div>
+            <div class="field-group">
+              <div class="label-row"><span class="label-left"><img id="ico_nickname" class="field-ai-icon hidden"/><label class="field-label">Biệt danh</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('nickname')">+</button></div>
+              <input id="f_nickname" class="cute-input" />
+            </div>
+            <div class="field-group">
+              <div class="label-row"><span class="label-left"><img id="ico_age" class="field-ai-icon hidden"/><label class="field-label">Tuổi</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('age')">+</button></div>
+              <input id="f_age" class="cute-input" />
+            </div>
+            <div class="field-group">
+              <div class="label-row"><span class="label-left"><img id="ico_gender" class="field-ai-icon hidden"/><label class="field-label">Giới tính</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('gender')">+</button></div>
+              <input id="f_gender" class="cute-input" />
+            </div>
+            <div class="field-group">
+              <div class="label-row"><span class="label-left"><img id="ico_birthday" class="field-ai-icon hidden"/><label class="field-label">Ngày sinh</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('birthday')">+</button></div>
+              <input id="f_birthday" class="cute-input" />
+            </div>
+            <div class="field-group">
+              <div class="label-row"><span class="label-left"><img id="ico_height" class="field-ai-icon hidden"/><label class="field-label">Chiều cao / Cân nặng</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('height')">+</button></div>
+              <input id="f_height" class="cute-input" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field-group">
+            <div class="label-row"><span class="label-left"><img id="ico_location" class="field-ai-icon hidden"/><label class="field-label">Nơi ở / Xuất thân</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('location')">+</button></div>
+            <input id="f_location" class="cute-input" />
+          </div>
+          <div class="field-group">
+            <div class="label-row"><span class="label-left"><img id="ico_role" class="field-ai-icon hidden"/><label class="field-label">Nghề nghiệp / Vai trò</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('role')">+</button></div>
+            <input id="f_role" class="cute-input" />
+          </div>
+          <div class="field-group">
+            <div class="label-row"><span class="label-left"><img id="ico_likes" class="field-ai-icon hidden"/><label class="field-label">Sở thích</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('likes')">+</button></div>
+            <input id="f_likes" class="cute-input" />
+          </div>
+          <div class="field-group">
+            <div class="label-row"><span class="label-left"><img id="ico_dislikes" class="field-ai-icon hidden"/><label class="field-label">Ghét</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('dislikes')">+</button></div>
+            <input id="f_dislikes" class="cute-input" />
+          </div>
+          <div class="field-group full">
+            <div class="label-row"><span class="label-left"><img id="ico_personality" class="field-ai-icon hidden"/><label class="field-label">Tính cách</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('personality')">+</button></div>
+            <textarea id="f_personality" class="cute-textarea"></textarea>
+            <div class="mini-switch-wrap" onclick="toggleFieldSwitch('personality')">
+              <div id="sw_personality" class="mini-switch on"></div>
+              <span>Bật: Dạng mục bấm xem · Tắt: Hiện thẳng</span>
+            </div>
+          </div>
+          <div class="field-group full">
+            <div class="label-row"><span class="label-left"><img id="ico_bio" class="field-ai-icon hidden"/><label class="field-label">Tiểu sử / Ghi chú</label></span><button type="button" class="ai-plus-btn" onclick="openAiIconModal('bio')">+</button></div>
+            <textarea id="f_bio" class="cute-textarea"></textarea>
+            <div class="mini-switch-wrap" onclick="toggleFieldSwitch('bio')">
+              <div id="sw_bio" class="mini-switch on"></div>
+              <span>Bật: Dạng mục bấm xem · Tắt: Hiện thẳng</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:0.95rem;">Các mục thông tin tự thêm</strong>
+            <button type="button" class="cute-btn primary sm" onclick="addCustomField()">+ Thêm mục điền</button>
+          </div>
+          <div id="customFieldsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KHỐI 2: GIAO DIỆN TRANG XEM, FONT CHỮ & NHẠC (ẤN VÀO MỚI MỞ) -->
+    <section class="cute-card card-pink">
+      <div class="card-header acc-header" onclick="toggleAcc(this)">
+        <div class="card-title-wrap">
+          <div class="radio-dot"></div>
+          <h2 class="card-title">2. Giao diện Trang Xem, Font & Nhạc</h2>
+        </div>
+        <span class="acc-arrow">▼</span>
+      </div>
+
+      <div class="acc-body collapsed">
+        <!-- ẢNH NỀN & FONT CHỮ -->
+        <div style="background:rgba(255,253,249,0.85); border:1.8px solid var(--c-border); border-radius:16px; padding:12px; margin-bottom:14px;">
+          <div class="form-grid">
+            <div class="field-group full">
+              <label class="field-label">🖼️ Ảnh nền (Để trống sẽ dùng giao diện mặc định)</label>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <label class="cute-btn sm blue">
+                  📷 Chọn ảnh nền
+                  <input type="file" id="bgImageInput" accept="image/*" hidden />
+                </label>
+                <input id="f_bgImage" class="cute-input" style="flex:1; min-width:160px; font-size:0.82rem; padding:6px 10px;" placeholder="Hoặc dán link ảnh nền..." oninput="currentChar.bgImage=this.value.trim(); applyAppearanceLive();" />
+                <button type="button" class="cute-btn sm danger" onclick="clearBgImage()">Về mặc định</button>
+              </div>
+            </div>
+
+            <div class="field-group full">
+              <label class="field-label">🔤 Font chữ Tiếng Việt (áp dụng toàn bộ)</label>
+              <select id="f_fontFamily" class="cute-select" onchange="currentChar.fontFamily=this.value; applyAppearanceLive();">
+                <option value="'Quicksand', sans-serif">Quicksand (Tròn dễ thương)</option>
+                <option value="'Fredoka', sans-serif">Fredoka (Mũm mĩm)</option>
+                <option value="'Nunito', sans-serif">Nunito (Mềm mại hiện đại)</option>
+                <option value="'Comfortaa', sans-serif">Comfortaa (Bo tròn thanh thoát)</option>
+                <option value="'Baloo 2', sans-serif">Baloo 2 (Năng động đậm nét)</option>
+                <option value="'Mali', cursive">Mali (Chữ học sinh dễ thương)</option>
+                <option value="'Patrick Hand', cursive">Patrick Hand (Viết tay tự nhiên)</option>
+                <option value="'Dancing Script', cursive">Dancing Script (Viết tay uốn lượn)</option>
+                <option value="'Pacifico', cursive">Pacifico (Nét cọ mềm mại)</option>
+                <option value="'Playfair Display', serif">Playfair Display (Cổ điển sang trọng)</option>
+                <option value="'Lora', serif">Lora (Thanh lịch tinh tế)</option>
+                <option value="'EB Garamond', serif">EB Garamond (Sách cổ châu Âu)</option>
+                <option value="'Merriweather', serif">Merriweather (Tiểu thuyết)</option>
+                <option value="'Roboto Slab', serif">Roboto Slab (Chân vuông cá tính)</option>
+                <option value="'Be Vietnam Pro', sans-serif">Be Vietnam Pro (Tối giản sắc nét)</option>
+                <option value="'JetBrains Mono', monospace">JetBrains Mono (Hồ sơ mật / Code)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="sectionConfigList" class="section-config-list"></div>
+
+        <div style="margin-top: 18px; padding-top: 14px; border-top: 1.8px dashed var(--c-border);">
+          <strong style="font-size:1rem;">🎵 Nhạc nền tự phát khi mở link</strong>
+          <div class="form-grid" style="margin-top:8px;">
+            <div class="field-group full">
+              <label class="field-label">Dán link nhạc (YouTube hoặc link .mp3)</label>
+              <input id="f_musicUrl" class="cute-input" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Tên bài hát hiển thị</label>
+              <input id="f_musicTitle" class="cute-input" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Hoặc tải file MP3 lên Supabase</label>
+              <input type="file" id="musicFileInput" accept="audio/*" class="cute-input" style="padding:6px;" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KHỐI 3: BỐI CẢNH (ẤN VÀO MỚI MỞ) -->
+    <section class="cute-card card-yellow" style="background:#fef7e6;">
+      <div class="card-header acc-header" onclick="toggleAcc(this)">
+        <div class="card-title-wrap">
+          <div class="radio-dot"></div>
+          <h2 class="card-title">3. Bối cảnh thế giới & Câu chuyện</h2>
+        </div>
+        <span class="acc-arrow">▼</span>
+      </div>
+      <div class="acc-body collapsed">
+        <div style="padding:10px; background:rgba(255,255,255,0.8); border:1.6px solid var(--c-border); border-radius:14px; margin-bottom:12px;">
+          <label class="field-label">🖼️ Ảnh bìa ngang lớn ở đầu trang Bối cảnh</label>
+          <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; align-items:center;">
+            <label class="cute-btn sm blue">
+              📷 Chọn ảnh
+              <input type="file" accept="image/*" hidden onchange="uploadSettingBannerDirect(this)"/>
+            </label>
+            <input id="f_setting_banner" class="cute-input" style="flex:1; min-width:160px; font-size:0.82rem; padding:6px 10px;" placeholder="Hoặc dán link ảnh bìa bối cảnh..." oninput="setSettingBannerDirect(this.value)"/>
+            <button type="button" class="cute-btn sm danger" onclick="setSettingBannerDirect('')">Xóa</button>
+          </div>
+          <div id="settingBannerPreviewWrap" style="margin-top:6px;"></div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:0.92rem;">Các mục chi tiết Bối cảnh (Thế giới, Phe phái, Sự kiện...)</strong>
+          <button type="button" class="cute-btn primary sm" onclick="addSettingSubItemDirect()">+ Thêm mục</button>
+        </div>
+        <div id="settingSubItemsList"></div>
+      </div>
+    </section>
+
+    <!-- KHỐI 4: MỤC NSFW CHI TIẾT (ẤN VÀO MỚI MỞ) -->
+    <section class="cute-card card-pink" style="background:#f8dce0;">
+      <div class="card-header acc-header" onclick="toggleAcc(this)">
+        <div class="card-title-wrap">
+          <div class="radio-dot"></div>
+          <h2 class="card-title">4. Nội dung NSFW (18+)</h2>
+        </div>
+        <span class="acc-arrow">▼</span>
+      </div>
+      <div class="acc-body collapsed">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:0.92rem;">Tự thêm các mục NSFW</strong>
+          <button type="button" class="cute-btn primary sm" onclick="addNsfwField()">+ Thêm mục NSFW</button>
+        </div>
+        <div id="nsfwFieldsList"></div>
+      </div>
+    </section>
+
+    <!-- KHỐI 5: NPCS & SƠ ĐỒ MỐI QUAN HỆ (ẤN VÀO MỚI MỞ) -->
+    <section class="cute-card card-blue">
+      <div id="npcAccHeader" class="card-header acc-header" onclick="toggleAcc(this)">
+        <div class="card-title-wrap">
+          <div class="radio-dot"></div>
+          <h2 class="card-title">5. NPCs & Sơ đồ mối quan hệ</h2>
+        </div>
+        <span class="acc-arrow">▼</span>
+      </div>
+
+      <div id="npcAccBody" class="acc-body collapsed">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+          <strong>Danh sách NPC</strong>
+          <button type="button" class="cute-btn blue sm" onclick="addNpc()">+ Thêm NPC</button>
+        </div>
+        <div id="npcList"></div>
+
+        <div style="margin-top:18px; padding-top:14px; border-top:1.8px dashed var(--c-border);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <strong>🕸️ Sơ đồ mối quan hệ</strong>
+            <button type="button" class="cute-btn accent" onclick="generateRelationshipAI()">✨ Tạo Sơ Đồ</button>
+          </div>
+          <div id="relPreviewBox" class="rel-preview-box hidden">
+            <div id="relSvgWrap" class="rel-svg-wrap"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KHỐI LƯU & TẠO LINK (ẤN VÀO MỚI MỞ) -->
+    <section class="cute-card card-yellow">
+      <div class="card-header acc-header" onclick="toggleAcc(this)">
+        <div class="card-title-wrap">
+          <div class="radio-dot"></div>
+          <h2 class="card-title">6. Lưu Database & Danh sách Char</h2>
+        </div>
+        <span class="acc-arrow">▼</span>
+      </div>
+
+      <div class="acc-body collapsed">
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" id="saveBtn" class="cute-btn primary" onclick="saveCurrentChar(false)">💾 Lưu lên Database</button>
+        <button type="button" id="linkBtn" class="cute-btn accent" onclick="createShareLink()">🔗 Tạo Link Char Ngắn</button>
+        <button type="button" class="cute-btn" onclick="resetForm()">✨ Tạo Char mới</button>
+      </div>
+
+      <div id="shareResultBox" class="share-result hidden">
+        <strong style="font-size:0.95rem;">✅ Link riêng cho nhân vật này (chỉ xem được duy nhất nhân vật này):</strong>
+        <div class="share-link-row">
+          <input id="shareLinkInput" class="cute-input" readonly style="flex:1; min-width:200px;" />
+          <button type="button" class="cute-btn primary" onclick="copyShareLink()">📋 Copy Link</button>
+          <button type="button" class="cute-btn blue" onclick="previewShareLink()">👀 Mở xem giao diện</button>
+        </div>
+      </div>
+
+      <div style="margin-top:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <strong>📚 Danh sách Character đã tạo (<span id="charCount">0</span>):</strong>
+          <button type="button" class="cute-btn sm blue" onclick="renderSavedCharList()">🔄 Tải lại danh sách</button>
+        </div>
+        <div id="savedCharList" class="saved-char-list"></div>
+      </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL CHỌN ẢNH / ICON (TỪ THƯ VIỆN HOẶC DÁN LINK) -->
+  <div id="aiIconModal" class="v-modal-backdrop hidden" onclick="if(event.target.id==='aiIconModal') this.classList.add('hidden')">
+    <div class="v-modal" style="max-width:440px; background:#fdf0b8; border-color:#5a463b; box-shadow:0 8px 0 #d9a77e;">
+      <div class="v-modal-head" style="border-color:#e4cfa0;">
+        <h3 style="color:#5a463b;">🖼️ Thêm Ảnh / Icon</h3>
+        <button class="v-modal-close" style="background:#5a463b;" onclick="document.getElementById('aiIconModal').classList.add('hidden')">✕</button>
+      </div>
+      <div class="v-modal-body" style="color:#5a463b;">
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <label class="cute-btn primary" style="width:100%;">
+            📷 Chọn ảnh từ Thư viện máy
+            <input type="file" id="pickerFileInput" accept="image/*" hidden onchange="handlePickerFile(this)" />
+          </label>
+          <div style="text-align:center; font-size:0.82rem; font-weight:700;">— HOẶC DÁN LINK ẢNH —</div>
+          <div style="display:flex; gap:8px;">
+            <input id="aiIconPrompt" class="cute-input" placeholder="Dán link ảnh (https://...)" />
+            <button type="button" class="cute-btn accent" onclick="applyPickerUrl()">Dùng</button>
+          </div>
+        </div>
+        <div style="margin-top:10px; text-align:right;">
+          <button type="button" class="cute-btn sm danger" onclick="removeCurrentFieldIcon()">✕ Gỡ ảnh khỏi mục này</button>
+        </div>
+        <div style="margin-top:10px; border-top:1.5px dashed #5a463b; padding-top:10px;">
+          <strong style="font-size:0.84rem;">Ảnh / Icon đã lưu (bấm để dùng lại):</strong>
+          <div id="savedIconsTray" class="saved-icons-tray"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MÀN HÌNH XEM PROFILE (ẢNH 2) -->
+  <div id="viewerView" class="viewer-wrapper hidden">
+
+    <!-- Thanh gọn chỉ Chủ web mới thấy -->
+    <div id="ownerSwitchBar" class="owner-switch-bar hidden" style="padding:6px 10px;">
+      <button type="button" class="switch-pill" onclick="goBackToCreator()" style="padding:4px 10px; font-size:0.78rem;">← Trang tạo</button>
+      <div style="display:flex; gap:5px; align-items:center;">
+        <button type="button" id="ownerPlusBtn" class="switch-pill hidden" onclick="openOwnerTools('main')" style="padding:4px 10px; font-size:0.85rem; background:#fdf0b8;" title="Theme & Decor">+</button>
+        <button type="button" id="ownerSaveBtn" class="switch-pill hidden" onclick="saveViewerInline()" style="padding:4px 10px; font-size:0.78rem; background:#c8f0d4;" title="Lưu thay đổi">💾 Lưu</button>
+        <button type="button" id="swViewBtn" class="switch-pill active" onclick="setViewerEditMode(false)" style="padding:4px 10px; font-size:0.78rem;">👁️ Xem</button>
+        <button type="button" id="swEditBtn" class="switch-pill" onclick="setViewerEditMode(true)" style="padding:4px 10px; font-size:0.78rem;">✏️ Sửa</button>
+      </div>
+    </div>
+    <div class="sparkle" style="top:18px; left:24px;">✦</div>
+    <div class="sparkle" style="top:240px; right:26px;">✦</div>
+    <div class="sparkle" style="bottom:60px; left:18px;">✦</div>
+
+    <div class="v-card">
+      <div class="v-player-grid">
+        <div>
+          <h1 class="v-char-name" id="vCharName" style="margin-bottom:6px;">TÊN NHÂN VẬT</h1>
+          <div style="font-size:0.95rem; font-weight:700; color:var(--v-sub); margin-bottom:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="vCharSubText">Tên bài hát</div>
+
+          <div class="v-progress-bar" id="vProgressBar" style="height:6px; cursor:pointer; touch-action:none;">
+            <div class="v-progress-fill" id="vProgressFill"><div class="v-progress-dot" style="width:14px; height:14px; top:-4px; right:-6px;"></div></div>
+          </div>
+
+          <div class="v-controls">
+            <button class="v-ctrl-btn" title="Chia sẻ" onclick="copyCurrentUrl()">
+              <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+            </button>
+            <button class="v-ctrl-btn" title="Tua lại" onclick="restartMusic()">
+              <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
+            </button>
+            <button class="v-ctrl-btn v-play-circle" id="vPlayBtn" title="Phát / Tạm dừng" onclick="togglePlayMusic()">
+              <svg id="vPlayIcon" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
+            <button class="v-ctrl-btn" title="Mở thông tin" onclick="openSectionModal(0)">
+              <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
+            </button>
+            <button class="v-ctrl-btn" id="vHeartBtn" title="Thả tim" onclick="toggleLikeChar()">
+              <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="v-banner-box">
+          <img id="vBannerImg" alt="Character Avatar" />
+        </div>
+      </div>
+    </div>
+
+    <div class="v-card">
+      <div id="vMenuGrid" class="v-menu-grid"></div>
+    </div>
+
+    <audio id="bgAudio" loop></audio>
+    <div id="ytPlayerWrap" style="position:fixed; width:1px; height:1px; opacity:0.01; pointer-events:none; overflow:hidden;">
+      <div id="ytPlayer"></div>
+    </div>
+
+    <div id="musicToast" class="music-toast hidden" onclick="manualStartMusic()">
+      🎵 Chạm để phát nhạc nền của nhân vật
+    </div>
+  </div>
+
+  <!-- MODAL XEM CHI TIẾT (FULL MÀN HÌNH + MŨI TÊN CHUYỂN TRANG) -->
+  <div id="vModalBackdrop" class="v-modal-backdrop hidden" onclick="closeModalOnBackdrop(event)">
+    <div class="v-modal">
+      <div class="v-modal-head">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button type="button" class="nav-arrow-btn" onclick="closeSectionModal()" title="Quay lại">❮</button>
+          <h3 id="vModalTitle">CHI TIẾT</h3>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span id="modalDecorBtns" class="hidden" style="display:inline-flex; align-items:center; gap:5px;">
+            <button type="button" class="nav-arrow-btn" onclick="openOwnerTools()" style="background:#fdf0b8;" title="Thêm Decor / Theme cho trang này">+</button>
+            <button type="button" class="nav-arrow-btn" onclick="saveViewerInline()" style="background:#c8f0d4; font-size:0.85rem;" title="Lưu Decor trang này">💾</button>
+          </span>
+          <button type="button" class="nav-arrow-btn" onclick="stepSectionModal(-1)" title="Mục trước">◀</button>
+          <button type="button" class="nav-arrow-btn" onclick="stepSectionModal(1)" title="Mục sau">▶</button>
+        </div>
+      </div>
+      <div id="vModalBody" class="v-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- LỚP DECOR CANVA NỔI TRÊN MỌI TRANG -->
+  <div id="decorLayer" class="decor-layer" style="z-index:150;"></div>
+
+  <!-- MODAL THEME RIÊNG & DECOR CANVA (CHỈ HIỆN KHI BẤM + Ở CHẾ ĐỘ SỬA) -->
+  <div id="ownerToolsModal" class="v-modal-backdrop hidden" style="z-index:200;" onclick="if(event.target.id==='ownerToolsModal') this.classList.add('hidden')">
+    <div class="v-modal" style="max-width:460px; max-height:85vh; background:#f1ebe1; border:2px solid #434d63; border-radius:24px; box-shadow:0 8px 0 #7a86c2;">
+      <div class="v-modal-head">
+        <h3>✨ Theme & Decor Riêng</h3>
+        <button class="v-modal-close" onclick="document.getElementById('ownerToolsModal').classList.add('hidden')">✕</button>
+      </div>
+      <div class="v-modal-body" style="padding:16px;">
+        <div style="margin-bottom:16px;">
+          <strong style="font-size:0.92rem;">🎨 Chọn màu Theme (chỉ áp dụng riêng char này):</strong>
+          <div id="viewerThemeGrid" class="theme-swatch-grid" style="margin-top:8px;"></div>
+        </div>
+
+        <div style="border-top:1.5px dashed #b9b09f; padding-top:14px;">
+          <strong style="font-size:0.92rem;">🎀 Thêm Decor (Ảnh / GIF kiểu Canva):</strong>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+            <select id="decorTargetPage" class="cute-select">
+              <option value="main">Trang chính của Char</option>
+              <option value="info">Trang Hồ sơ nhân vật</option>
+              <option value="npcs">Trang NPCs</option>
+              <option value="setting">Trang Bối cảnh</option>
+              <option value="nsfw">Trang NSFW</option>
+            </select>
+            <label class="cute-btn sm blue" style="width:100%;">
+              📷 Chọn Ảnh / GIF từ thư viện
+              <input type="file" accept="image/*,.gif" hidden onchange="addDecorFromFile(this)" />
+            </label>
+            <div style="display:flex; gap:6px;">
+              <input id="decorUrlInput" class="cute-input" placeholder="Hoặc dán link Ảnh / GIF..." />
+              <button type="button" class="cute-btn sm accent" onclick="addDecorFromUrl()">Thêm</button>
+            </div>
+            <div style="font-size:0.78rem; opacity:0.8;">Mẹo: Sau khi thêm, bạn có thể kéo thả ảnh Decor trực tiếp trên màn hình, bấm + / - để chỉnh to nhỏ rồi bấm Lưu!</div>
+          </div>
+        </div>
+
+        <div style="margin-top:16px; display:flex; gap:8px;">
+          <button type="button" class="cute-btn primary" style="flex:1;" onclick="saveViewerThemeAndDecor()">💾 Lưu Theme & Decor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. CẤU HÌNH SUPABASE CỦA BẠN (ĐÃ DÁN SẴN)
+    // =========================================================
+    const SUPABASE_URL = 'https://wiwhxzfxbtlfzwxkcthb.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_IaQ1ceIc7H-K4vE3j-HM1A_uDvBpcVc';
+    const ADMIN_PIN = '030406';
+
+    const isSupabaseReady =
+      SUPABASE_URL.startsWith('http') &&
+      SUPABASE_ANON_KEY.length > 20;
+
+    const sb = isSupabaseReady ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    const LOCAL_FALLBACK_KEY = 'character_profiles_v1';
+    const SAVED_ICONS_KEY = 'saved_ai_icons_v1';
+
+    let currentChar = createEmptyChar();
+    let viewerChar = null;
+    let viewerCanEdit = false; // Mặc định chế độ xem của khách là KHÔNG được sửa
+    let activeIconTarget = '';
+    let tempGeneratedIcon = '';
+    let ytPlayer = null;
+    let ytReady = false;
+    let isPlaying = false;
+    let activeAudioType = 'none';
+
+    // Âm thanh hiệu ứng khi nhấn nút (Web Audio API)
+    let audioCtx = null;
+    function playSfx(type = 'pop') {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(type === 'save' ? 520 : 620, now);
+        osc.frequency.exponentialRampToValueAtTime(type === 'save' ? 880 : 380, now + 0.08);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } catch {}
+    }
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('button, .v-menu-item, .g2-card, .acc-header, .saved-icon-chip')) playSfx('pop');
+    });
+
+    function toggleAcc(headerEl) {
+      headerEl.classList.toggle('open');
+      headerEl.nextElementSibling.classList.toggle('collapsed');
+    }
+
+    function createEmptyChar() {
+      const shortId = 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      return {
+        id: shortId,
+        avatar: '',
+        bgImage: '',
+        fontFamily: "'Quicksand', sans-serif",
+        fieldIcons: {},
+        name: '', nickname: '', age: '', gender: '', birthday: '', height: '',
+        location: '', role: '', likes: '', dislikes: '', personality: '', bio: '',
+        collapseFields: { personality: true, bio: true },
+        customFields: [],
+        nsfwData: { kink: '', limit: '', desc: '', extra: [] },
+        musicUrl: '', musicTitle: '',
+        npcs: [],
+        sections: [
+          { key: 'info', title: 'Thông tin nhân vật', caption: '', thumb: '', content: '' },
+          { key: 'npcs', title: 'NPCs', caption: '', thumb: '', content: '' },
+          { key: 'setting', title: 'Bối cảnh', caption: '', thumb: '', content: '' },
+          { key: 'nsfw', title: 'NSFW', caption: '', thumb: '', content: '' }
+        ]
+      };
+    }
+
+    // Chọn ảnh / icon từ Thư viện hoặc Link URL
+    function openAiIconModal(fieldKey) {
+      activeIconTarget = fieldKey;
+      document.getElementById('aiIconPrompt').value = '';
+      renderSavedIconsTray();
+      document.getElementById('aiIconModal').classList.remove('hidden');
+    }
+
+    async function handlePickerFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const url = await uploadAsset(file, 'icons', true);
+      if (url) {
+        saveIconToTray(url);
+        applyAiIconUrl(url);
+      }
+      input.value = '';
+    }
+
+    function applyPickerUrl() {
+      const url = document.getElementById('aiIconPrompt').value.trim();
+      if (!url) return alert('Hãy dán link ảnh vào!');
+      saveIconToTray(url);
+      applyAiIconUrl(url);
+    }
+
+    function saveIconToTray(url) {
+      const list = JSON.parse(localStorage.getItem(SAVED_ICONS_KEY) || '[]');
+      if (!list.includes(url)) list.unshift(url);
+      localStorage.setItem(SAVED_ICONS_KEY, JSON.stringify(list.slice(0, 30)));
+    }
+
+    function renderSavedIconsTray() {
+      const tray = document.getElementById('savedIconsTray');
+      const list = JSON.parse(localStorage.getItem(SAVED_ICONS_KEY) || '[]');
+      tray.innerHTML = list.length
+        ? list.map(u => `<button type="button" class="saved-icon-chip" onclick="applyAiIconUrl('${escapeHtml(u)}')"><img src="${escapeHtml(u)}"/></button>`).join('')
+        : '<span style="font-size:0.8rem; opacity:0.7;">Chưa có ảnh đã lưu.</span>';
+    }
+
+    function applyAiIconUrl(url) {
+      if (activeIconTarget.startsWith('npc_sub_')) {
+        const [, , nIdx, sIdx] = activeIconTarget.split('_');
+        const sub = currentChar.npcs[Number(nIdx)]?.subItems?.[Number(sIdx)];
+        if (sub) sub.icon = url;
+        renderNpcs();
+      } else if (activeIconTarget.startsWith('sec_sub_')) {
+        const [, , secIdx, subIdx] = activeIconTarget.split('_');
+        const sub = currentChar.sections[Number(secIdx)]?.subItems?.[Number(subIdx)];
+        if (sub) sub.icon = url;
+        renderSectionConfigs();
+      } else if (activeIconTarget.startsWith('setting_direct_')) {
+        const subIdx = Number(activeIconTarget.split('_')[2]);
+        const sec = getSettingSection();
+        if (sec.subItems[subIdx]) sec.subItems[subIdx].icon = url;
+        renderSettingDirect();
+      } else if (activeIconTarget.startsWith('nsfw_sub_')) {
+        const subIdx = Number(activeIconTarget.split('_')[2]);
+        if (currentChar.nsfwData?.extra?.[subIdx]) currentChar.nsfwData.extra[subIdx].icon = url;
+        renderNsfwFields();
+      } else {
+        if (!currentChar.fieldIcons) currentChar.fieldIcons = {};
+        currentChar.fieldIcons[activeIconTarget] = url;
+        renderFieldIcons();
+      }
+      document.getElementById('aiIconModal').classList.add('hidden');
+    }
+
+    function removeCurrentFieldIcon() {
+      if (activeIconTarget.startsWith('sec_sub_')) {
+        const [, , secIdx, subIdx] = activeIconTarget.split('_');
+        const sub = currentChar.sections[Number(secIdx)]?.subItems?.[Number(subIdx)];
+        if (sub) sub.icon = '';
+        renderSectionConfigs();
+      } else if (activeIconTarget.startsWith('nsfw_sub_')) {
+        const subIdx = Number(activeIconTarget.split('_')[2]);
+        if (currentChar.nsfwData?.extra?.[subIdx]) currentChar.nsfwData.extra[subIdx].icon = '';
+        renderNsfwFields();
+      } else if (currentChar.fieldIcons && activeIconTarget) {
+        delete currentChar.fieldIcons[activeIconTarget];
+        renderFieldIcons();
+      }
+      document.getElementById('aiIconModal').classList.add('hidden');
+    }
+
+    function removeCurrentFieldIcon() {
+      if (currentChar.fieldIcons && activeIconTarget) {
+        delete currentChar.fieldIcons[activeIconTarget];
+        renderFieldIcons();
+      }
+      document.getElementById('aiIconModal').classList.add('hidden');
+    }
+
+    function removeCurrentFieldIcon() {
+      if (currentChar.fieldIcons && activeIconTarget) {
+        delete currentChar.fieldIcons[activeIconTarget];
+        renderFieldIcons();
+      }
+      document.getElementById('aiIconModal').classList.add('hidden');
+    }
+
+    function clearBgImage() {
+      currentChar.bgImage = '';
+      const inp = document.getElementById('f_bgImage');
+      if (inp) inp.value = '';
+      applyAppearanceLive();
+    }
+
+    const VIEWER_THEMES = {
+      default:     { name: 'Đêm Sao (Gốc)',   vBg: '#2a3343', vCard: '#f1ebe1', vSh: '#7a86c2', vBr: '#434d63', vIn: '#e9e3d5', vSub: '#e2dbcc' },
+      sakura:      { name: 'Sữa Dâu',         vBg: '#523244', vCard: '#f9eef2', vSh: '#d482a4', vBr: '#5e3548', vIn: '#f2e0e7', vSub: '#ebd4dd' },
+      lavender:    { name: 'Oải Hương',       vBg: '#322b4a', vCard: '#f2effa', vSh: '#9482cf', vBr: '#483d6b', vIn: '#e6e1f2', vSub: '#dcd5eb' },
+      matcha:      { name: 'Matcha Trầm',     vBg: '#2b382c', vCard: '#eef2e8', vSh: '#7a9c67', vBr: '#3e5232', vIn: '#e3e8da', vSub: '#d7ded0' },
+      ocean:       { name: 'Biển Đêm',        vBg: '#1e3542', vCard: '#ebf3f7', vSh: '#5c9bb8', vBr: '#2c4f61', vIn: '#dfeaf0', vSub: '#d2e0e8' },
+      milktea:     { name: 'Trà Sữa Ấm',      vBg: '#3b2b20', vCard: '#f5efe6', vSh: '#b08460', vBr: '#573d2b', vIn: '#ebe1d3', vSub: '#e0d3c2' },
+      velvet:      { name: 'Rượu Vang Đỏ',    vBg: '#331820', vCard: '#f5ebee', vSh: '#a35669', vBr: '#4f222c', vIn: '#ebd9de', vSub: '#e0cbd1' },
+      sage:        { name: 'Khói Xám Trầm',   vBg: '#2c3230', vCard: '#eff2f0', vSh: '#7c8c84', vBr: '#3d4542', vIn: '#e2e6e3', vSub: '#d6dbd7' },
+      sunset:      { name: 'Hoàng Hôn Cam',   vBg: '#44231f', vCard: '#fcefe8', vSh: '#db785e', vBr: '#59322c', vIn: '#f2ded4', vSub: '#e6cfc4' },
+      midnight:    { name: 'Xanh Đêm Sâu',    vBg: '#161d2d', vCard: '#e8edf7', vSh: '#4f6ea8', vBr: '#24324f', vIn: '#d9e2f2', vSub: '#cbd6eb' },
+      mint:        { name: 'Bạc Hà Dịu Mát',  vBg: '#1c3831', vCard: '#eaf7f2', vSh: '#50a891', vBr: '#285247', vIn: '#d8eee5', vSub: '#cce2d9' },
+      rosewood:    { name: 'Gỗ Hoa Hồng',     vBg: '#3d252b', vCard: '#f7edef', vSh: '#b56d7c', vBr: '#54363e', vIn: '#ebd9dc', vSub: '#dfcbd0' },
+      caramel:     { name: 'Caramel Cháy',    vBg: '#3b2619', vCard: '#f7eee3', vSh: '#bf7d4b', vBr: '#523724', vIn: '#ebdccd', vSub: '#dfcebd' },
+      amethyst:    { name: 'Thạch Anh Tím',   vBg: '#26193b', vCard: '#f0ebf7', vSh: '#8256bd', vBr: '#3b2959', vIn: '#e2d9ee', vSub: '#d4cae3' },
+      nordic:      { name: 'Băng Bắc Cực',    vBg: '#1d2a33', vCard: '#edf4f7', vSh: '#5a8fa8', vBr: '#2d3f4a', vIn: '#d9e8ed', vSub: '#ccdbe3' },
+      cappuccino:  { name: 'Cappuccino Kem',  vBg: '#332a24', vCard: '#f4ede6', vSh: '#9e806d', vBr: '#473c35', vIn: '#e6dcd4', vSub: '#dbcec5' },
+      berry_dark:  { name: 'Việt Quất Đêm',   vBg: '#201d36', vCard: '#ededf7', vSh: '#6d67b5', vBr: '#332f54', vIn: '#dedbf0', vSub: '#d1cde3' },
+      forest:      { name: 'Rừng Thông Rêu',  vBg: '#1e2d24', vCard: '#ecf4ef', vSh: '#528a66', vBr: '#2f4236', vIn: '#daeae0', vSub: '#cde0d4' },
+      clay:        { name: 'Đất Nung Vintage',vBg: '#382522', vCard: '#f5ece9', vSh: '#a8675d', vBr: '#4d3632', vIn: '#e8dbd7', vSub: '#dcceca' },
+      cyber_pastel:{ name: 'Neon Dịu Mắt',    vBg: '#1d222e', vCard: '#eff3fa', vSh: '#5c80c2', vBr: '#2d3647', vIn: '#dbe3f2', vSub: '#cdd7eb' }
+    };
+
+    function applyAppearanceLive(targetChar = currentChar) {
+      const globalFont = localStorage.getItem('global_char_font');
+      const chosenFont = (targetChar && targetChar.fontFamily) || globalFont || "'Quicksand', sans-serif";
+      const root = document.documentElement.style;
+      root.setProperty('--char-font', chosenFont);
+
+      const vt = VIEWER_THEMES[(targetChar && targetChar.viewerTheme) || 'default'] || VIEWER_THEMES.default;
+      root.setProperty('--v-bg', vt.vBg);
+      root.setProperty('--v-card', vt.vCard);
+      root.setProperty('--v-shadow', vt.vSh);
+      root.setProperty('--v-border', vt.vBr);
+      root.setProperty('--v-text', vt.vBr);
+      root.setProperty('--g1-tape', vt.vSh);
+      root.setProperty('--v-card-inner', vt.vIn);
+      root.setProperty('--v-sub-bg', vt.vSub);
+
+      if (targetChar && targetChar.bgImage) {
+        document.body.style.backgroundImage = `url('${targetChar.bgImage}')`;
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundPosition = 'center';
+        document.body.style.backgroundAttachment = 'fixed';
+      } else {
+        document.body.style.backgroundImage = '';
+        document.body.style.backgroundSize = '';
+        document.body.style.backgroundPosition = '';
+        document.body.style.backgroundAttachment = '';
+      }
+    }
+
+    let activeDecorPageOverride = '';
+    function openOwnerTools(pageOverride = '') {
+      activeDecorPageOverride = pageOverride || getCurrentViewerPage();
+      const sel = document.getElementById('decorTargetPage');
+      if (sel) {
+        if (activeDecorPageOverride.startsWith('npc_')) {
+          if (![...sel.options].some(o => o.value === activeDecorPageOverride)) {
+            sel.add(new Option('Trang NPC đang mở', activeDecorPageOverride));
+          }
+        }
+        sel.value = activeDecorPageOverride;
+      }
+      const grid = document.getElementById('viewerThemeGrid');
+      const cur = (viewerChar && viewerChar.viewerTheme) || 'default';
+      grid.style.cssText = 'display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; max-height:260px; overflow-y:auto; padding-right:4px;';
+      grid.innerHTML = Object.entries(VIEWER_THEMES).map(([k, t]) => `
+        <button type="button" class="theme-swatch-btn ${cur === k ? 'active' : ''}" onclick="previewViewerTheme('${k}')" style="padding:7px 8px; flex-direction:row; justify-content:flex-start; gap:8px; border-radius:12px;">
+          <div class="theme-dots" style="flex-shrink:0;">
+            <span style="background:${t.vBg}; width:13px; height:13px;"></span>
+            <span style="background:${t.vCard}; width:13px; height:13px;"></span>
+            <span style="background:${t.vSh}; width:13px; height:13px;"></span>
+          </div>
+          <span style="font-size:0.75rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${t.name}</span>
+        </button>`).join('');
+      document.getElementById('ownerToolsModal').classList.remove('hidden');
+    }
+
+    function previewViewerTheme(key) {
+      if (!viewerChar) return;
+      viewerChar.viewerTheme = key;
+      applyAppearanceLive(viewerChar);
+      openOwnerTools();
+    }
+
+    async function addDecorFromFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      let url = '';
+      if (file.type === 'image/gif' && sb) {
+        const path = `decors/${Date.now()}_${Math.random().toString(36).slice(2,6)}.gif`;
+        const { error } = await sb.storage.from('char-assets').upload(path, file, { contentType: 'image/gif', upsert: true });
+        if (!error) url = sb.storage.from('char-assets').getPublicUrl(path).data.publicUrl;
+      }
+      if (!url) url = await uploadAsset(file, 'decors', true);
+      if (url) pushDecorItem(url);
+      input.value = '';
+    }
+
+    function addDecorFromUrl() {
+      const url = document.getElementById('decorUrlInput').value.trim();
+      if (!url) return alert('Hãy dán link ảnh hoặc GIF!');
+      pushDecorItem(url);
+      document.getElementById('decorUrlInput').value = '';
+    }
+
+    function pushDecorItem(url) {
+      if (!viewerChar.decors) viewerChar.decors = [];
+      const page = document.getElementById('decorTargetPage').value;
+      viewerChar.decors.push({ id: 'd_' + Date.now(), page, url, x: 35, y: 25, w: 96, rot: 0 });
+      document.getElementById('ownerToolsModal').classList.add('hidden');
+      renderDecors(getCurrentViewerPage());
+    }
+
+    let activeNpcDecorKey = '';
+    function getCurrentViewerPage() {
+      if (document.getElementById('vModalBackdrop').classList.contains('hidden')) return 'main';
+      if (activeNpcDecorKey) return activeNpcDecorKey;
+      const sec = (viewerChar.sections || [])[currentModalIdx];
+      return sec ? sec.key : 'main';
+    }
+
+    function renderDecors(pageKey) {
+      const layer = document.getElementById('decorLayer');
+      if (!layer || !viewerChar) return;
+      const host = (pageKey === 'main') ? document.getElementById('viewerView') : document.getElementById('vModalBody');
+      if (host && layer.parentElement !== host) host.appendChild(layer);
+      const list = (viewerChar.decors || []).filter(d => d.page === pageKey);
+      layer.innerHTML = '';
+      list.forEach(d => {
+        const el = document.createElement('div');
+        el.className = 'decor-item' + (viewerCanEdit ? ' editable' : '');
+        el.style.left = d.x + '%';
+        el.style.top = d.y + '%';
+        el.style.width = d.w + 'px';
+        el.style.transform = `rotate(${d.rot || 0}deg)`;
+        el.innerHTML = `<img src="${escapeHtml(d.url)}" alt=""/>` + (viewerCanEdit ? `
+          <button type="button" class="decor-del-btn" onclick="event.stopPropagation(); removeDecor('${d.id}')">✕</button>
+          <div class="decor-handle-resize" title="Kéo chỉnh to nhỏ">⤢</div>
+          <div class="decor-handle-rotate" title="Kéo xoay độ nghiêng">↻</div>` : '');
+        if (viewerCanEdit) makeDecorInteractive(el, d);
+        layer.appendChild(el);
+      });
+    }
+
+    function removeDecor(id) {
+      viewerChar.decors = (viewerChar.decors || []).filter(d => d.id !== id);
+      renderDecors(getCurrentViewerPage());
+    }
+
+    function makeDecorInteractive(el, d) {
+      const bindDrag = (triggerEl, mode) => {
+        const onStart = (e) => {
+          if (e.target.classList.contains('decor-del-btn')) return;
+          if (mode === 'move' && (e.target.classList.contains('decor-handle-resize') || e.target.classList.contains('decor-handle-rotate'))) return;
+          e.stopPropagation();
+          const pt = e.touches ? e.touches[0] : e;
+          const startX = pt.clientX, startY = pt.clientY;
+          const origX = d.x, origY = d.y, origW = d.w;
+          const rect = el.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+
+          const parentRect = el.parentElement.getBoundingClientRect();
+          const pw = Math.max(1, parentRect.width);
+          const ph = Math.max(1, parentRect.height);
+          const onMove = (ev) => {
+            const p = ev.touches ? ev.touches[0] : ev;
+            if (mode === 'move') {
+              d.x = Math.max(0, Math.min(92, origX + ((p.clientX - startX) / pw) * 100));
+              d.y = Math.max(0, Math.min(95, origY + ((p.clientY - startY) / ph) * 100));
+              el.style.left = d.x + '%';
+              el.style.top = d.y + '%';
+            } else if (mode === 'resize') {
+              const delta = (p.clientX - startX) + (p.clientY - startY);
+              d.w = Math.round(Math.max(32, Math.min(360, origW + delta * 0.7)));
+              el.style.width = d.w + 'px';
+            } else if (mode === 'rotate') {
+              const deg = Math.round(Math.atan2(p.clientY - cy, p.clientX - cx) * (180 / Math.PI) - 90);
+              d.rot = deg;
+              el.style.transform = `rotate(${deg}deg)`;
+            }
+          };
+          const onEnd = () => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onEnd);
+            window.removeEventListener('touchmove', onMove);
+            window.removeEventListener('touchend', onEnd);
+          };
+          window.addEventListener('mousemove', onMove);
+          window.addEventListener('mouseup', onEnd);
+          window.addEventListener('touchmove', onMove, { passive: true });
+          window.addEventListener('touchend', onEnd);
+        };
+        triggerEl.addEventListener('mousedown', onStart);
+        triggerEl.addEventListener('touchstart', onStart, { passive: true });
+      };
+
+      bindDrag(el, 'move');
+      bindDrag(el.querySelector('.decor-handle-resize'), 'resize');
+      bindDrag(el.querySelector('.decor-handle-rotate'), 'rotate');
+    }
+
+    async function saveViewerThemeAndDecor() {
+      await saveViewerInline();
+      document.getElementById('ownerToolsModal').classList.add('hidden');
+    }
+
+    document.getElementById('bgImageInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = await uploadAsset(file, 'backgrounds', true);
+      if (url) {
+        currentChar.bgImage = url;
+        document.getElementById('f_bgImage').value = url;
+        applyAppearanceLive();
+      }
+    });
+
+    function renderFieldIcons() {
+      const icons = currentChar.fieldIcons || {};
+      ['name','nickname','age','gender','birthday','height','location','role','likes','dislikes','personality','bio'].forEach(k => {
+        const el = document.getElementById('ico_' + k);
+        if (!el) return;
+        if (icons[k]) { el.src = icons[k]; el.classList.remove('hidden'); }
+        else el.classList.add('hidden');
+      });
+    }
+
+    function addNsfwField(label = '', value = '') {
+      if (!currentChar.nsfwData) currentChar.nsfwData = { kink: '', limit: '', desc: '', extra: [] };
+      currentChar.nsfwData.extra.push({ label, value });
+      renderNsfwFields();
+    }
+
+    function renderNsfwFields() {
+      const wrap = document.getElementById('nsfwFieldsList');
+      if (!wrap) return;
+      const extra = (currentChar.nsfwData && currentChar.nsfwData.extra) || [];
+      wrap.innerHTML = '';
+      extra.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'custom-field-item';
+        div.innerHTML = `
+          <input class="cute-input" placeholder="Tên mục NSFW" value="${escapeHtml(item.label)}" oninput="currentChar.nsfwData.extra[${idx}].label = this.value"/>
+          <input class="cute-input" placeholder="Nội dung" value="${escapeHtml(item.value)}" oninput="currentChar.nsfwData.extra[${idx}].value = this.value"/>
+          <button type="button" class="cute-btn danger" onclick="currentChar.nsfwData.extra.splice(${idx},1); renderNsfwFields();">Xóa</button>`;
+        wrap.appendChild(div);
+      });
+    }
+
+    // =========================================================
+    // 2. UPLOAD ẢNH & NHẠC LÊN SUPABASE STORAGE
+    // =========================================================
+    function compressImageToBlob(file, maxSize = 800, quality = 0.82) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let w = img.width, h = img.height;
+            if (w > h && w > maxSize) { h = Math.round((h * maxSize) / w); w = maxSize; }
+            else if (h >= w && h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; }
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            canvas.toBlob((blob) => resolve({ blob, dataUrl: canvas.toDataURL('image/jpeg', quality) }), 'image/jpeg', quality);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadAsset(file, folder = 'images', isImage = true) {
+      if (isImage) {
+        const { blob, dataUrl } = await compressImageToBlob(file, 800, 0.82);
+        if (!sb) return dataUrl;
+        const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+        const { error } = await sb.storage.from('char-assets').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+        if (error) {
+          console.warn('Upload lỗi, dùng tạm base64:', error.message);
+          return dataUrl;
+        }
+        return sb.storage.from('char-assets').getPublicUrl(path).data.publicUrl;
+      } else {
+        if (!sb) return '';
+        const ext = (file.name.split('.').pop() || 'mp3').toLowerCase();
+        const path = `audio/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+        const { error } = await sb.storage.from('char-assets').upload(path, file, { contentType: file.type || 'audio/mpeg', upsert: true });
+        if (error) {
+          alert('Lỗi upload file nhạc: ' + error.message);
+          return '';
+        }
+        return sb.storage.from('char-assets').getPublicUrl(path).data.publicUrl;
+      }
+    }
+
+    document.getElementById('charAvatarInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      currentChar.avatar = await uploadAsset(file, 'avatars', true);
+      renderAvatarPreview();
+    });
+
+    document.getElementById('musicFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = await uploadAsset(file, 'audio', false);
+      if (url) {
+        document.getElementById('f_musicUrl').value = url;
+        if (!document.getElementById('f_musicTitle').value) {
+          document.getElementById('f_musicTitle').value = file.name.replace(/\.[^/.]+$/, '');
+        }
+        alert('Đã tải nhạc lên Database thành công!');
+      }
+    });
+
+    function renderAvatarPreview() {
+      const img = document.getElementById('charAvatarPreview');
+      const ph = document.getElementById('charAvatarPlaceholder');
+      if (currentChar.avatar) {
+        img.src = currentChar.avatar;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================
+    // 3. CÁC MỤC TÙY CHỈNH, NPC & SƠ ĐỒ AI
+    // =========================================================
+    function getSettingSection() {
+      ensureStandardSections(currentChar);
+      let sec = currentChar.sections.find(s => s.key === 'setting');
+      if (!sec) {
+        sec = { key: 'setting', title: 'Bối cảnh', caption: '', thumb: '', banner: '', content: '', subItems: [] };
+        currentChar.sections.push(sec);
+      }
+      if (!sec.subItems) sec.subItems = [];
+      return sec;
+    }
+
+    async function uploadSettingBannerDirect(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const url = await uploadAsset(file, 'banners', true);
+      if (url) setSettingBannerDirect(url);
+      input.value = '';
+    }
+
+    function setSettingBannerDirect(url) {
+      const sec = getSettingSection();
+      sec.banner = url.trim();
+      const inp = document.getElementById('f_setting_banner');
+      if (inp) inp.value = sec.banner;
+      renderSettingDirect();
+    }
+
+    function addSettingSubItemDirect() {
+      const sec = getSettingSection();
+      sec.subItems.push({ label: '', value: '', icon: '', isCollapsed: true });
+      renderSettingDirect();
+    }
+
+    function renderSettingDirect() {
+      const sec = getSettingSection();
+      const inp = document.getElementById('f_setting_banner');
+      if (inp && inp.value !== sec.banner) inp.value = sec.banner || '';
+
+      const pWrap = document.getElementById('settingBannerPreviewWrap');
+      if (pWrap) {
+        pWrap.innerHTML = sec.banner
+          ? `<img src="${escapeHtml(sec.banner)}" style="width:100%; max-height:120px; object-fit:cover; border-radius:10px; border:1.8px solid var(--c-border);"/>`
+          : '';
+      }
+
+      const wrap = document.getElementById('settingSubItemsList');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      (sec.subItems || []).forEach((item, sIdx) => {
+        const isOn = item.isCollapsed !== false;
+        const div = document.createElement('div');
+        div.style.cssText = 'background:rgba(255,253,249,0.9); border:1.6px dashed var(--c-border); border-radius:12px; padding:10px; margin-bottom:8px; display:flex; flex-direction:column; gap:6px;';
+        div.innerHTML = `
+          <div style="display:flex; align-items:center; gap:6px;">
+            ${item.icon ? `<img src="${escapeHtml(item.icon)}" class="field-ai-icon"/>` : ''}
+            <input class="cute-input" style="flex:1;" placeholder="Tên mục (VD: Vương quốc, Lịch sử...)" value="${escapeHtml(item.label)}" oninput="getSettingSection().subItems[${sIdx}].label=this.value"/>
+            <button type="button" class="ai-plus-btn" onclick="openAiIconModal('setting_direct_${sIdx}')" title="Thêm ảnh/icon">+</button>
+            <button type="button" class="cute-btn danger sm" onclick="getSettingSection().subItems.splice(${sIdx},1); renderSettingDirect();">Xóa</button>
+          </div>
+          <textarea class="cute-textarea" style="min-height:64px;" placeholder="Mô tả chi tiết mục bối cảnh này..." oninput="getSettingSection().subItems[${sIdx}].value=this.value">${escapeHtml(item.value)}</textarea>
+          <div class="mini-switch-wrap" style="margin:0;" onclick="getSettingSection().subItems[${sIdx}].isCollapsed=!${isOn}; renderSettingDirect();">
+            <div class="mini-switch ${isOn ? 'on' : ''}"></div>
+            <span>Bật: Dạng mục bấm xem · Tắt: Hiện thẳng</span>
+          </div>`;
+        wrap.appendChild(div);
+      });
+    }
+
+    function toggleFieldSwitch(key) {
+      if (!currentChar.collapseFields) currentChar.collapseFields = { personality: true, bio: true };
+      currentChar.collapseFields[key] = !currentChar.collapseFields[key];
+      renderFieldSwitches();
+    }
+
+    function renderFieldSwitches() {
+      const cf = currentChar.collapseFields || { personality: true, bio: true };
+      ['personality', 'bio'].forEach(k => {
+        const el = document.getElementById('sw_' + k);
+        if (el) el.classList.toggle('on', cf[k] !== false);
+      });
+    }
+
+    function addCustomField(label = '', value = '') {
+      currentChar.customFields.push({ label, value, isCollapsed: true });
+      renderCustomFields();
+    }
+
+    function removeCustomField(idx) {
+      currentChar.customFields.splice(idx, 1);
+      renderCustomFields();
+    }
+
+    function renderCustomFields() {
+      const wrap = document.getElementById('customFieldsList');
+      wrap.innerHTML = '';
+      currentChar.customFields.forEach((item, idx) => {
+        const isOn = item.isCollapsed !== false;
+        const div = document.createElement('div');
+        div.className = 'custom-field-item';
+        div.innerHTML = `
+          <input class="cute-input" placeholder="Tên mục" value="${escapeHtml(item.label)}" oninput="currentChar.customFields[${idx}].label = this.value" />
+          <input class="cute-input" placeholder="Nội dung..." value="${escapeHtml(item.value)}" oninput="currentChar.customFields[${idx}].value = this.value" />
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="mini-switch-wrap" style="margin:0;" onclick="currentChar.customFields[${idx}].isCollapsed = !${isOn}; renderCustomFields();" title="Bật: Dạng mục · Tắt: Hiện thẳng">
+              <div class="mini-switch ${isOn ? 'on' : ''}"></div>
+            </div>
+            <button type="button" class="cute-btn danger" onclick="removeCustomField(${idx})">Xóa</button>
+          </div>
+        `;
+        wrap.appendChild(div);
+      });
+    }
+
+    function moveSection(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= currentChar.sections.length) return;
+      const arr = currentChar.sections;
+      [arr[idx], arr[target]] = [arr[target], arr[idx]];
+      renderSectionConfigs();
+    }
+
+    let openSecCfgIdx = -1;
+    function toggleSecCfg(idx) {
+      openSecCfgIdx = (openSecCfgIdx === idx) ? -1 : idx;
+      renderSectionConfigs();
+    }
+
+    function addSecSubItem(secIdx) {
+      if (!currentChar.sections[secIdx].subItems) currentChar.sections[secIdx].subItems = [];
+      currentChar.sections[secIdx].subItems.push({ label: '', value: '', icon: '', isCollapsed: true });
+      openSecCfgIdx = secIdx;
+      renderSectionConfigs();
+    }
+
+    function renderSectionConfigs() {
+      const wrap = document.getElementById('sectionConfigList');
+      wrap.innerHTML = '';
+      currentChar.sections = currentChar.sections.filter(s => s.key !== 'relation');
+      currentChar.sections.forEach((sec, idx) => {
+        const isOpen = (openSecCfgIdx === idx);
+        const subItems = sec.subItems || [];
+        const div = document.createElement('div');
+        div.className = 'section-config-item';
+        div.style.flexDirection = 'column';
+        div.innerHTML = `
+          <div onclick="toggleSecCfg(${idx})" style="width:100%; display:flex; justify-content:space-between; align-items:center; cursor:pointer; gap:8px;">
+            <strong style="font-size:0.95rem;">${escapeHtml(sec.title || 'Mục')}</strong>
+            <div style="display:flex; gap:4px; align-items:center;">
+              <button type="button" class="cute-btn sm" style="padding:2px 7px;" onclick="event.stopPropagation(); moveSection(${idx}, -1)" title="Đưa lên">▲</button>
+              <button type="button" class="cute-btn sm" style="padding:2px 7px;" onclick="event.stopPropagation(); moveSection(${idx}, 1)" title="Đưa xuống">▼</button>
+              <span style="font-size:0.82rem; margin-left:4px;">${isOpen ? '▲' : '▼'}</span>
+            </div>
+          </div>
+
+          <div class="${isOpen ? '' : 'hidden'}" style="width:100%; margin-top:10px; padding-top:10px; border-top:1.5px dashed #d5c5b5; display:flex; gap:12px; flex-wrap:wrap;">
+            <div style="display:flex; flex-direction:column; gap:4px; align-items:center; width:86px;">
+              <label class="thumb-upload" title="Tải ảnh mục này">
+                <input type="file" accept="image/*" hidden onchange="uploadSectionThumb(${idx}, this)" />
+                ${sec.thumb ? `<img src="${sec.thumb}" alt=""/>` : `Ảnh mục`}
+              </label>
+              <input class="cute-input" style="font-size:0.68rem; padding:3px 5px;" placeholder="Link ảnh..." value="${sec.thumb && sec.thumb.startsWith('http') ? escapeHtml(sec.thumb) : ''}" oninput="currentChar.sections[${idx}].thumb=this.value.trim();" />
+            </div>
+
+            <div style="flex:1; min-width:220px; display:flex; flex-direction:column; gap:8px;">
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                  <label class="field-label">Tên mục (có thể sửa)</label>
+                  <input class="cute-input" value="${escapeHtml(sec.title)}" oninput="currentChar.sections[${idx}].title = this.value" />
+                </div>
+                <div>
+                  <label class="field-label">Chú thích nhỏ bên dưới</label>
+                  <input class="cute-input" value="${escapeHtml(sec.caption)}" oninput="currentChar.sections[${idx}].caption = this.value" />
+                </div>
+              </div>
+
+              ${(sec.key === 'setting' || sec.key === 'nsfw') ? `
+                <div style="margin-top:6px; padding:8px; background:rgba(255,255,255,0.75); border:1.5px solid #d5c5b5; border-radius:12px;">
+                  <label class="field-label">🖼️ Ảnh bìa ngang lớn ở đầu trang "${escapeHtml(sec.title)}"</label>
+                  <div style="display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; align-items:center;">
+                    <label class="cute-btn sm blue">
+                      📷 Chọn ảnh
+                      <input type="file" accept="image/*" hidden onchange="uploadSectionBanner(${idx}, this)"/>
+                    </label>
+                    <input class="cute-input" style="flex:1; min-width:140px; font-size:0.78rem; padding:5px 8px;" placeholder="Hoặc dán link ảnh bìa..." value="${sec.banner && sec.banner.startsWith('http') ? escapeHtml(sec.banner) : ''}" oninput="currentChar.sections[${idx}].banner=this.value.trim();"/>
+                    ${sec.banner ? `<button type="button" class="cute-btn sm danger" onclick="currentChar.sections[${idx}].banner=''; renderSectionConfigs();">Xóa</button>` : ''}
+                  </div>
+                  ${sec.banner ? `<img src="${escapeHtml(sec.banner)}" style="width:100%; max-height:110px; object-fit:cover; border-radius:10px; margin-top:6px; border:1.5px solid var(--c-border);"/>` : ''}
+                </div>
+                <div style="margin-top:6px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <strong style="font-size:0.86rem;">Các mục chi tiết "${escapeHtml(sec.title)}"</strong>
+                    <button type="button" class="cute-btn primary sm" onclick="addSecSubItem(${idx})">+ Thêm mục</button>
+                  </div>
+                  ${subItems.map((it, sIdx) => {
+                    const isOn = it.isCollapsed !== false;
+                    return `
+                      <div style="background:#fff; border:1.5px dashed var(--c-border); border-radius:12px; padding:8px; margin-bottom:8px; display:flex; flex-direction:column; gap:6px;">
+                        <div style="display:flex; align-items:center; gap:6px;">
+                          ${it.icon ? `<img src="${escapeHtml(it.icon)}" class="field-ai-icon"/>` : ''}
+                          <input class="cute-input" style="flex:1;" placeholder="Tên mục..." value="${escapeHtml(it.label)}" oninput="currentChar.sections[${idx}].subItems[${sIdx}].label=this.value"/>
+                          <button type="button" class="ai-plus-btn" onclick="openAiIconModal('sec_sub_${idx}_${sIdx}')" title="Thêm ảnh/icon">+</button>
+                          <button type="button" class="cute-btn danger sm" onclick="currentChar.sections[${idx}].subItems.splice(${sIdx},1); renderSectionConfigs();">Xóa</button>
+                        </div>
+                        <textarea class="cute-textarea" style="min-height:60px;" placeholder="Nội dung..." oninput="currentChar.sections[${idx}].subItems[${sIdx}].value=this.value">${escapeHtml(it.value)}</textarea>
+                        <div class="mini-switch-wrap" style="margin:0;" onclick="currentChar.sections[${idx}].subItems[${sIdx}].isCollapsed=!${isOn}; renderSectionConfigs();">
+                          <div class="mini-switch ${isOn ? 'on' : ''}"></div>
+                          <span>Bật: Dạng mục bấm xem · Tắt: Hiện thẳng</span>
+                        </div>
+                      </div>`;
+                  }).join('')}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+        wrap.appendChild(div);
+      });
+    }
+
+    async function uploadSectionThumb(idx, input) {
+      const file = input.files[0];
+      if (!file) return;
+      currentChar.sections[idx].thumb = await uploadAsset(file, 'thumbs', true);
+      renderSectionConfigs();
+    }
+
+    async function uploadSectionBanner(idx, input) {
+      const file = input.files[0];
+      if (!file) return;
+      currentChar.sections[idx].banner = await uploadAsset(file, 'banners', true);
+      renderSectionConfigs();
+    }
+
+    function removeNpc(idx) {
+      currentChar.npcs.splice(idx, 1);
+      renderNpcs();
+    }
+
+    async function uploadNpcAvatar(idx, input) {
+      const file = input.files[0];
+      if (!file) return;
+      currentChar.npcs[idx].avatar = await uploadAsset(file, 'npcs', true);
+      renderNpcs();
+    }
+
+    function toggleNpcItem(idx) {
+      const body = document.getElementById('npcBody_' + idx);
+      if (body) body.classList.toggle('collapsed');
+    }
+
+    function addNpc() {
+      currentChar.npcs.push({ id: 'npc_' + Date.now(), avatar: '', banner: '', name: '', relation: '', subItems: [] });
+      renderNpcs();
+    }
+
+    function addNpcSubItem(npcIdx) {
+      if (!currentChar.npcs[npcIdx].subItems) currentChar.npcs[npcIdx].subItems = [];
+      currentChar.npcs[npcIdx].subItems.push({ label: '', value: '', icon: '', isCollapsed: true });
+      renderNpcs();
+    }
+
+    async function uploadNpcBanner(npcIdx, input) {
+      const file = input.files[0];
+      if (!file) return;
+      const url = await uploadAsset(file, 'banners', true);
+      if (url) {
+        currentChar.npcs[npcIdx].banner = url;
+        renderNpcs();
+      }
+      input.value = '';
+    }
+
+    function renderNpcs() {
+      const wrap = document.getElementById('npcList');
+      wrap.innerHTML = '';
+      if (!currentChar.npcs.length) {
+        wrap.innerHTML = `<div style="font-size:0.86rem; opacity:0.75; font-weight:600;">Chưa có NPC nào. Bấm "+ Thêm NPC" để tạo nhé!</div>`;
+        return;
+      }
+      currentChar.npcs.forEach((npc, idx) => {
+        const subItems = npc.subItems || [];
+        const div = document.createElement('div');
+        div.className = 'npc-item';
+        div.innerHTML = `
+          <div class="npc-acc-head" onclick="toggleNpcItem(${idx})">
+            <strong style="font-size:0.95rem;">${escapeHtml(npc.name || 'NPC ' + (idx + 1))} ${npc.relation ? `· ${escapeHtml(npc.relation)}` : ''}</strong>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="cute-btn danger sm" onclick="event.stopPropagation(); removeNpc(${idx})">🗑 Xóa</button>
+              <span style="font-size:0.8rem;">▼</span>
+            </div>
+          </div>
+          <div id="npcBody_${idx}" class="npc-acc-body">
+            <div class="npc-top" style="margin-bottom:12px;">
+              <div style="display:flex; flex-direction:column; gap:4px; width:88px; align-items:center;">
+                <label class="thumb-upload" title="Ảnh đại diện NPC">
+                  <input type="file" accept="image/*" hidden onchange="uploadNpcAvatar(${idx}, this)" />
+                  ${npc.avatar ? `<img src="${npc.avatar}" alt=""/>` : `Ảnh Avatar`}
+                </label>
+                <input class="cute-input" style="font-size:0.68rem; padding:3px 5px;" placeholder="Link avatar..." value="${npc.avatar && npc.avatar.startsWith('http') ? escapeHtml(npc.avatar) : ''}" oninput="currentChar.npcs[${idx}].avatar=this.value.trim();" />
+              </div>
+              <div class="form-grid" style="flex:1;">
+                <div class="field-group">
+                  <label class="field-label">Tên NPC *</label>
+                  <input class="cute-input" placeholder="Tên NPC..." value="${escapeHtml(npc.name)}" oninput="currentChar.npcs[${idx}].name = this.value" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Tag nhỏ (VD: Em gái, Bạn thân...)</label>
+                  <input class="cute-input" placeholder="Hiện trên thẻ ngoài..." value="${escapeHtml(npc.relation || '')}" oninput="currentChar.npcs[${idx}].relation = this.value" />
+                </div>
+                <div class="field-group full" style="background:#fff; border:1.5px solid #d5cebf; border-radius:12px; padding:8px;">
+                  <label class="field-label">🖼️ Ảnh bìa ngang lớn khi bấm vào xem chi tiết NPC</label>
+                  <div style="display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; align-items:center;">
+                    <label class="cute-btn sm blue">📷 Chọn ảnh bìa <input type="file" accept="image/*" hidden onchange="uploadNpcBanner(${idx}, this)"/></label>
+                    <input class="cute-input" style="flex:1; min-width:140px; font-size:0.75rem; padding:5px 8px;" placeholder="Hoặc dán link ảnh bìa ngang..." value="${npc.banner && npc.banner.startsWith('http') ? escapeHtml(npc.banner) : ''}" oninput="currentChar.npcs[${idx}].banner=this.value.trim();"/>
+                    ${npc.banner ? `<button type="button" class="cute-btn sm danger" onclick="currentChar.npcs[${idx}].banner=''; renderNpcs();">Xóa</button>` : ''}
+                  </div>
+                  ${npc.banner ? `<img src="${escapeHtml(npc.banner)}" style="width:100%; max-height:100px; object-fit:cover; border-radius:8px; margin-top:6px; border:1.5px solid var(--c-border);"/>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- Các mục thông tin chi tiết do người dùng tự bấm tạo -->
+            <div style="border-top:1.5px dashed #d5cebf; padding-top:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="font-size:0.88rem;">Các mục thông tin chi tiết của NPC này</strong>
+                <button type="button" class="cute-btn primary sm" onclick="addNpcSubItem(${idx})">+ Thêm mục</button>
+              </div>
+              ${subItems.map((it, sIdx) => {
+                const isOn = it.isCollapsed !== false;
+                return `
+                  <div style="background:#fff; border:1.6px dashed var(--c-border); border-radius:12px; padding:8px; margin-bottom:8px; display:flex; flex-direction:column; gap:6px;">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      ${it.icon ? `<img src="${escapeHtml(it.icon)}" class="field-ai-icon"/>` : ''}
+                      <input class="cute-input" style="flex:1;" placeholder="Tên mục (VD: Mối quan hệ, Tính cách, Quá khứ...)" value="${escapeHtml(it.label)}" oninput="currentChar.npcs[${idx}].subItems[${sIdx}].label=this.value"/>
+                      <button type="button" class="ai-plus-btn" onclick="openAiIconModal('npc_sub_${idx}_${sIdx}')" title="Thêm ảnh/icon">+</button>
+                      <button type="button" class="cute-btn danger sm" onclick="currentChar.npcs[${idx}].subItems.splice(${sIdx},1); renderNpcs();">Xóa</button>
+                    </div>
+                    <textarea class="cute-textarea" style="min-height:56px;" placeholder="Nội dung..." oninput="currentChar.npcs[${idx}].subItems[${sIdx}].value=this.value">${escapeHtml(it.value)}</textarea>
+                    <div class="mini-switch-wrap" style="margin:0;" onclick="currentChar.npcs[${idx}].subItems[${sIdx}].isCollapsed=!${isOn}; renderNpcs();">
+                      <div class="mini-switch ${isOn ? 'on' : ''}"></div>
+                      <span>Bật: Dạng mục bấm xem · Tắt: Hiện thẳng</span>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        wrap.appendChild(div);
+      });
+    }
+
+    function collectFormToChar() {
+      currentChar.name = document.getElementById('f_name').value.trim();
+      currentChar.nickname = document.getElementById('f_nickname').value.trim();
+      currentChar.age = document.getElementById('f_age').value.trim();
+      currentChar.gender = document.getElementById('f_gender').value.trim();
+      currentChar.birthday = document.getElementById('f_birthday').value.trim();
+      currentChar.height = document.getElementById('f_height').value.trim();
+      currentChar.location = document.getElementById('f_location').value.trim();
+      currentChar.role = document.getElementById('f_role').value.trim();
+      currentChar.likes = document.getElementById('f_likes').value.trim();
+      currentChar.dislikes = document.getElementById('f_dislikes').value.trim();
+      currentChar.personality = document.getElementById('f_personality').value.trim();
+      currentChar.bio = document.getElementById('f_bio').value.trim();
+      currentChar.musicUrl = document.getElementById('f_musicUrl').value.trim();
+      currentChar.musicTitle = document.getElementById('f_musicTitle').value.trim();
+      currentChar.fontFamily = document.getElementById('f_fontFamily').value;
+      currentChar.bgImage = document.getElementById('f_bgImage').value.trim();
+      if (!currentChar.nsfwData) currentChar.nsfwData = { extra: [] };
+      return currentChar;
+    }
+
+    function buildRelationshipDiagramHtml(char) {
+      const centerName = char.name || 'Nhân vật chính';
+      const npcs = char.npcs || [];
+      const w = 620, h = Math.max(320, 260 + Math.ceil(npcs.length / 4) * 60);
+      const cx = w / 2, cy = h / 2, radius = Math.min(w, h) * 0.34;
+      let linesSvg = '', nodesSvg = '';
+
+      npcs.forEach((npc, i) => {
+        const angle = (i / Math.max(1, npcs.length)) * Math.PI * 2 - Math.PI / 2;
+        const nx = cx + Math.cos(angle) * radius;
+        const ny = cy + Math.sin(angle) * radius;
+        const mx = (cx + nx) / 2, my = (cy + ny) / 2;
+        const colorMap = { 'NPCs': '#7a86c2', 'Thông tin nhân vật': '#e08b67', 'Bối cảnh': '#5da6a7', 'NSFW': '#d96b88' };
+        const strokeColor = colorMap[npc.category] || '#7a86c2';
+
+        linesSvg += `
+          <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="${strokeColor}" stroke-width="2.5" stroke-dasharray="5,4"/>
+          <rect x="${mx - 48}" y="${my - 11}" width="96" height="22" rx="10" fill="#fffdf9" stroke="${strokeColor}" stroke-width="1.5"/>
+          <text x="${mx}" y="${my + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#434d63">${escapeHtml((npc.relation || 'Liên kết').slice(0, 15))}</text>
+        `;
+        const clipId = 'npcClip_' + i;
+        nodesSvg += `
+          <defs><clipPath id="${clipId}"><circle cx="${nx}" cy="${ny}" r="26"/></clipPath></defs>
+          <circle cx="${nx}" cy="${ny}" r="28" fill="#fbe3e4" stroke="${strokeColor}" stroke-width="2.5"/>
+          ${npc.avatar ? `<image href="${npc.avatar}" x="${nx - 26}" y="${ny - 26}" width="52" height="52" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="${nx}" y="${ny + 5}" text-anchor="middle" font-size="18">🐾</text>`}
+          <text x="${nx}" y="${ny + 43}" text-anchor="middle" font-size="12" font-weight="700" fill="#2c3545">${escapeHtml((npc.name || 'NPC ' + (i + 1)).slice(0, 16))}</text>
+        `;
+      });
+
+      const svg = `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%; max-width:620px; height:auto; font-family:Quicksand, sans-serif;">
+          ${linesSvg}${nodesSvg}
+          <defs><clipPath id="mainClip"><circle cx="${cx}" cy="${cy}" r="36"/></clipPath></defs>
+          <circle cx="${cx}" cy="${cy}" r="39" fill="#fdf0b8" stroke="#5a463b" stroke-width="3"/>
+          ${char.avatar ? `<image href="${char.avatar}" x="${cx - 36}" y="${cy - 36}" width="72" height="72" clip-path="url(#mainClip)" preserveAspectRatio="xMidYMid slice"/>` : `<text x="${cx}" y="${cy + 7}" text-anchor="middle" font-size="26">⭐</text>`}
+          <rect x="${cx - 60}" y="${cy + 42}" width="120" height="22" rx="10" fill="#5a463b"/>
+          <text x="${cx}" y="${cy + 57}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${escapeHtml(centerName.slice(0, 18))}</text>
+        </svg>
+      `;
+
+      const settingSec = (char.sections || []).find(s => s.key === 'setting');
+      const nsfwSec = (char.sections || []).find(s => s.key === 'nsfw');
+      const nsfwNpcs = npcs.filter(n => n.category === 'NSFW');
+
+      const summary = `
+        <div class="ai-summary-grid">
+          <div class="ai-summary-box"><h4>📌 Thông tin nhân vật</h4><div><b>${escapeHtml(centerName)}</b>${char.age ? ` (${escapeHtml(char.age)})` : ''} ${char.role ? `- ${escapeHtml(char.role)}` : ''}.<br/>${escapeHtml(char.personality || 'Chưa nhập tính cách.')}</div></div>
+          <div class="ai-summary-box"><h4>🌍 Bối cảnh</h4><div>${char.location ? `<b>Nơi ở:</b> ${escapeHtml(char.location)}<br/>` : ''}${escapeHtml((settingSec && settingSec.content) || char.bio || 'Chưa có mô tả bối cảnh.')}</div></div>
+          <div class="ai-summary-box"><h4>👥 NPCs (${npcs.length})</h4><div>${npcs.length ? npcs.map(n => `• <b>${escapeHtml(n.name || 'NPC')}</b>: ${escapeHtml(n.relation || 'Chưa rõ')}`).join('<br/>') : 'Chưa có NPC.'}</div></div>
+          <div class="ai-summary-box"><h4>🔞 NSFW</h4><div>${escapeHtml((nsfwSec && nsfwSec.content) || '') || (nsfwNpcs.length ? nsfwNpcs.map(n => `• ${escapeHtml(n.name)}: ${escapeHtml(n.relation)}`).join('<br/>') : 'Không có nội dung NSFW.')}</div></div>
+        </div>
+      `;
+      return { svg, summary };
+    }
+
+    function generateRelationshipAI() {
+      collectFormToChar();
+      const { svg } = buildRelationshipDiagramHtml(currentChar);
+      document.getElementById('relSvgWrap').innerHTML = svg;
+      document.getElementById('relPreviewBox').classList.remove('hidden');
+    }
+
+    // =========================================================
+    // 4. LƯU / ĐỌC DATABASE SUPABASE
+    // =========================================================
+    async function fetchAllChars() {
+      if (sb) {
+        const { data, error } = await sb.from('characters').select('data').order('created_at', { ascending: false });
+        if (!error && data) return data.map(r => r.data);
+      }
+      try { return JSON.parse(localStorage.getItem(LOCAL_FALLBACK_KEY) || '[]'); } catch { return []; }
+    }
+
+    async function saveCurrentChar(silent = false) {
+      collectFormToChar();
+      if (!currentChar.name) {
+        alert('Bạn hãy nhập Tên nhân vật trước nhé!');
+        return false;
+      }
+      const saveBtn = document.getElementById('saveBtn');
+      saveBtn.disabled = true;
+
+      if (sb) {
+        const { error } = await sb.from('characters').upsert({
+          id: currentChar.id,
+          name: currentChar.name,
+          data: currentChar
+        });
+        saveBtn.disabled = false;
+        if (error) {
+          alert('Lỗi lưu lên Supabase: ' + error.message);
+          return false;
+        }
+      } else {
+        const list = await fetchAllChars();
+        const idx = list.findIndex(c => c.id === currentChar.id);
+        if (idx >= 0) list[idx] = currentChar; else list.unshift(currentChar);
+        localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(list));
+        saveBtn.disabled = false;
+      }
+
+      // Tự thu gọn TẤT CẢ các mục (cả NPC) sau khi bấm lưu
+      document.querySelectorAll('#creatorView .acc-header').forEach(h => h.classList.remove('open'));
+      document.querySelectorAll('#creatorView .acc-body, .npc-acc-body').forEach(b => b.classList.add('collapsed'));
+      await renderSavedCharList();
+      if (currentChar.fontFamily) localStorage.setItem('global_char_font', currentChar.fontFamily);
+      if (currentChar.fontFamily) localStorage.setItem('global_char_font', currentChar.fontFamily);
+      if (currentChar.fontFamily) localStorage.setItem('global_char_font', currentChar.fontFamily);
+      if (!silent) alert('Đã lưu "' + currentChar.name + '" lên Database thành công!');
+      return true;
+    }
+
+    async function loadCharToForm(id) {
+      const list = await fetchAllChars();
+      const found = list.find(c => c.id === id);
+      if (!found) return;
+      currentChar = JSON.parse(JSON.stringify(found));
+      populateFormFromChar();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteSavedChar(id) {
+      if (!confirm('Xóa nhân vật này khỏi Database?')) return;
+      if (sb) {
+        await sb.from('characters').delete().eq('id', id);
+      } else {
+        const list = (await fetchAllChars()).filter(c => c.id !== id);
+        localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(list));
+      }
+      await renderSavedCharList();
+    }
+
+    async function createShareLink() {
+      const ok = await saveCurrentChar(true);
+      if (!ok) return;
+      const baseUrl = window.location.href.split('#')[0].split('?')[0];
+      const shareUrl = `${baseUrl}?c=${encodeURIComponent(currentChar.id)}`;
+      document.getElementById('shareLinkInput').value = shareUrl;
+      document.getElementById('shareResultBox').classList.remove('hidden');
+    }
+
+    function copyShareLink() {
+      const inp = document.getElementById('shareLinkInput');
+      inp.select();
+      navigator.clipboard.writeText(inp.value).then(() => alert('Đã copy link ngắn!'));
+    }
+
+    function previewShareLink() {
+      const url = document.getElementById('shareLinkInput').value;
+      if (url) window.open(url + '&owner=1', '_blank');
+    }
+
+    function ensureStandardSections(charObj) {
+      if (!charObj.sections) charObj.sections = [];
+      const defaultSecs = [
+        { key: 'info', title: 'Thông tin nhân vật', caption: '', thumb: '', banner: '', content: '' },
+        { key: 'npcs', title: 'NPCs', caption: '', thumb: '', banner: '', content: '' },
+        { key: 'setting', title: 'Bối cảnh', caption: '', thumb: '', banner: '', content: '', subItems: [] },
+        { key: 'nsfw', title: 'NSFW', caption: '', thumb: '', banner: '', content: '', subItems: [] }
+      ];
+      defaultSecs.forEach(def => {
+        let existing = charObj.sections.find(s => s.key === def.key);
+        if (!existing) {
+          charObj.sections.push(JSON.parse(JSON.stringify(def)));
+        } else {
+          if (!existing.title) existing.title = def.title;
+          if (existing.subItems === undefined) existing.subItems = [];
+        }
+      });
+      charObj.sections = charObj.sections.filter(s => s.key !== 'relation');
+    }
+
+    function populateFormFromChar() {
+      ensureStandardSections(currentChar);
+      document.getElementById('f_name').value = currentChar.name || '';
+      document.getElementById('f_nickname').value = currentChar.nickname || '';
+      document.getElementById('f_age').value = currentChar.age || '';
+      document.getElementById('f_gender').value = currentChar.gender || '';
+      document.getElementById('f_birthday').value = currentChar.birthday || '';
+      document.getElementById('f_height').value = currentChar.height || '';
+      document.getElementById('f_location').value = currentChar.location || '';
+      document.getElementById('f_role').value = currentChar.role || '';
+      document.getElementById('f_likes').value = currentChar.likes || '';
+      document.getElementById('f_dislikes').value = currentChar.dislikes || '';
+      document.getElementById('f_personality').value = currentChar.personality || '';
+      document.getElementById('f_bio').value = currentChar.bio || '';
+      document.getElementById('f_musicUrl').value = currentChar.musicUrl || '';
+      document.getElementById('f_musicTitle').value = currentChar.musicTitle || '';
+      document.getElementById('f_fontFamily').value = currentChar.fontFamily || "'Quicksand', sans-serif";
+      document.getElementById('f_bgImage').value = currentChar.bgImage || '';
+      applyAppearanceLive(currentChar);
+      renderFieldSwitches();
+      const nd = currentChar.nsfwData || {};
+      document.getElementById('f_nsfw_kink').value = nd.kink || '';
+      document.getElementById('f_nsfw_limit').value = nd.limit || '';
+      document.getElementById('f_nsfw_desc').value = nd.desc || '';
+      renderAvatarPreview();
+      renderFieldIcons();
+      renderCustomFields();
+      renderSettingDirect();
+      renderNsfwFields();
+      renderSectionConfigs();
+      renderNpcs();
+      document.getElementById('shareResultBox').classList.add('hidden');
+      document.getElementById('relPreviewBox').classList.add('hidden');
+    }
+
+    function resetForm() {
+      currentChar = createEmptyChar();
+      populateFormFromChar();
+    }
+
+    function quickViewChar(id) {
+      const baseUrl = window.location.href.split('#')[0].split('?')[0];
+      window.open(`${baseUrl}?c=${encodeURIComponent(id)}&owner=1`, '_blank');
+    }
+
+    function quickCopyCharLink(id) {
+      const baseUrl = window.location.href.split('#')[0].split('?')[0];
+      const url = `${baseUrl}?c=${encodeURIComponent(id)}`;
+      navigator.clipboard.writeText(url).then(() => alert('Đã copy link riêng của nhân vật này!'));
+    }
+
+    async function renderSavedCharList() {
+      const wrap = document.getElementById('savedCharList');
+      const countEl = document.getElementById('charCount');
+      const list = await fetchAllChars();
+      if (countEl) countEl.textContent = list.length;
+      wrap.innerHTML = '';
+      if (!list.length) {
+        wrap.innerHTML = `<div style="font-size:0.86rem; font-weight:600; opacity:0.75;">Chưa có nhân vật nào.</div>`;
+        return;
+      }
+      list.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'saved-char-card';
+        div.innerHTML = `
+          <div class="saved-char-head">
+            <img src="${c.avatar || 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><text y=%2228%22 x=%228%22 font-size=%2224%22>🐱</text></svg>'}" alt=""/>
+            <div style="min-width:0; flex:1;">
+              <div style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(c.name)}</div>
+              ${c.role ? `<div style="font-size:0.78rem; opacity:0.75;">${escapeHtml(c.role)}</div>` : ''}
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="cute-btn sm primary" onclick="quickViewChar('${c.id}')">👀 Xem</button>
+            <button type="button" class="cute-btn sm blue" onclick="loadCharToForm('${c.id}')">✏️ Sửa</button>
+            <button type="button" class="cute-btn sm accent" onclick="quickCopyCharLink('${c.id}')">🔗 Link</button>
+            <button type="button" class="cute-btn sm danger" onclick="deleteSavedChar('${c.id}')">🗑 Xóa</button>
+          </div>
+        `;
+        wrap.appendChild(div);
+      });
+    }
+
+    // =========================================================
+    // 5. TRANG XEM PROFILE (ẢNH 2)
+    // =========================================================
+    function setViewerEditMode(canEdit) {
+      viewerCanEdit = canEdit;
+      document.getElementById('swViewBtn').classList.toggle('active', !canEdit);
+      document.getElementById('swEditBtn').classList.toggle('active', canEdit);
+      ['ownerPlusBtn', 'ownerSaveBtn', 'modalDecorBtns'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', !canEdit);
+      });
+      renderDecors(getCurrentViewerPage());
+    }
+
+    function goBackToCreator() {
+      window.location.href = window.location.href.split('?')[0].split('#')[0];
+    }
+
+    function initViewer(char) {
+      ensureStandardSections(char);
+      viewerChar = char;
+      viewerCanEdit = false; // Luôn khóa sửa mặc định khi vào trang xem
+      document.body.classList.remove('creator-mode');
+      document.body.classList.add('viewer-mode');
+      applyAppearanceLive(char);
+      const isOwnerPreview = new URLSearchParams(window.location.search).get('owner') === '1';
+      if (isOwnerPreview) {
+        document.getElementById('ownerSwitchBar').classList.remove('hidden');
+        document.getElementById('swViewBtn').classList.add('active');
+        document.getElementById('swEditBtn').classList.remove('active');
+      }
+      document.getElementById('creatorView').classList.add('hidden');
+      document.getElementById('viewerView').classList.remove('hidden');
+
+      document.title = char.name || 'Profile';
+      const plLabel = document.getElementById('vPlaylistLabel');
+      if (plLabel) plLabel.style.display = 'none';
+      document.getElementById('vCharName').textContent = (char.name || '').toUpperCase();
+      const songTitle = char.musicTitle || (char.musicUrl ? 'Theme Song' : '');
+      const subEl = document.getElementById('vCharSubText');
+      if (subEl) {
+        subEl.textContent = songTitle;
+        subEl.style.display = songTitle ? 'block' : 'none';
+      }
+      const badgeEl = document.getElementById('vCharBadge');
+      if (badgeEl) badgeEl.style.display = 'none';
+      document.getElementById('vBannerImg').src = char.avatar || '';
+      document.getElementById('vBannerImg').style.display = char.avatar ? 'block' : 'none';
+
+      const grid = document.getElementById('vMenuGrid');
+      grid.innerHTML = '';
+      const charName = char.name || '';
+      const hasSectionData = (sec) => {
+        if (sec.key === 'relation') return false;
+        return true; // Luôn hiển thị đầy đủ các mục Bối cảnh, NPCs, NSFW ở menu
+      };
+
+      (char.sections || []).forEach((sec, idx) => {
+        if (!hasSectionData(sec)) return;
+        let displayTitle = sec.title || '';
+        if (sec.key === 'info' && charName) displayTitle = displayTitle.replace(/nhân vật/gi, charName);
+        const thumbSrc = sec.thumb || char.avatar;
+        const div = document.createElement('div');
+        div.className = 'v-menu-item';
+        div.onclick = () => openSectionModal(idx);
+        div.innerHTML = `
+          ${thumbSrc ? `<div class="v-item-thumb"><img src="${thumbSrc}" alt=""/></div>` : ''}
+          <div class="v-item-info">
+            <h3 class="v-item-title">${escapeHtml(displayTitle)}</h3>
+            ${sec.caption ? `<p class="v-item-caption">${escapeHtml(sec.caption)}</p>` : ''}
+          </div>
+        `;
+        grid.appendChild(div);
+      });
+
+      setupMusicPlayer(char);
+      setupProgressBarDragging();
+      renderDecors('main');
+    }
+
+    async function saveViewerInline() {
+      if (sb) {
+        const { error } = await sb.from('characters').upsert({ id: viewerChar.id, name: viewerChar.name, data: viewerChar });
+        if (error) return alert('Lỗi lưu: ' + error.message);
+      } else {
+        const list = JSON.parse(localStorage.getItem(LOCAL_FALLBACK_KEY) || '[]');
+        const idx = list.findIndex(x => x.id === viewerChar.id);
+        if (idx >= 0) list[idx] = viewerChar; else list.unshift(viewerChar);
+        localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(list));
+      }
+      const savedPage = getCurrentViewerPage();
+      const wasEditing = viewerCanEdit;
+      initViewer(viewerChar);
+      if (wasEditing) setViewerEditMode(true);
+      renderDecors(savedPage);
+      alert('Đã cập nhật và lưu lên Database!');
+    }
+
+    async function inlineUploadImg(input, targetType, idx) {
+      const file = input.files[0];
+      if (!file) return;
+      const url = await uploadAsset(file, 'inline', true);
+      if (targetType === 'avatar') viewerChar.avatar = url;
+      if (targetType === 'section') viewerChar.sections[idx].thumb = url;
+      if (targetType === 'npc') viewerChar.npcs[idx].avatar = url;
+      await saveViewerInline();
+      if (targetType === 'npc') openNpcDetailModal(idx);
+      else openSectionModal(targetType === 'section' ? idx : 0);
+    }
+
+    function switchG1Tab(tab) {
+      document.getElementById('g1TabAbout').classList.toggle('hidden', tab !== 'about');
+      document.getElementById('g1TabPers').classList.toggle('hidden', tab !== 'pers');
+      document.getElementById('g1BtnAbout').classList.toggle('active', tab === 'about');
+      document.getElementById('g1BtnPers').classList.toggle('active', tab === 'pers');
+    }
+
+    function openInlineEditor(secIdx) {
+      const sec = viewerChar.sections[secIdx];
+      const body = document.getElementById('vModalBody');
+      let html = `
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <strong>✏️ Sửa nhanh mục "${escapeHtml(sec.title)}"</strong>
+          <label class="cute-btn sm blue" style="align-self:flex-start;">
+            📷 Đổi ảnh cute của mục này
+            <input type="file" accept="image/*" hidden onchange="inlineUploadImg(this, 'section', ${secIdx})"/>
+          </label>
+          <input class="cute-input" value="${escapeHtml(sec.title)}" placeholder="Tên mục" oninput="viewerChar.sections[${secIdx}].title = this.value"/>
+          <input class="cute-input" value="${escapeHtml(sec.caption)}" placeholder="Chú thích nhỏ bên dưới" oninput="viewerChar.sections[${secIdx}].caption = this.value"/>
+      `;
+      if (sec.key === 'info') {
+        html += `
+          <label class="cute-btn sm primary" style="align-self:flex-start;">📷 Đổi Avatar nhân vật <input type="file" accept="image/*" hidden onchange="inlineUploadImg(this, 'avatar', 0)"/></label>
+          <input class="cute-input" value="${escapeHtml(viewerChar.name)}" placeholder="Tên" oninput="viewerChar.name = this.value"/>
+          <input class="cute-input" value="${escapeHtml(viewerChar.age)}" placeholder="Tuổi" oninput="viewerChar.age = this.value"/>
+          <input class="cute-input" value="${escapeHtml(viewerChar.gender)}" placeholder="Giới tính" oninput="viewerChar.gender = this.value"/>
+          <input class="cute-input" value="${escapeHtml(viewerChar.height)}" placeholder="Chiều cao / Cân nặng" oninput="viewerChar.height = this.value"/>
+          <input class="cute-input" value="${escapeHtml(viewerChar.location)}" placeholder="Nơi ở" oninput="viewerChar.location = this.value"/>
+          <input class="cute-input" value="${escapeHtml(viewerChar.likes)}" placeholder="Sở thích" oninput="viewerChar.likes = this.value"/>
+          <textarea class="cute-textarea" placeholder="Tính cách" oninput="viewerChar.personality = this.value">${escapeHtml(viewerChar.personality)}</textarea>
+          <textarea class="cute-textarea" placeholder="Tiểu sử" oninput="viewerChar.bio = this.value">${escapeHtml(viewerChar.bio)}</textarea>
+        `;
+      } else if (sec.key === 'setting' || sec.key === 'nsfw') {
+        html += `<textarea class="cute-textarea" style="min-height:140px;" oninput="viewerChar.sections[${secIdx}].content = this.value">${escapeHtml(sec.content || '')}</textarea>`;
+      }
+      html += `
+          <div style="display:flex; gap:8px; margin-top:6px;">
+            <button class="cute-btn primary" onclick="saveViewerInline().then(()=>openSectionModal(${secIdx}))">💾 Lưu thay đổi</button>
+            <button class="cute-btn" onclick="openSectionModal(${secIdx})">Hủy</button>
+          </div>
+        </div>`;
+      body.innerHTML = html;
+    }
+
+    function openNpcDetailModal(npcIdx) {
+      const n = viewerChar.npcs[npcIdx];
+      if (!n) return;
+      activeNpcDecorKey = 'npc_' + npcIdx;
+      document.getElementById('vModalTitle').textContent = n.name || 'NPC';
+      const subItems = n.subItems || [];
+
+      const makeNpcBlock = (label, val, isCollapse, iconUrl = '') => {
+        if (!val && !label) return '';
+        const icoHtml = iconUrl ? `<img src="${escapeHtml(iconUrl)}" class="field-ai-icon"/>` : '';
+        if (!isCollapse) {
+          return `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--g1-border);"><div class="g1-label" style="display:flex;align-items:center;gap:6px;">${icoHtml}${escapeHtml(label)}</div><div style="white-space:pre-line; margin-top:4px;">${escapeHtml(val)}</div></div>`;
+        }
+        return `
+          <div style="margin-top:8px;">
+            <button type="button" onclick="toggleViewerSubItem(this)" class="sub-toggle-btn">
+              <span style="display:inline-flex; align-items:center; gap:7px;">${icoHtml}${escapeHtml(label)}</span><span class="sub-arrow">▼</span>
+            </button>
+            <div class="hidden sub-toggle-body">${escapeHtml(val)}</div>
+          </div>`;
+      };
+
+      const bannerSrc = n.banner || n.avatar || viewerChar.avatar;
+      const bannerHtml = bannerSrc ? `<div class="v-banner-box" style="margin-bottom:14px;"><img src="${escapeHtml(bannerSrc)}" alt=""/></div>` : '';
+      const subHtml = subItems.map(it => makeNpcBlock(it.label, it.value, it.isCollapsed !== false, it.icon)).join('');
+      const legacyDesc = n.desc ? makeNpcBlock('Mô tả', n.desc, true) : '';
+
+      document.getElementById('vModalBody').innerHTML = `
+        <div style="margin-bottom:12px;">
+          <button type="button" class="cute-btn sm" onclick="openSectionModal(1)">← Quay lại danh sách NPC</button>
+        </div>
+        ${bannerHtml}
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+          <h2 style="font-family:'Fredoka',sans-serif; margin:0; font-size:1.6rem; color:var(--v-text);">${escapeHtml(n.name || 'NPC')}</h2>
+          ${n.relation ? `<span class="tag-pill">${escapeHtml(n.relation)}</span>` : ''}
+        </div>
+        ${subHtml || legacyDesc || '<p style="opacity:0.75;">Chưa có thông tin chi tiết.</p>'}
+      `;
+      renderDecors(activeNpcDecorKey);
+    }
+
+    function toggleViewerSubItem(btn) {
+      const box = btn.nextElementSibling;
+      const open = box.classList.toggle('hidden');
+      btn.querySelector('.sub-arrow').textContent = open ? '▼' : '▲';
+    }
+
+    function toggleNpcDiagram() {
+      const box = document.getElementById('npcDiagramBox');
+      const btn = document.getElementById('npcDiagramToggleBtn');
+      const isHidden = box.classList.toggle('hidden');
+      btn.textContent = isHidden ? 'Sơ đồ mối quan hệ (Bấm để mở)' : 'Thu gọn sơ đồ';
+    }
+
+    let currentModalIdx = 0;
+    function stepSectionModal(dir) {
+      const valid = (viewerChar.sections || []).map((s, i) => s.key !== 'relation' ? i : -1).filter(i => i >= 0);
+      if (!valid.length) return;
+      const pos = valid.indexOf(currentModalIdx);
+      const nextPos = (pos + dir + valid.length) % valid.length;
+      openSectionModal(valid[nextPos]);
+    }
+
+    function openSectionModal(idx) {
+      activeNpcDecorKey = '';
+      currentModalIdx = idx;
+      const sec = viewerChar.sections[idx];
+      if (!sec) return;
+      const charName = viewerChar.name || '';
+      let title = sec.title;
+      if (sec.key === 'info' && charName) title = title.replace(/nhân vật/gi, charName);
+      document.getElementById('vModalTitle').textContent = title;
+      const body = document.getElementById('vModalBody');
+      const editBtn = viewerCanEdit ? `<div style="text-align:right; margin-bottom:10px;"><button class="cute-btn sm blue" onclick="openInlineEditor(${idx})">Sửa mục này</button></div>` : '';
+
+      if (sec.key === 'info') {
+        const icons = viewerChar.fieldIcons || {};
+        const cf = viewerChar.collapseFields || { personality: true, bio: true };
+        const rowHtml = (key, label, val) => val
+          ? `<div class="g1-row"><div class="g1-label" style="display:flex;align-items:center;gap:5px;">${icons[key] ? `<img src="${escapeHtml(icons[key])}" class="field-ai-icon"/>` : ''}${escapeHtml(label)}</div><div class="g1-val">${escapeHtml(val)}</div></div>`
+          : '';
+        const makeSubBlock = (label, val, isCollapse, iconUrl = '') => {
+          if (!val) return '';
+          const icoHtml = iconUrl ? `<img src="${escapeHtml(iconUrl)}" class="field-ai-icon"/>` : '';
+          if (!isCollapse) {
+            return `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--g1-border);"><div class="g1-label" style="display:flex;align-items:center;gap:6px;">${icoHtml}${escapeHtml(label)}</div><div style="white-space:pre-line; margin-top:4px;">${escapeHtml(val)}</div></div>`;
+          }
+          return `
+            <div style="margin-top:8px;">
+              <button type="button" onclick="toggleViewerSubItem(this)" class="sub-toggle-btn">
+                <span style="display:inline-flex; align-items:center; gap:7px;">${icoHtml}${escapeHtml(label)}</span><span class="sub-arrow">▼</span>
+              </button>
+              <div class="hidden sub-toggle-body">${escapeHtml(val)}</div>
+            </div>`;
+        };
+        const subBlocks = [
+          makeSubBlock('Tính cách', viewerChar.personality, cf.personality !== false, icons.personality),
+          makeSubBlock('Tiểu sử / Ghi chú', viewerChar.bio, cf.bio !== false, icons.bio),
+          ...(viewerChar.customFields || []).filter(f => f.label && f.value).map(f => makeSubBlock(f.label, f.value, f.isCollapsed !== false))
+        ].join('');
+
+        body.innerHTML = `
+          <div class="g1-wrap">
+            ${editBtn}
+            <div class="g1-card">
+              <div class="g1-tape"></div>
+              <div class="g1-top">
+                ${viewerChar.avatar ? `<img class="g1-avatar" src="${viewerChar.avatar}" alt=""/>` : ''}
+                <div>
+                  ${viewerChar.name ? `<h3 class="g1-name" style="display:flex;align-items:center;gap:8px;">${icons.name ? `<img src="${escapeHtml(icons.name)}" class="field-ai-icon" style="width:28px;height:28px;"/>` : ''}${escapeHtml(viewerChar.name)}</h3>` : ''}
+                </div>
+              </div>
+              ${rowHtml('gender', 'Giới tính', viewerChar.gender)}
+              ${rowHtml('role', 'Nghề nghiệp', viewerChar.role)}
+              ${rowHtml('age', 'Tuổi', viewerChar.age)}
+              ${rowHtml('nickname', 'Biệt danh', viewerChar.nickname)}
+              ${rowHtml('birthday', 'Ngày sinh', viewerChar.birthday)}
+              ${rowHtml('location', 'Nơi ở', viewerChar.location)}
+              ${rowHtml('height', 'Chiều cao / Cân nặng', viewerChar.height)}
+              ${rowHtml('likes', 'Sở thích', viewerChar.likes)}
+              ${rowHtml('dislikes', 'Ghét', viewerChar.dislikes)}
+              ${subBlocks}
+            </div>
+          </div>`;
+      } else if (sec.key === 'npcs') {
+        const npcs = viewerChar.npcs || [];
+        const { svg } = buildRelationshipDiagramHtml(viewerChar);
+        body.innerHTML = `
+          ${editBtn}
+          <div style="margin-bottom:14px;">
+            <button type="button" id="npcDiagramToggleBtn" class="cute-btn blue" style="width:100%;" onclick="toggleNpcDiagram()">Sơ đồ mối quan hệ (Bấm để mở)</button>
+            <div id="npcDiagramBox" class="hidden" style="background:#fff; border:2px solid #7a86c2; border-radius:18px; padding:12px; margin-top:8px;">
+              <div class="rel-svg-wrap" style="background:#fffaf2; border-color:#d8cbb8;">${svg}</div>
+              <div style="text-align:center; margin-top:8px;">
+                <button type="button" class="cute-btn sm" onclick="toggleNpcDiagram()">Thu gọn sơ đồ ▲</button>
+              </div>
+            </div>
+          </div>
+          ${npcs.length ? `<div class="g2-grid">${npcs.map((n, i) => `
+            <div class="g2-card" onclick="openNpcDetailModal(${i})">
+              ${n.avatar ? `<img class="g2-avatar" src="${n.avatar}" alt=""/>` : ''}
+              ${n.relation ? `<div class="g2-lv">${escapeHtml(n.relation.slice(0, 14))}</div>` : ''}
+              <div class="g2-name">${escapeHtml(n.name || '')}</div>
+              <button type="button" class="g2-btn">Xem chi tiết</button>
+            </div>`).join('')}</div>` : ''}`;
+      } else if (sec.key === 'nsfw') {
+        const nd = viewerChar.nsfwData || {};
+        const renderItemBlock = (it) => {
+          if (!it.label && !it.value) return '';
+          const icoHtml = it.icon ? `<img src="${escapeHtml(it.icon)}" class="field-ai-icon"/>` : '';
+          if (it.isCollapsed === false) {
+            return `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--g1-border);"><div class="g1-label" style="display:flex;align-items:center;gap:6px;">${icoHtml}${escapeHtml(it.label)}</div><div style="white-space:pre-line; margin-top:4px;">${escapeHtml(it.value)}</div></div>`;
+          }
+          return `<div style="margin-top:8px;"><button type="button" onclick="toggleViewerSubItem(this)" class="sub-toggle-btn"><span style="display:inline-flex; align-items:center; gap:7px;">${icoHtml}${escapeHtml(it.label)}</span><span class="sub-arrow">▼</span></button><div class="hidden sub-toggle-body">${escapeHtml(it.value)}</div></div>`;
+        };
+        const allItemsHtml = [...(nd.extra || []), ...(sec.subItems || [])].map(renderItemBlock).join('');
+        const bannerHtml = sec.banner ? `<div class="v-banner-box" style="margin-bottom:14px;"><img src="${escapeHtml(sec.banner)}" alt=""/></div>` : '';
+        body.innerHTML = editBtn + `
+          <div id="nsfwGate" style="text-align:center; padding:26px 12px;">
+            <p style="font-weight:700; font-size:1.05rem; margin-bottom:14px;">Nội dung này dành cho người trên 18 tuổi.<br/>Bạn xác nhận đã đủ 18 tuổi để tiếp tục xem?</p>
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+              <button type="button" class="cute-btn primary" onclick="document.getElementById('nsfwGate').classList.add('hidden'); document.getElementById('nsfwRealContent').classList.remove('hidden');">Xác nhận trên 18 tuổi</button>
+              <button type="button" class="cute-btn" onclick="closeSectionModal()">Quay lại</button>
+            </div>
+          </div>
+          <div id="nsfwRealContent" class="hidden">
+            ${bannerHtml}
+            ${sec.content ? `<div style="margin-bottom:10px; white-space:pre-line;">${escapeHtml(sec.content)}</div>` : ''}
+            ${allItemsHtml}
+          </div>`;
+      } else {
+        const subItems = sec.subItems || [];
+        const makeSetBlock = (label, val, isCollapse, iconUrl = '') => {
+          if (!val && !label) return '';
+          const icoHtml = iconUrl ? `<img src="${escapeHtml(iconUrl)}" class="field-ai-icon"/>` : '';
+          if (!isCollapse) {
+            return `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--g1-border);"><div class="g1-label" style="display:flex;align-items:center;gap:6px;">${icoHtml}${escapeHtml(label)}</div><div style="white-space:pre-line; margin-top:4px;">${escapeHtml(val)}</div></div>`;
+          }
+          return `
+            <div style="margin-top:8px;">
+              <button type="button" onclick="toggleViewerSubItem(this)" class="sub-toggle-btn">
+                <span style="display:inline-flex; align-items:center; gap:7px;">${icoHtml}${escapeHtml(label)}</span><span class="sub-arrow">▼</span>
+              </button>
+              <div class="hidden sub-toggle-body">${escapeHtml(val)}</div>
+            </div>`;
+        };
+        const bannerHtml = sec.banner ? `<div class="v-banner-box" style="margin-bottom:14px;"><img src="${escapeHtml(sec.banner)}" alt=""/></div>` : '';
+        const subHtml = subItems.map(it => makeSetBlock(it.label, it.value, it.isCollapsed !== false, it.icon)).join('');
+        const text = sec.content || '';
+        body.innerHTML = editBtn + bannerHtml + (text ? `<div style="white-space:pre-line; margin-bottom:10px;">${escapeHtml(text)}</div>` : '') + subHtml;
+      }
+      document.getElementById('vModalBackdrop').classList.remove('hidden');
+      renderDecors(sec.key);
+    }
+
+    function closeSectionModal() {
+      activeNpcDecorKey = '';
+      document.getElementById('vModalBackdrop').classList.add('hidden');
+      renderDecors('main');
+    }
+    function closeModalOnBackdrop(e) { if (e.target.id === 'vModalBackdrop') closeSectionModal(); }
+
+    // NHẠC NỀN
+    function extractYouTubeId(url) {
+      const m = (url || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    function setupMusicPlayer(char) {
+      const audio = document.getElementById('bgAudio');
+      const ytId = extractYouTubeId(char.musicUrl);
+      if (ytId) {
+        activeAudioType = 'youtube';
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+        window.onYouTubeIframeAPIReady = () => {
+          ytPlayer = new YT.Player('ytPlayer', {
+            height: '10', width: '10', videoId: ytId,
+            playerVars: { autoplay: 1, loop: 1, playlist: ytId },
+            events: {
+              onReady: (ev) => {
+                ytReady = true; ev.target.playVideo();
+                setTimeout(() => { if (ytPlayer.getPlayerState() !== 1) document.getElementById('musicToast').classList.remove('hidden'); else updatePlayState(true); }, 900);
+              },
+              onStateChange: (ev) => updatePlayState(ev.data === 1)
+            }
+          });
+        };
+      } else if (char.musicUrl) {
+        activeAudioType = 'audio';
+        audio.src = char.musicUrl;
+        audio.play().then(() => updatePlayState(true)).catch(() => {
+          document.getElementById('musicToast').classList.remove('hidden');
+          document.body.addEventListener('click', manualStartMusic, { once: true });
+        });
+        audio.addEventListener('timeupdate', () => {
+          if (audio.duration) document.getElementById('vProgressFill').style.width = ((audio.currentTime / audio.duration) * 100) + '%';
+        });
+      }
+    }
+
+    function manualStartMusic() {
+      document.getElementById('musicToast').classList.add('hidden');
+      if (activeAudioType === 'audio') document.getElementById('bgAudio').play().then(() => updatePlayState(true)).catch(() => {});
+      else if (activeAudioType === 'youtube' && ytReady) { ytPlayer.playVideo(); updatePlayState(true); }
+    }
+
+    function togglePlayMusic() {
+      document.getElementById('musicToast').classList.add('hidden');
+      if (activeAudioType === 'audio') {
+        const audio = document.getElementById('bgAudio');
+        if (audio.paused) { audio.play(); updatePlayState(true); } else { audio.pause(); updatePlayState(false); }
+      } else if (activeAudioType === 'youtube' && ytReady) {
+        if (isPlaying) { ytPlayer.pauseVideo(); updatePlayState(false); } else { ytPlayer.playVideo(); updatePlayState(true); }
+      }
+    }
+
+    function restartMusic() {
+      if (activeAudioType === 'audio') { const a = document.getElementById('bgAudio'); a.currentTime = 0; a.play(); updatePlayState(true); }
+      else if (activeAudioType === 'youtube' && ytReady) { ytPlayer.seekTo(0); ytPlayer.playVideo(); updatePlayState(true); }
+    }
+
+    function seekAudioAtPoint(clientX) {
+      const bar = document.getElementById('vProgressBar');
+      if (!bar) return;
+      const r = bar.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      document.getElementById('vProgressFill').style.width = (ratio * 100) + '%';
+
+      if (activeAudioType === 'audio') {
+        const a = document.getElementById('bgAudio');
+        if (a && a.duration) a.currentTime = ratio * a.duration;
+      } else if (activeAudioType === 'youtube' && ytPlayer && ytReady) {
+        const dur = ytPlayer.getDuration();
+        if (dur) ytPlayer.seekTo(ratio * dur, true);
+      }
+    }
+
+    function setupProgressBarDragging() {
+      const bar = document.getElementById('vProgressBar');
+      if (!bar || bar.dataset.dragReady) return;
+      bar.dataset.dragReady = '1';
+
+      let isDragging = false;
+      const onStart = (e) => {
+        isDragging = true;
+        const pt = e.touches ? e.touches[0] : e;
+        seekAudioAtPoint(pt.clientX);
+        const onMove = (ev) => {
+          if (!isDragging) return;
+          const p = ev.touches ? ev.touches[0] : ev;
+          seekAudioAtPoint(p.clientX);
+        };
+        const onEnd = () => {
+          isDragging = false;
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onEnd);
+          window.removeEventListener('touchmove', onMove);
+          window.removeEventListener('touchend', onEnd);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onEnd);
+        window.addEventListener('touchmove', onMove, { passive: true });
+        window.addEventListener('touchend', onEnd);
+      };
+      bar.addEventListener('mousedown', onStart);
+      bar.addEventListener('touchstart', onStart, { passive: true });
+    }
+
+    function updatePlayState(playing) {
+      isPlaying = playing;
+      document.getElementById('vPlayIcon').innerHTML = playing
+        ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+        : '<polygon points="6 4 20 12 6 20 6 4"/>';
+    }
+
+    function toggleLikeChar() {
+      const btn = document.getElementById('vHeartBtn');
+      btn.style.color = btn.style.color === 'rgb(224, 102, 134)' ? '#5b6478' : '#e06686';
+    }
+
+    function copyCurrentUrl() {
+      navigator.clipboard.writeText(window.location.href).then(() => alert('Đã copy link nhân vật!'));
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // =========================================================
+    // 6. KHỞI ĐỘNG
+    // =========================================================
+    (async function bootstrap() {
+      const params = new URLSearchParams(window.location.search);
+      const charId = params.get('c');
+
+      if (charId) {
+        if (sb) {
+          const { data, error } = await sb.from('characters').select('data').eq('id', charId).single();
+          if (data && data.data) { initViewer(data.data); return; }
+        }
+        const localList = JSON.parse(localStorage.getItem(LOCAL_FALLBACK_KEY) || '[]');
+        const found = localList.find(x => x.id === charId);
+        if (found) { initViewer(found); return; }
+        alert('Không tìm thấy Character này!');
+        return;
+      }
+
+      if (ADMIN_PIN && localStorage.getItem('pin_ok_' + ADMIN_PIN) !== '1') {
+        const inputPin = prompt('Nhập mã PIN để vào Trang Tạo Character:');
+        if (inputPin !== ADMIN_PIN) {
+          document.body.innerHTML = '<div style="padding:40px; text-align:center; font-weight:700;">🔒 Sai mã PIN!</div>';
+          return;
+        }
+        localStorage.setItem('pin_ok_' + ADMIN_PIN, '1');
+      }
+
+      localStorage.setItem('is_char_owner', '1');
+      localStorage.setItem('is_char_owner', '1');
+      localStorage.setItem('is_char_owner', '1');
+      const badge = document.getElementById('dbStatusBadge');
+      if (sb) {
+        badge.textContent = '🟢 Đã kết nối Supabase Database';
+        badge.style.background = '#c8f0d4';
+      } else {
+        badge.textContent = '🟡 Chưa điền mã Supabase';
+      }
+
+      populateFormFromChar();
+      await renderSavedCharList();
+    })();
+  </script>
+</body>
+</html>
