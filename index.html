@@ -6039,6 +6039,9 @@
                 playPaletteTingSound();
                 createPencilSparkles();
                 logMemberActivity("Điểm danh hàng ngày", `Hoàn thành ngày ${day}/7 (+${reward} Chì)`);
+                if (!currentUser.isOwner) {
+                    triggerNotification("✨ Điểm danh hàng ngày", `${currentUser.username} vừa điểm danh ngày ${day}/7 (+${reward} Chì).`, OWNER_USER);
+                }
                 sendPhonePushToOwner(`✨ Điểm danh: ${currentUser.username}`, `Hoàn thành ngày ${day}/7 (+${reward} Chì)`, 3);
                 alert(`✨ Điểm danh thành công! Bạn đã hoàn thành ngày ${day}/7 và nhận được +${reward} Bút Chì Màu! ✏️💖`);
             } catch (error) {
@@ -6459,6 +6462,9 @@
                     charId: targetChar.id,
                     charName: targetChar.name
                 });
+                if (!isOwnerUsername(currentUser.username)) {
+                    triggerNotification("🔓 Đổi 10 Chì mở link", `${currentUser.username} vừa dùng 10 Chì mở khóa link "${targetChar.name}".`, OWNER_USER);
+                }
                 sendPhonePushToOwner(`🔓 Đổi 10 chì mở link: ${currentUser.username}`, `Nhân vật: ${targetChar.name}`, 4);
                 triggerNotification("Mở Khóa Link Thành Công!", `Bạn đã dùng 10 Bút Chì Màu mở khóa link của "${targetChar.name}"! Nhớ bấm thả tim lưu giữ, nếu quên sau 1 ngày sẽ phải làm lại thủ tục để lấy lại link nhé.`, currentUser.username);
                 alert(`🎉 Chúc mừng! Bạn đã đổi 10 Bút Chì Màu và mở khóa link của "${targetChar.name}"! Nhớ bấm thả tim để lưu giữ vĩnh viễn, nếu quên sau 1 ngày bạn sẽ phải làm lại thủ tục để lấy lại link nhé.`);
@@ -7286,31 +7292,49 @@
                 lastKnownNotificationTimeKey = latestKey;
                 userNotificationLogs[uKey] = newLogs;
                 renderUserNotifications();
-                if (!doc.metadata.fromCache && isOwnerUsername(username)) {
-                    window._ownerNotifDocSynced = true;
-                    scheduleRestoreOwnerMissingNotifications();
+                if (isOwnerUsername(username)) {
+                    updateOwnerUnreadActivityBadge();
+                    if (!doc.metadata.fromCache) {
+                        window._ownerNotifDocSynced = true;
+                        scheduleRestoreOwnerMissingNotifications();
+                    }
                 }
             });
         }
 
         let ownerUnreadActivitiesCount = 0;
         let ownerAckActTs = Number(localStorage.getItem('palette_owner_ack_act_ts')) || 0;
+        let ownerAckNotifTs = Number(localStorage.getItem('palette_owner_ack_notif_ts')) || 0;
+
+        function markOwnerNotificationsAsRead() {
+            if (!checkIsOwnerAccount()) return;
+            const ownerLogs = userNotificationLogs[OWNER_USER.toLowerCase()] || [];
+            const newestLogTs = ownerLogs.reduce((mx, item) => Math.max(mx, Number(item.createdAt) || 0), ownerAckNotifTs);
+            const nextAck = Math.max(Date.now(), newestLogTs);
+            ownerAckNotifTs = nextAck;
+            localStorage.setItem('palette_owner_ack_notif_ts', String(nextAck));
+            updateOwnerUnreadActivityBadge();
+        }
 
         function updateOwnerUnreadActivityBadge() {
             const isOwner = checkIsOwnerAccount();
             const actBadge = document.getElementById('ownerUnreadActivityBadge');
             const navBadge = document.getElementById('navUnreadNotifyBadge');
+            const ownerLogs = userNotificationLogs[OWNER_USER.toLowerCase()] || [];
+            const unreadLogsCount = isOwner ? ownerLogs.filter(item => (Number(item.createdAt) || 0) > ownerAckNotifTs).length : 0;
+            const totalBellCount = Math.max(ownerUnreadActivitiesCount, unreadLogsCount);
+
             if (actBadge) {
                 if (isOwner && ownerUnreadActivitiesCount > 0) {
-                    actBadge.innerText = `⚡${ownerUnreadActivitiesCount > 99 ? '99+' : ownerUnreadActivitiesCount}`;
+                    actBadge.innerText = `⚡${ownerUnreadActivitiesCount}`;
                     actBadge.classList.remove('hidden');
                 } else {
                     actBadge.classList.add('hidden');
                 }
             }
             if (navBadge) {
-                if (isOwner && ownerUnreadActivitiesCount > 0) {
-                    navBadge.innerText = `🔔${ownerUnreadActivitiesCount > 99 ? '99+' : ownerUnreadActivitiesCount}`;
+                if (isOwner && totalBellCount > 0) {
+                    navBadge.innerText = `🔔${totalBellCount}`;
                     navBadge.classList.remove('hidden');
                 } else {
                     navBadge.classList.add('hidden');
@@ -7367,17 +7391,16 @@
                     localStorage.setItem(ownerSeenActTsKey, String(remoteSeen));
                 }
                 if (memberActivities.length > 0) {
-                    ownerUnreadActivitiesCount = memberActivities.filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                    ownerUnreadActivitiesCount = memberActivities.filter(a => getActivityCategory(a) !== 'wheel' && (Number(a.createdAt) || 0) > ownerAckActTs).length;
                     updateOwnerUnreadActivityBadge();
                 }
             }, () => {});
 
             const notifyOwnerForActivity = (act) => {
                 const cat = getActivityCategory(act);
-                // CHẶN HOÀN TOÀN: Không hiện thông báo mini game lên thanh / toast
                 if (cat === 'wheel') return;
 
-                const prefixIcon = cat === 'fail' ? '❌ Lỗi ảnh'
+                const prefixIcon = cat === 'fail' ? '❌ Lỗi / SOS'
                     : cat === 'comment' ? '💬 Cmt mới'
                     : cat === 'link' ? '🔓 Mở link'
                     : '✨ Hoạt động mới';
@@ -7385,6 +7408,12 @@
                 showInAppNotifyToast(toastTitle, `${act.title}${act.details ? ` · ${act.details}` : ''}`, () => openUsersListModal('activities'));
                 showBrowserNotificationSafe(toastTitle, act.details || act.title);
             };
+
+            setTimeout(() => {
+                if (typeof syncRecentSixHourActivities === 'function') {
+                    syncRecentSixHourActivities(true);
+                }
+            }, 1800);
 
             db.collection("pencil_requests").onSnapshot((snapshot) => {
                 const previousIds = knownPencilRequestIds;
@@ -7494,7 +7523,7 @@
                 if (isViewingActivitiesModal || isViewingAccountActivities) {
                     markOwnerActivitiesAsRead();
                 } else {
-                    ownerUnreadActivitiesCount = memberActivities.filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                    ownerUnreadActivitiesCount = memberActivities.filter(a => getActivityCategory(a) !== 'wheel' && (Number(a.createdAt) || 0) > ownerAckActTs).length;
                     updateOwnerUnreadActivityBadge();
                 }
 
@@ -7517,13 +7546,13 @@
                 }
             };
 
-            db.collection("activities").orderBy("createdAt", "desc").limit(150).onSnapshot(handleActivitiesSnapshot, (err) => {
+            db.collection("activities").orderBy("createdAt", "desc").limit(500).onSnapshot(handleActivitiesSnapshot, (err) => {
                 console.warn("Lỗi listener activities (thử fallback):", err);
                 if (err && err.code === 'resource-exhausted') {
                     handleQuotaExceededError();
                     return;
                 }
-                db.collection("activities").limit(150).onSnapshot(handleActivitiesSnapshot, () => {});
+                db.collection("activities").limit(500).onSnapshot(handleActivitiesSnapshot, () => {});
             });
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
@@ -7606,46 +7635,33 @@
                 }
             }, () => {});
 
-            // Lắng nghe danh sách ảnh Help chờ Chủ Web Duyệt Link
-            // TỰ ĐỘNG MỞ HẾT TOÀN BỘ LINK ĐANG CHỜ XÉT DUYỆT TRÊN HỆ THỐNG
-            db.collection("manual_proof_requests").onSnapshot(async (snapshot) => {
-                const requests = [];
-                snapshot.forEach(doc => { requests.push({ id: doc.id, ...doc.data() }); });
+            // Lắng nghe danh sách SOS / ảnh Help chờ Chủ Web Duyệt Link (GIỮ LẠI ĐỂ CHỦ WEB TỰ XEM & DUYỆT)
+            db.collection("manual_proof_requests").onSnapshot((snapshot) => {
+                const prevIds = knownManualLinkRequestIds;
+                pendingManualLinkRequests = [];
+                snapshot.forEach(doc => { pendingManualLinkRequests.push({ id: doc.id, ...doc.data() }); });
+                pendingManualLinkRequests.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+                const currIds = new Set(pendingManualLinkRequests.map(r => r.id));
 
-                // Tự động giải phóng: Mở khóa ngay lập tức toàn bộ các yêu cầu đang chờ
-                if (requests.length > 0) {
-                    for (const req of requests) {
-                        try {
-                            const uName = req.username;
-                            const charId = req.charId;
-                            const charName = req.charName || "Nhân vật";
-                            if (uName && charId) {
-                                const resolvedKey = req.accountKey || getUserStorageKey(uName) || uName.toLowerCase();
-                                const canonical = req.unlockedDocId || getUserUnlockedDocId(resolvedKey) || uName;
-
-                                await db.collection("unlocked").doc(canonical).set({
-                                    chars: { [charId]: true }
-                                }, { merge: true });
-
-                                await autoHeartCharOnUnlock(uName, charId);
-                                db.collection("unlock_timestamps").doc(resolvedKey).set({ [charId]: Date.now() }, { merge: true }).catch(() => {});
-
-                                // Xóa yêu cầu đã mở
-                                await db.collection("manual_proof_requests").doc(req.id).delete().catch(() => {});
-
-                                triggerNotification(
-                                    "Link Đã Mở Khóa! 🎉",
-                                    `Chúc mừng bạn! Link "${charName}" của bạn đã được hệ thống tự động mở khóa thành công!`,
-                                    uName
-                                );
-                            }
-                        } catch (_) {}
+                if (prevIds) {
+                    const newReqs = pendingManualLinkRequests.filter(r => !prevIds.has(r.id));
+                    if (newReqs.length > 0) {
+                        playPaletteTingSound();
+                        const first = newReqs[0];
+                        const toastTitle = "🆘 Có yêu cầu SOS Duyệt Link mới!";
+                        const toastBody = `${first.username} cần duyệt "${first.charName || 'Nhân vật'}"`;
+                        showInAppNotifyToast(toastTitle, toastBody, () => openLinkReviewModal());
+                        showBrowserNotificationSafe(toastTitle, toastBody);
+                        triggerNotification(toastTitle, `${first.username} vừa gửi SOS kèm ảnh nhờ duyệt lại cho "${first.charName || 'Nhân vật'}". Mở mục SOS & Duyệt Link để duyệt nhé!`, OWNER_USER);
                     }
                 }
-
-                pendingManualLinkRequests = [];
-                knownManualLinkRequestIds = new Set();
+                knownManualLinkRequestIds = currIds;
                 updateAdminLinkReviewBadge();
+                if (currentUser?.isOwner) scheduleRestoreOwnerMissingNotifications();
+                const reviewModal = document.getElementById('adminLinkReviewModal');
+                if (reviewModal && !reviewModal.classList.contains('hidden')) {
+                    renderAdminPendingLinkReviews();
+                }
             }, (error) => {
                 if (error && error.code === 'resource-exhausted') handleQuotaExceededError();
             });
@@ -7847,6 +7863,12 @@
             if (topicInput && checkIsOwnerAccount()) {
                 topicInput.value = ownerNtfyTopic || "";
             }
+            if (checkIsOwnerAccount()) {
+                markOwnerNotificationsAsRead();
+                setTimeout(() => {
+                    if (typeof syncRecentSixHourActivities === 'function') syncRecentSixHourActivities(true);
+                }, 150);
+            }
 
             document.getElementById('userAccountModal').classList.remove('hidden');
             renderUserNotifications();
@@ -7866,8 +7888,6 @@
         }
 
         function renderUserNotifications() {
-            const accModal = document.getElementById('userAccountModal');
-            if (!accModal || accModal.classList.contains('hidden')) return;
             const listContainer = document.getElementById('userNotificationsList');
             const countEl = document.getElementById('userNotifyCount');
             const filterBar = document.getElementById('ownerNotifyFilterBar');
@@ -7883,6 +7903,7 @@
                 if (currentUser.isOwner) {
                     const failCount = logs.filter(isFailLog).length;
                     filterBar.classList.remove('hidden');
+                    filterBar.className = "flex flex-wrap items-center gap-1.5 mb-2";
                     filterBar.innerHTML = `
                         <button type="button" onclick="setOwnerNotifyFilter('all')" class="flex-1 py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition ${ownerNotifyFilter === 'all' ? 'bg-pink-500/40 text-white border border-pink-300/60 shadow' : 'bg-white/5 text-sky-200/70 border border-white/10 hover:bg-white/10'}">
                             Tất cả (${logs.length})
@@ -7892,6 +7913,9 @@
                         </button>
                         <button type="button" onclick="setOwnerNotifyFilter('fail')" class="flex-1 py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition ${ownerNotifyFilter === 'fail' ? 'bg-red-500/40 text-white border border-red-300/60 shadow' : 'bg-white/5 text-red-200/80 border border-white/10 hover:bg-white/10'}">
                             ❌ Lỗi (${failCount})
+                        </button>
+                        <button type="button" onclick="syncRecentSixHourActivities(false)" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-emerald-200 active:scale-95 transition">
+                            🔄 Quét & Hồi thông báo sót 6 tiếng hôm nay
                         </button>
                     `;
                 } else {
@@ -8282,29 +8306,37 @@
             return await shrinkDataUrlForFirestore(raw, 600, 0.52);
         }
 
-        // NÚT SOS KHI USER DUYỆT THẤT BẠI: HỎI CHẮC CHẮN ĐÃ GỬI ĐÚNG HÌNH VẪN BỊ TỪ CHỐI
-        async function triggerSosWithConfirm(mode, charId) {
+        async function triggerDirectSosHelp(mode, btnId) {
+            return triggerSosWithConfirm(mode, '', btnId);
+        }
+
+        // NÚT SOS KHI USER DUYỆT THẤT BẠI HOẶC TREO: GỬI THẲNG VỀ MỤC DUYỆT LINK & THÔNG BÁO CHO CHỦ WEB
+        async function triggerSosWithConfirm(mode, charId, overrideBtnId = '') {
             if (!currentUser) {
                 alert("Vui lòng đăng nhập để gửi SOS nhé!");
                 return;
             }
             const targetChar = (mode === 'fast')
                 ? (fastTargetChar || characters.find(c => isFastCharActive(c)) || activeChar)
-                : activeChar;
+                : (characters.find(c => c.id === charId) || activeChar);
 
             if (!targetChar) {
-                alert("Không tìm thấy thông tin nhân vật!");
+                alert("Không tìm thấy thông tin nhân vật để gửi SOS!");
                 return;
             }
 
-            // HỘP THOẠI HỎI XÁC NHẬN CHẮC CHẮN ĐÃ GỬI ĐÚNG HÌNH
+            if (hasUserUsedHelpForChar(currentUser.username, targetChar.id) && !currentUser.isOwner) {
+                alert("Bạn đã gửi SOS nhờ duyệt cho nhân vật này rồi! Vui lòng đợi Palette xét duyệt nhé 💖");
+                return;
+            }
+
             const isConfirmed = confirm(
-                `Bạn có chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối không?\n\n` +
-                `Bấm [OK] để gửi toàn bộ ảnh của nhân vật "${targetChar.name}" sang cho Palette duyệt trong mục "Duyệt Link & Ảnh Lỗi" nhé!`
+                `Bạn có chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối / lỗi không?\n\n` +
+                `Bấm [OK] để gửi toàn bộ ảnh của nhân vật "${targetChar.name}" sang mục "SOS & Duyệt Link" cho Palette duyệt tay nhé!`
             );
             if (!isConfirmed) return;
 
-            const btnId = mode === 'fast' ? 'fastFailSosBtn' : 'normalFailSosBtn';
+            const btnId = overrideBtnId || (mode === 'fast' ? 'fastFailSosBtn' : 'normalFailSosBtn');
             const btn = document.getElementById(btnId);
             if (btn) {
                 btn.disabled = true;
@@ -8313,16 +8345,19 @@
 
             try {
                 let imagesList = [];
-                if (lastFailedProofContext && Array.isArray(lastFailedProofContext.images) && lastFailedProofContext.images.length > 0) {
+                if (lastFailedProofContext && lastFailedProofContext.charId === targetChar.id && Array.isArray(lastFailedProofContext.images) && lastFailedProofContext.images.length > 0) {
                     imagesList = [...lastFailedProofContext.images];
                 } else {
                     const fbFile = document.getElementById(mode === 'fast' ? 'fastProofFbImg' : 'proofFbImg')?.files?.[0];
                     const cmtFile = document.getElementById(mode === 'fast' ? 'fastProofCmtImg' : 'proofDcImg')?.files?.[0];
-                    const fbThumb = cachedFastFbDataUrl
-                        ? await shrinkDataUrlForFirestore(cachedFastFbDataUrl, 600, 0.52)
+                    const rawFb = mode === 'fast' ? cachedFastFbDataUrl : cachedFbDataUrl;
+                    const rawCmt = mode === 'fast' ? cachedFastCmtDataUrl : cachedDcDataUrls[0];
+
+                    const fbThumb = rawFb
+                        ? await shrinkDataUrlForFirestore(rawFb, 600, 0.52)
                         : await readFileAsSmallThumb(fbFile);
-                    const cmtThumb = cachedFastCmtDataUrl
-                        ? await shrinkDataUrlForFirestore(cachedFastCmtDataUrl, 600, 0.52)
+                    const cmtThumb = rawCmt
+                        ? await shrinkDataUrlForFirestore(rawCmt, 600, 0.52)
                         : await readFileAsSmallThumb(cmtFile);
                     if (fbThumb) imagesList.push({ label: "Ảnh tim Facebook", src: fbThumb });
                     if (cmtThumb) imagesList.push({ label: "Ảnh cmt Facebook", src: cmtThumb });
@@ -8330,8 +8365,9 @@
 
                 const now = new Date();
                 const timestampStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN');
+                const modeLbl = mode === 'fast' ? "Sắc Màu Nhanh Nhẹn (SOS)" : `Tô Màu: ${targetChar.name} (SOS)`;
+                const failReason = lastFailedProofContext?.failReason || "User chắc chắn gửi đúng hình nhưng máy từ chối / treo";
 
-                // GỬI SANG CHO CHỦ WEB DUYỆT TRONG MỤC DUYỆT LINK (manual_proof_requests)
                 await db.collection("manual_proof_requests").add({
                     username: currentUser.username,
                     accountKey: getCurrentUserKey(),
@@ -8340,121 +8376,46 @@
                     charId: targetChar.id,
                     charName: targetChar.name,
                     mode: mode,
-                    modeLabel: mode === 'fast' ? "Sắc Màu Nhanh Nhẹn (SOS)" : `Tô Màu: ${targetChar.name} (SOS)`,
-                    failReason: lastFailedProofContext?.failReason || "User chắc chắn gửi đúng hình nhưng máy từ chối",
+                    modeLabel: modeLbl,
+                    failReason: failReason,
                     images: imagesList,
                     createdAt: now.getTime(),
                     timestamp: timestampStr
                 });
 
-                sendPhonePushToOwner(
-                    `🆘 SOS DUYỆT LINK: ${currentUser.username}`,
-                    `User gửi đúng hình nhưng máy từ chối tại "${targetChar.name}". Mở mục Duyệt Link để xem ảnh nhé!`,
-                    5
-                );
+                await markUserHelpUsedForChar(currentUser.username, targetChar.id);
 
-                playPaletteTingSound();
-
-                if (btn) {
-                    btn.disabled = true;
-                    btn.className = "w-full bg-emerald-500/25 border border-emerald-300/60 text-emerald-200 font-extrabold py-2.5 px-3 rounded-xl text-xs cursor-not-allowed";
-                    btn.innerText = "✓ Đã gửi sang cho Palette! Palette sẽ duyệt trong mục Duyệt Link nhé 💖";
-                }
-                alert("✓ Đã gửi sang cho Palette thành công! Bạn đợi Palette duyệt trong mục Duyệt Link nhé 💖");
-            } catch (err) {
-                console.error("Lỗi gửi SOS:", err);
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerText = "🆘 Thử gửi lại SOS";
-                }
-                alert("Chưa thể gửi SOS lúc này: " + (err?.message || "Vui lòng kiểm tra lại mạng nhé!"));
-            }
-        }
-
-        async function triggerDirectSosHelp(mode, btnId) {
-            return triggerSosWithConfirm(mode, '');
-        }
-
-        // NÚT SOS KHI DUYỆT THẤT BẠI: HỎI CHẮC CHẮN ĐÃ GỬI ĐÚNG HÌNH VẪN BỊ TỪ CHỐI
-        async function triggerSosWithConfirm(mode, charId) {
-            if (!currentUser) {
-                alert("Vui lòng đăng nhập để gửi SOS nhé!");
-                return;
-            }
-            const targetChar = (mode === 'fast')
-                ? (fastTargetChar || characters.find(c => isFastCharActive(c)) || activeChar)
-                : activeChar;
-
-            if (!targetChar) {
-                alert("Không tìm thấy thông tin nhân vật để gửi SOS!");
-                return;
-            }
-
-            // Hộp thoại hỏi chắc chắn rằng gửi đúng hình vẫn bị từ chối
-            const isConfirmed = confirm(
-                `Bạn có chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối không?\n\n` +
-                `Bấm [OK] để hệ thống gửi toàn bộ ảnh, tên nhân vật "${targetChar.name}" và lý do từ chối sang mục "Duyệt Link & Ảnh Lỗi" cho Palette duyệt tay nhé!`
-            );
-            if (!isConfirmed) return;
-
-            const btnId = mode === 'fast' ? 'fastFailSosBtn' : 'normalFailSosBtn';
-            const btn = document.getElementById(btnId);
-            if (btn) {
-                btn.disabled = true;
-                btn.innerText = "⏳ Đang gửi sang mục Duyệt Link của Palette...";
-            }
-
-            try {
-                let imagesList = [];
-                if (lastFailedProofContext && Array.isArray(lastFailedProofContext.images) && lastFailedProofContext.images.length > 0) {
-                    imagesList = [...lastFailedProofContext.images];
-                } else {
-                    const fbFile = document.getElementById(mode === 'fast' ? 'fastProofFbImg' : 'proofFbImg')?.files?.[0];
-                    const cmtFile = document.getElementById(mode === 'fast' ? 'fastProofCmtImg' : 'proofDcImg')?.files?.[0];
-                    const fbThumb = cachedFastFbDataUrl
-                        ? await shrinkDataUrlForFirestore(cachedFastFbDataUrl, 600, 0.52)
-                        : await readFileAsSmallThumb(fbFile);
-                    const cmtThumb = cachedFastCmtDataUrl
-                        ? await shrinkDataUrlForFirestore(cachedFastCmtDataUrl, 600, 0.52)
-                        : await readFileAsSmallThumb(cmtFile);
-                    if (fbThumb) imagesList.push({ label: "Ảnh Facebook", src: fbThumb });
-                    if (cmtThumb) imagesList.push({ label: "Ảnh cmt", src: cmtThumb });
-                }
-
-                const now = new Date();
-                const timestampStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN');
-
-                // Gửi thẳng vào mục DUYỆT LINK (manual_proof_requests) của Chủ Web
-                await db.collection("manual_proof_requests").add({
-                    username: currentUser.username,
+                logMemberActivity("Gửi SOS duyệt link 🆘", `Nhân vật: ${targetChar.name} (${modeLbl})`, "fail", {
                     accountKey: getCurrentUserKey(),
                     unlockedDocId: getCurrentUserUnlockedDocId(),
-                    avatar: getUserAvatarOrDefault(currentUser.username),
                     charId: targetChar.id,
                     charName: targetChar.name,
-                    mode: mode,
-                    modeLabel: mode === 'fast' ? "Sắc Màu Nhanh Nhẹn (SOS)" : `Tô Màu: ${targetChar.name} (SOS)`,
-                    failReason: lastFailedProofContext?.failReason || "User chắc chắn gửi đúng hình nhưng máy từ chối",
-                    images: imagesList,
-                    createdAt: now.getTime(),
-                    timestamp: timestampStr
+                    failReason: failReason,
+                    proofMode: modeLbl,
+                    images: imagesList
                 });
 
-                // Đẩy thông báo khẩn cấp thẳng ra điện thoại Chủ Web
+                triggerNotification(
+                    "🆘 Có yêu cầu SOS Duyệt Link mới!",
+                    `${currentUser.username} vừa gửi SOS kèm ảnh nhờ duyệt lại cho "${targetChar.name}". Mở mục SOS & Duyệt Link để duyệt nhé!`,
+                    OWNER_USER
+                );
+
                 sendPhonePushToOwner(
                     `🆘 SOS DUYỆT LINK: ${currentUser.username}`,
-                    `User chắc chắn gửi đúng hình nhưng bị từ chối tại "${targetChar.name}". Vào mục Duyệt Link để xem ảnh nhé!`,
+                    `User gửi đúng hình nhưng máy từ chối tại "${targetChar.name}". Mở mục SOS & Duyệt Link để xem ảnh nhé!`,
                     5
                 );
 
                 playPaletteTingSound();
+                updateDirectSosButtonUI(mode, targetChar.id);
 
                 if (btn) {
                     btn.disabled = true;
                     btn.className = "w-full bg-emerald-500/25 border border-emerald-300/60 text-emerald-200 font-extrabold py-2.5 px-3 rounded-xl text-xs cursor-not-allowed";
-                    btn.innerText = "✓ Đã gửi sang Palette! Palette sẽ xét duyệt trong mục Duyệt Link nhé 💖";
+                    btn.innerText = "✓ Đã gửi sang Palette! Palette sẽ duyệt trong mục Duyệt Link nhé 💖";
                 }
-                alert("✓ Đã gửi sang Palette thành công! Palette sẽ duyệt trực tiếp trong mục Duyệt Link cho bạn nhé 💖");
+                alert("✓ Đã gửi sang Palette thành công! Palette sẽ xem ảnh và duyệt trong mục SOS & Duyệt Link cho bạn nhé 💖");
             } catch (err) {
                 console.error("Lỗi gửi SOS:", err);
                 if (btn) {
@@ -8644,6 +8605,10 @@
             if (!checkIsOwnerAccount()) {
                 alert("Mục này chỉ dành riêng cho Chủ Web (Bibi 0304)!");
                 return;
+            }
+            // Nếu đang có đơn SOS duyệt link chờ mà không có báo lỗi web -> tự nhảy qua tab Duyệt để thấy ngay
+            if (pendingManualLinkRequests.length > 0 && pendingSosReports.length === 0) {
+                activeLinkReviewTab = 'help';
             }
             updateFreeOpenToggleUI();
             renderAdminPendingLinkReviews();
@@ -9210,11 +9175,27 @@
             });
         }
 
+        function trimLogsOnlyAtFirestoreByteCap(logs) {
+            const arr = Array.isArray(logs) ? [...logs] : [];
+            while (arr.length > 50 && JSON.stringify(arr).length > 850000) {
+                arr.pop();
+            }
+            return arr;
+        }
+
         async function prependLogToUserNotifications(targetUsername, newLog, maxLimit = 100) {
             if (!targetUsername || !newLog) return;
             const uKey = targetUsername.toLowerCase();
             const notifRef = db.collection("notifications").doc(uKey);
-            const limitCount = isOwnerUsername(targetUsername) ? Math.max(maxLimit, 200) : maxLimit;
+            const isOwnerTarget = isOwnerUsername(targetUsername);
+
+            const buildNextLogs = (oldLogs) => {
+                const exists = oldLogs.some(x => getNotifUniqueKey(x) === getNotifUniqueKey(newLog));
+                if (exists) return oldLogs;
+                const combined = [newLog, ...oldLogs];
+                // Chủ Web: KHÔNG giới hạn số lượng thông báo (chỉ giữ dưới trần vật lý 1MB của Firestore)
+                return isOwnerTarget ? trimLogsOnlyAtFirestoreByteCap(combined) : combined.slice(0, maxLimit);
+            };
 
             try {
                 let mergedLogs = null;
@@ -9223,15 +9204,13 @@
                         const snap = await tx.get(notifRef);
                         const data = snap.exists ? (snap.data() || {}) : {};
                         const oldLogs = Array.isArray(data.logs) ? data.logs : [];
-                        const exists = oldLogs.some(x => getNotifUniqueKey(x) === getNotifUniqueKey(newLog));
-                        mergedLogs = exists ? oldLogs : [newLog, ...oldLogs].slice(0, limitCount);
+                        mergedLogs = buildNextLogs(oldLogs);
                         tx.set(notifRef, { logs: mergedLogs }, { merge: true });
                     });
                 } catch (_) {
                     const snap = await notifRef.get();
                     const oldLogs = snap.exists && Array.isArray(snap.data()?.logs) ? snap.data().logs : [];
-                    const exists = oldLogs.some(x => getNotifUniqueKey(x) === getNotifUniqueKey(newLog));
-                    mergedLogs = exists ? oldLogs : [newLog, ...oldLogs].slice(0, limitCount);
+                    mergedLogs = buildNextLogs(oldLogs);
                     await notifRef.set({ logs: mergedLogs }, { merge: true });
                 }
 
@@ -9317,13 +9296,49 @@
             }, 900);
         }
 
+        // Mốc hồi: tối đa 6 tiếng gần nhất VÀ bắt buộc phải nằm trong ngày hôm nay (từ 00:00 hôm nay)
+        function getTodaySixHourCutoffMs() {
+            const now = Date.now();
+            const startOfToday = new Date();
+            startOfToday.setHours(0, 0, 0, 0);
+            return Math.max(startOfToday.getTime(), now - (6 * 3600 * 1000));
+        }
+
+        function isCharAlreadyApprovedForUser(username, charId, failTs = 0) {
+            if (!username || !charId) return false;
+            const uLow = username.toLowerCase();
+            if (userUnlockedState[username]?.[charId] === true || userUnlockedState[uLow]?.[charId] === true) {
+                return true;
+            }
+            const resolvedKey = getUserStorageKey(username) || uLow;
+            if (userPencilsData[resolvedKey]?.savedLinks?.[charId] === true) {
+                return true;
+            }
+            // Kiểm tra thêm trong hoạt động xem đã được Chủ Web duyệt hoặc đã mở khóa sau thời điểm lỗi chưa
+            const approvedAct = (memberActivities || []).some(a =>
+                (a.username || '').toLowerCase() === uLow &&
+                a.charId === charId &&
+                getActivityCategory(a) === 'link' &&
+                (Number(a.createdAt) || 0) >= failTs
+            );
+            if (approvedAct) return true;
+            return (memberActivities || []).some(a =>
+                (a.title || '').includes('duyệt mở link') &&
+                (a.details || '').toLowerCase().includes(uLow) &&
+                a.charId === charId &&
+                (Number(a.createdAt) || 0) >= failTs
+            );
+        }
+
         async function restoreOwnerMissingNotifications() {
-            if (!checkIsOwnerAccount() || !window._ownerNotifDocSynced) return;
+            if (!checkIsOwnerAccount()) return;
             const ownerKey = OWNER_USER.toLowerCase();
             const notifRef = db.collection("notifications").doc(ownerKey);
+            const cutoffMs = getTodaySixHourCutoffMs();
 
             try {
                 const snap = await notifRef.get();
+                window._ownerNotifDocSynced = true;
                 const docData = snap.exists ? (snap.data() || {}) : {};
                 const currentLogs = Array.isArray(docData.logs) ? [...docData.logs] : [];
                 const dismissed = new Set(Array.isArray(docData.dismissedKeys) ? docData.dismissedKeys : []);
@@ -9341,8 +9356,10 @@
 
                 const candidates = [];
 
-                // 1. Khôi phục các Ping Feedback chưa xử lý (còn trong pencil_requests)
+                // 1. Hồi các Ping Feedback CHƯA DUYỆT trong 6 tiếng hôm nay
                 (pendingPencilRequests || []).forEach(req => {
+                    const ts = Number(req.createdAt) || 0;
+                    if (ts < cutoffMs) return;
                     const id = `restored-ping-${req.id}`;
                     const title = "Ping Feedback mới";
                     const body = `${req.author || 'Thành viên'} đã Ping feedback cho ${req.charName || 'nhân vật'}. Mở Cửa Hàng Bút Chì để xem nhé.`;
@@ -9352,13 +9369,16 @@
                         sourceReqId: req.id,
                         title,
                         body,
-                        time: formatTs(req.createdAt, req.timestamp),
-                        createdAt: Number(req.createdAt) || Date.now()
+                        time: formatTs(ts, req.timestamp),
+                        createdAt: ts
                     });
                 });
 
-                // 2. Khôi phục các yêu cầu Ảnh Cmt chưa duyệt (còn trong cmt_reward_requests)
+                // 2. Hồi các Ảnh Cmt CHƯA DUYỆT trong 6 tiếng hôm nay (trừ người đã nhận thưởng char này rồi)
                 (pendingCmtRewards || []).forEach(req => {
+                    const ts = Number(req.createdAt) || 0;
+                    if (ts < cutoffMs) return;
+                    if (req.username && req.charId && getRewardedPencilInfoForChar(req.username, req.charId) > 0) return;
                     const id = `restored-cmt-${req.id}`;
                     const info = CMT_REWARD_TYPES[req.kind] || CMT_REWARD_TYPES.noti;
                     const title = "📸 Có ảnh cmt mới chờ duyệt!";
@@ -9369,75 +9389,117 @@
                         sourceReqId: req.id,
                         title,
                         body,
-                        time: formatTs(req.createdAt, req.timestamp),
-                        createdAt: Number(req.createdAt) || Date.now()
+                        time: formatTs(ts, req.timestamp),
+                        createdAt: ts
                     });
                 });
 
-                // 3. Khôi phục các yêu cầu Help Duyệt Link chưa xử lý (còn trong manual_proof_requests)
+                // 3. Hồi các SOS Duyệt Link CHƯA DUYỆT trong 6 tiếng hôm nay (trừ cái đã mở link trước đó)
                 (pendingManualLinkRequests || []).forEach(req => {
+                    const ts = Number(req.createdAt) || 0;
+                    if (ts < cutoffMs) return;
+                    if (isCharAlreadyApprovedForUser(req.username, req.charId, ts)) return;
                     const id = `restored-help-${req.id}`;
-                    const title = "🆘 Có yêu cầu Duyệt Link (Help)!";
-                    const body = `${req.username || 'Thành viên'} vừa bấm Help gửi ảnh nhờ duyệt lại cho "${req.charName || 'nhân vật'}". Vào mục Duyệt Link (Help) để xem ảnh nhé!`;
+                    const title = "🆘 Có yêu cầu SOS Duyệt Link mới!";
+                    const body = `${req.username || 'Thành viên'} vừa gửi SOS kèm ảnh nhờ duyệt lại cho "${req.charName || 'nhân vật'}". Mở mục SOS & Duyệt Link để duyệt nhé!`;
                     if (dismissed.has(id) || dismissed.has(`req:${req.id}`) || existingIds.has(id) || existingReqIds.has(req.id) || existingBodyKeys.has(`${title}|${body}`)) return;
                     candidates.push({
                         id,
                         sourceReqId: req.id,
                         title,
                         body,
-                        time: formatTs(req.createdAt, req.timestamp),
-                        createdAt: Number(req.createdAt) || Date.now()
+                        time: formatTs(ts, req.timestamp),
+                        createdAt: ts
                     });
                 });
 
-                // 4. Khôi phục các thông báo Lỗi duyệt chưa xóa & chưa được xử lý mở link (từ activities)
-                (memberActivities || []).forEach(act => {
-                    if (getActivityCategory(act) !== 'fail') return;
-                    const id = `restored-fail-${act.id}`;
-                    if (dismissed.has(id) || dismissed.has(`act:${act.id}`) || existingIds.has(id) || existingActIds.has(act.id)) return;
+                // 4. Hồi các báo lỗi web SOS CHƯA XEM trong 6 tiếng hôm nay
+                (pendingSosReports || []).forEach(rep => {
+                    const ts = Number(rep.createdAt) || 0;
+                    if (ts < cutoffMs) return;
+                    const id = `restored-sosbug-${rep.id}`;
+                    const title = rep.type === 'integrity_alert' ? "🚨 Cảnh báo mất Link/Tim!" : "🆘 Có báo lỗi web mới!";
+                    const body = `${rep.username || 'Thành viên'}: ${String(rep.message || '').slice(0, 120)}`;
+                    if (dismissed.has(id) || dismissed.has(`req:${rep.id}`) || existingIds.has(id) || existingReqIds.has(rep.id) || existingBodyKeys.has(`${title}|${body}`)) return;
+                    candidates.push({
+                        id,
+                        sourceReqId: rep.id,
+                        title,
+                        body,
+                        time: formatTs(ts, rep.timestamp),
+                        createdAt: ts
+                    });
+                });
 
-                    // Nếu user này đã được mở link charId rồi thì xem như đã xử lý, không cần hiện lại
+                // 5. Hồi toàn bộ thông báo bị sót CHỈ TRONG 6 TIẾNG HÔM NAY (trừ mini game và trừ những cái đã duyệt trước đó)
+                (memberActivities || []).forEach(act => {
+                    const cat = getActivityCategory(act);
+                    if (cat === 'wheel') return;
+
+                    const actTs = Number(act.createdAt) || 0;
+                    if (actTs < cutoffMs) return;
+
                     const actUser = act.username || '';
-                    const actCharId = act.charId || '';
-                    if (actUser && actCharId) {
-                        const isAlreadyUnlocked = Boolean(
-                            userUnlockedState[actUser]?.[actCharId] === true ||
-                            userUnlockedState[actUser.toLowerCase()]?.[actCharId] === true
-                        );
-                        if (isAlreadyUnlocked) return;
+                    if (isOwnerUsername(actUser)) return;
+
+                    if (cat === 'fail') {
+                        const id = `restored-fail-${act.id}`;
+                        if (dismissed.has(id) || dismissed.has(`act:${act.id}`) || existingIds.has(id) || existingActIds.has(act.id)) return;
+                        const actCharId = act.charId || '';
+                        if (isCharAlreadyApprovedForUser(actUser, actCharId, actTs)) return;
+
+                        const modeLabel = act.proofMode || '';
+                        const charName = act.charName || 'Nhân vật';
+                        const reason = act.failReason || act.details || 'Không rõ lý do';
+                        const title = act.title || `Duyệt thất bại (${modeLabel || 'Ảnh'}) ❌`;
+                        const body = `${actUser} duyệt cho "${charName}" bị từ chối. Lý do: ${reason}`;
+                        if (existingBodyKeys.has(`${title}|${body}`)) return;
+                        candidates.push({
+                            id,
+                            createdAt: actTs,
+                            title,
+                            body,
+                            time: formatTs(actTs),
+                            isFail: true,
+                            activityId: act.id,
+                            targetUsername: actUser,
+                            charId: actCharId,
+                            charName: charName,
+                            modeLabel: modeLabel
+                        });
+                        return;
                     }
 
-                    const modeLabel = act.proofMode || '';
-                    const charName = act.charName || 'Nhân vật';
-                    const reason = act.failReason || act.details || 'Không rõ lý do';
-                    const title = act.title || `Duyệt thất bại (${modeLabel || 'Ảnh'}) ❌`;
-                    const body = `${actUser} duyệt cho "${charName}" bị từ chối. Lý do: ${reason}`;
+                    const id = `restored-6h-${act.id}`;
+                    if (dismissed.has(id) || dismissed.has(`act:${act.id}`) || existingIds.has(id) || existingActIds.has(act.id)) return;
+
+                    const title = cat === 'link'
+                        ? `🔓 ${act.title || 'Mở khóa link'}`
+                        : (cat === 'comment' ? `💬 ${act.title || 'Bình luận mới'}` : `✨ ${act.title || 'Hoạt động mới'}`);
+                    const body = `${actUser}${act.details ? `: ${act.details}` : ''}`;
                     if (existingBodyKeys.has(`${title}|${body}`)) return;
 
                     candidates.push({
                         id,
-                        createdAt: Number(act.createdAt) || Date.now(),
+                        activityId: act.id,
+                        createdAt: actTs,
                         title,
                         body,
-                        time: formatTs(act.createdAt),
-                        isFail: true,
-                        activityId: act.id,
-                        targetUsername: actUser,
-                        charId: actCharId,
-                        charName: charName,
-                        modeLabel: modeLabel
+                        time: formatTs(actTs)
                     });
                 });
 
                 if (candidates.length === 0) return;
 
-                const nextLogs = [...currentLogs, ...candidates]
-                    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
-                    .slice(0, 200);
+                // Không giới hạn số lượng thông báo của Chủ Web
+                const nextLogs = trimLogsOnlyAtFirestoreByteCap(
+                    [...currentLogs, ...candidates].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+                );
 
                 await notifRef.set({ logs: nextLogs }, { merge: true });
                 userNotificationLogs[ownerKey] = nextLogs;
                 nextLogs.forEach(item => window.knownUserNotificationKeys?.add(getNotifUniqueKey(item)));
+                updateOwnerUnreadActivityBadge();
                 renderUserNotifications();
             } catch (e) {
                 console.warn("Lỗi khôi phục thông báo chủ web:", e);
@@ -9848,21 +9910,23 @@
                         ? '<span class="text-[10px] font-black text-orange-300 bg-orange-500/25 border border-orange-400/50 px-1.5 py-0.5 rounded-full shrink-0">🥉 #3</span>'
                         : `<span class="text-[9.5px] font-black text-sky-200/75 bg-white/5 border border-white/10 px-1.5 py-0.5 rounded-full font-mono shrink-0">#${rankNum}</span>`;
 
+                    let unlockedCharsHtml = '';
+                    if (isExpanded) {
+                        if (unlockedChars.length === 0) {
+                            unlockedCharsHtml = `<span class="text-[11px] text-sky-200/50 italic">Chưa mở khóa nhân vật nào.</span>`;
+                        } else {
+                            unlockedCharsHtml = unlockedChars.map(c => `
+                                <button type="button" onclick="openCharDetailById('${c.id}')" class="inline-flex items-center gap-1.5 bg-black/50 hover:bg-emerald-500/25 border border-emerald-300/40 hover:border-emerald-300 px-2 py-1 rounded-xl cursor-pointer active:scale-95 transition shadow text-left" title="Chạm để xem ${cmtEsc(c.name)}, mở link hoặc đổi chì">
+                                    <img src="${getSafeCatboxImgUrl(c.image)}" referrerpolicy="no-referrer" onerror="handleCatboxImgError(this, '${cmtEsc(c.image)}')" class="w-5 h-5 rounded-lg object-cover shrink-0">
+                                    <span class="text-[10.5px] font-bold text-emerald-200 truncate max-w-[120px]">${cmtEsc(c.name)}</span>
+                                    <span class="text-[9px] text-sky-300 font-bold">➔</span>
+                                </button>
+                            `).join('');
+                        }
+                    }
+
                     const card = document.createElement('div');
                     card.className = "bg-white/5 border border-white/10 hover:border-pink-300/40 rounded-2xl p-2.5 transition";
-
-                    let unlockedCharsHtml = '';
-                    if (unlockedChars.length === 0) {
-                        unlockedCharsHtml = `<span class="text-[11px] text-sky-200/50 italic">Chưa mở khóa nhân vật nào.</span>`;
-                    } else {
-                        unlockedCharsHtml = unlockedChars.map(c => `
-                            <button type="button" onclick="openCharDetailById('${c.id}')" class="inline-flex items-center gap-1.5 bg-black/50 hover:bg-emerald-500/25 border border-emerald-300/40 hover:border-emerald-300 px-2 py-1 rounded-xl cursor-pointer active:scale-95 transition shadow text-left" title="Chạm để xem ${cmtEsc(c.name)}, mở link hoặc đổi chì">
-                                <img src="${getSafeCatboxImgUrl(c.image)}" referrerpolicy="no-referrer" onerror="handleCatboxImgError(this, '${cmtEsc(c.image)}')" class="w-5 h-5 rounded-lg object-cover shrink-0">
-                                <span class="text-[10.5px] font-bold text-emerald-200 truncate max-w-[120px]">${cmtEsc(c.name)}</span>
-                                <span class="text-[9px] text-sky-300 font-bold">➔</span>
-                            </button>
-                        `).join('');
-                    }
 
                     card.innerHTML = `
                         <div onclick="toggleMemberCardExpansion('${u.username}')" class="flex items-center justify-between cursor-pointer select-none">
@@ -9934,30 +9998,71 @@
                 }
             }
 
-            // ================= MỤC 2: HOẠT ĐỘNG THỜI GIAN THỰC (ĐÃ CHIA DANH MỤC CON) =================
+            // ================= MỤC 2: TỔNG HỢP 6 TIẾNG GẦN ĐÂY & HOẠT ĐỘNG THỜI GIAN THỰC =================
             else if (activeUsersModalTab === 'activities') {
+                if (activeActivitySubFilter === 'recent3h') activeActivitySubFilter = 'all';
+
+                const sixHoursAgo = getTodaySixHourCutoffMs();
+                const acts6h = memberActivities.filter(a => (Number(a.createdAt) || 0) >= sixHoursAgo);
+                const link6h = acts6h.filter(a => getActivityCategory(a) === 'link').length;
+                const cmt6h = acts6h.filter(a => getActivityCategory(a) === 'comment').length;
+                const fail6h = acts6h.filter(a => getActivityCategory(a) === 'fail').length;
+                const other6h = acts6h.filter(a => getActivityCategory(a) === 'other').length;
+                const sosLinkWait = pendingManualLinkRequests.length;
+                const sosBugWait = pendingSosReports.length;
+                const shopWait = pendingPencilRequests.length + pendingCmtRewards.length;
+
+                // Bảng Tổng hợp thông báo 6 tiếng gần đây chia theo từng mục
+                const summary6hBox = document.createElement('div');
+                summary6hBox.className = "bg-gradient-to-br from-pink-500/15 via-purple-500/15 to-sky-500/15 border border-pink-300/45 rounded-2xl p-3 mb-2.5 space-y-2 shrink-0";
+                summary6hBox.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-black pastel-fast-wave">📊 Tổng thông báo 6 tiếng gần đây</span>
+                        <button type="button" onclick="syncRecentSixHourActivities(false)" class="text-[10px] bg-white/10 hover:bg-white/20 border border-white/20 text-sky-100 font-bold px-2 py-0.5 rounded-lg active:scale-95 transition">
+                            🔄 Quét lại tin sót
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10.5px] font-bold">
+                        <button type="button" onclick="setActivitySubFilter('link')" class="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-300/35 text-emerald-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            🔓 Mở Link (6h): <b class="text-white">${link6h}</b>
+                        </button>
+                        <button type="button" onclick="setActivitySubFilter('comment')" class="bg-pink-500/15 hover:bg-pink-500/25 border border-pink-300/35 text-pink-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            💬 Bình luận (6h): <b class="text-white">${cmt6h}</b>
+                        </button>
+                        <button type="button" onclick="setActivitySubFilter('fail')" class="bg-red-500/15 hover:bg-red-500/25 border border-red-300/35 text-red-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            ❌ Lỗi ảnh (6h): <b class="text-white">${fail6h}</b>
+                        </button>
+                        <button type="button" onclick="closeUsersListModal(); openLinkReviewModal();" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-300/40 text-amber-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            🆘 Chờ duyệt SOS: <b class="text-white">${sosLinkWait + sosBugWait}</b>
+                        </button>
+                        <button type="button" onclick="closeUsersListModal(); openPencilShopModal();" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-300/35 text-purple-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            ✏️ Ping/Cmt chờ: <b class="text-white">${shopWait}</b>
+                        </button>
+                        <button type="button" onclick="setActivitySubFilter('other')" class="bg-sky-500/15 hover:bg-sky-500/25 border border-sky-300/35 text-sky-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            ✨ Điểm danh/New: <b class="text-white">${other6h}</b>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(summary6hBox);
+
                 if (memberActivities.length === 0) {
-                    container.innerHTML = `<div class="text-xs text-sky-200/60 italic text-center py-6">Chưa có hoạt động nào được ghi nhận.</div>`;
+                    const emptyMsg = document.createElement('div');
+                    emptyMsg.className = "text-xs text-sky-200/60 italic text-center py-6";
+                    emptyMsg.innerText = "Chưa có hoạt động nào được ghi nhận.";
+                    container.appendChild(emptyMsg);
                     return;
                 }
 
-                // Đếm số lượng theo từng danh mục (ĐÃ BỎ HOÀN TOÀN MỤC LỖI KHỎI HOẠT ĐỘNG)
-                const nonFailActivities = memberActivities.filter(a => getActivityCategory(a) !== 'fail');
-                const linkCount = nonFailActivities.filter(a => getActivityCategory(a) === 'link').length;
-                const cmtCount = nonFailActivities.filter(a => getActivityCategory(a) === 'comment').length;
-                const wheelCount = nonFailActivities.filter(a => getActivityCategory(a) === 'wheel').length;
-                const allCount = nonFailActivities.length;
+                const linkCount = memberActivities.filter(a => getActivityCategory(a) === 'link').length;
+                const cmtCount = memberActivities.filter(a => getActivityCategory(a) === 'comment').length;
+                const failCount = memberActivities.filter(a => getActivityCategory(a) === 'fail').length;
+                const wheelCount = memberActivities.filter(a => getActivityCategory(a) === 'wheel').length;
+                const otherCount = memberActivities.filter(a => getActivityCategory(a) === 'other').length;
+                const allCount = memberActivities.length;
 
-                const threeHoursAgo = Date.now() - (3 * 3600 * 1000);
-                const recentThreeHourCount = nonFailActivities.filter(a => (Number(a.createdAt) || 0) >= threeHoursAgo).length;
-
-                // Thanh nút lọc danh mục (kèm nút lọc 3 tiếng qua siêu tiện lợi)
                 const filterBar = document.createElement('div');
                 filterBar.className = "flex items-center gap-1 p-1 bg-black/40 rounded-2xl border border-white/10 mb-2.5 overflow-x-auto no-scrollbar shrink-0 select-none";
                 filterBar.innerHTML = `
-                    <button type="button" onclick="setActivitySubFilter('recent3h')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'recent3h' ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 text-[#121c38] shadow-[0_0_12px_rgba(251,191,36,0.6)]' : 'bg-white/10 text-amber-300 hover:bg-white/15 border border-amber-300/40'}">
-                        ⚡ 3 Tiếng Qua (${recentThreeHourCount})
-                    </button>
                     <button type="button" onclick="setActivitySubFilter('all')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'all' ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
                         Tất cả (${allCount})
                     </button>
@@ -9967,17 +10072,19 @@
                     <button type="button" onclick="setActivitySubFilter('comment')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'comment' ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
                         💬 Cmt (${cmtCount})
                     </button>
+                    <button type="button" onclick="setActivitySubFilter('fail')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'fail' ? 'bg-gradient-to-r from-red-500 to-rose-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
+                        ❌ SOS & Lỗi (${failCount})
+                    </button>
+                    <button type="button" onclick="setActivitySubFilter('other')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'other' ? 'bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
+                        ✨ Khác (${otherCount})
+                    </button>
                     <button type="button" onclick="setActivitySubFilter('wheel')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'wheel' ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
                         🎮 Mini Game (${wheelCount})
                     </button>
                 `;
                 container.appendChild(filterBar);
 
-                // Lọc danh sách (loại bỏ hoàn toàn các log fail)
-                const filteredList = nonFailActivities.filter(act => {
-                    if (activeActivitySubFilter === 'recent3h') {
-                        return (Number(act.createdAt) || 0) >= threeHoursAgo;
-                    }
+                const filteredList = memberActivities.filter(act => {
                     if (activeActivitySubFilter === 'all') return true;
                     return getActivityCategory(act) === activeActivitySubFilter;
                 });
@@ -10251,56 +10358,171 @@
             }
         }
 
-        // TỰ ĐỘNG GOM TOÀN BỘ HOẠT ĐỘNG TRONG VÒNG 3 TIẾNG QUA VÀO MỤC HOẠT ĐỘNG
-        async function syncRecentThreeHourActivities() {
-            if (!checkIsOwnerAccount()) return;
-            const now = Date.now();
-            const threeHoursAgo = now - (3 * 3600 * 1000);
+        let isSyncingSixHours = false;
+
+        // TỰ ĐỘNG QUÉT & CẬP NHẬT TOÀN BỘ THÔNG BÁO + HOẠT ĐỘNG BỊ SÓT TRONG 6 TIẾNG GẦN ĐÂY
+        async function syncRecentSixHourActivities(silent = true) {
+            if (!checkIsOwnerAccount() || isSyncingSixHours) return;
+            isSyncingSixHours = true;
+            const sixHoursAgo = getTodaySixHourCutoffMs();
 
             try {
-                // 1. Quét mốc thời gian mở link trong 3 tiếng qua từ unlock_timestamps
-                const tsSnap = await db.collection("unlock_timestamps").get();
-                const existingRecentCombos = new Set(
-                    memberActivities.map(a => `${(a.username || '').toLowerCase()}|${a.charId || ''}`)
-                );
+                const existingLinkCombos = new Set();
+                const existingCommentIds = new Set();
+                const existingUserRegKeys = new Set();
+                const existingSosIds = new Set();
+
+                memberActivities.forEach(a => {
+                    const cat = getActivityCategory(a);
+                    const uLow = (a.username || '').toLowerCase();
+                    if (cat === 'link' && a.charId) existingLinkCombos.add(`${uLow}|${a.charId}`);
+                    if (a.commentId) existingCommentIds.add(a.commentId);
+                    if ((a.title || '').includes('gia nhập') && uLow) existingUserRegKeys.add(uLow);
+                    if (a.sourceReqId) existingSosIds.add(a.sourceReqId);
+                });
 
                 const newActsToLog = [];
 
-                tsSnap.forEach(doc => {
-                    const uKey = doc.id.toLowerCase();
-                    const uName = registeredUsers[uKey]?.username || doc.id;
-                    const charTimestamps = doc.data() || {};
+                // 1. Quét mốc mở link 6 tiếng qua từ unlock_timestamps
+                try {
+                    const tsSnap = await db.collection("unlock_timestamps").get();
+                    tsSnap.forEach(doc => {
+                        const uKey = doc.id.toLowerCase();
+                        if (isOwnerUsername(uKey)) return;
+                        const uName = registeredUsers[uKey]?.username || doc.id;
+                        const charTimestamps = doc.data() || {};
+                        Object.keys(charTimestamps).forEach(charId => {
+                            const ts = Number(charTimestamps[charId]) || 0;
+                            if (ts >= sixHoursAgo) {
+                                const comboKey = `${uKey}|${charId}`;
+                                if (!existingLinkCombos.has(comboKey)) {
+                                    existingLinkCombos.add(comboKey);
+                                    const targetC = characters.find(c => c.id === charId);
+                                    const charName = targetC ? targetC.name : "Nhân vật";
+                                    newActsToLog.push({
+                                        username: uName,
+                                        avatar: getUserAvatarOrDefault(uName),
+                                        title: "Mở khóa link thành công 🔓",
+                                        details: `Nhân vật: ${charName} (Bù từ lịch sử 6h qua)`,
+                                        actType: "link",
+                                        charId,
+                                        charName,
+                                        createdAt: ts
+                                    });
+                                }
+                            }
+                        });
+                    });
+                } catch (_) {}
 
-                    Object.keys(charTimestamps).forEach(charId => {
-                        const ts = Number(charTimestamps[charId]) || 0;
-                        if (ts >= threeHoursAgo) {
-                            const comboKey = `${uKey}|${charId}`;
-                            if (!existingRecentCombos.has(comboKey)) {
-                                existingRecentCombos.add(comboKey);
-                                const targetC = characters.find(c => c.id === charId);
-                                const charName = targetC ? targetC.name : "Nhân vật";
+                // 2. Quét bình luận & trả lời bị sót trong 6 tiếng qua
+                try {
+                    const cmtSnap = await db.collection("comments").get();
+                    cmtSnap.forEach(doc => {
+                        const d = doc.data() || {};
+                        const charId = d.charId || doc.id;
+                        const charName = characters.find(c => c.id === charId)?.name || "Nhân vật";
 
+                        const checkCmtItem = (c, parentId = null, replyToName = '') => {
+                            if (!c || !c.id || !c.author || isOwnerUsername(c.author)) return;
+                            const ts = Number(c.createdAt) || 0;
+                            if (ts >= sixHoursAgo && !existingCommentIds.has(c.id)) {
+                                existingCommentIds.add(c.id);
+                                const txt = (c.text || '').trim();
                                 newActsToLog.push({
-                                    username: uName,
-                                    avatar: getUserAvatarOrDefault(uName),
-                                    title: "Mở khóa link thành công 🔓",
-                                    details: `Nhân vật: ${charName} (Mở gần đây)`,
-                                    actType: "link",
-                                    charId: charId,
-                                    charName: charName,
+                                    username: c.author,
+                                    avatar: c.avatar || getUserAvatarOrDefault(c.author),
+                                    title: parentId ? `Trả lời bình luận của ${replyToName}` : `Bình luận nhân vật ${charName}`,
+                                    details: parentId
+                                        ? `Tại ${charName}: "${txt.slice(0, 60)}"`
+                                        : (txt ? `"${txt.slice(0, 80)}${txt.length > 80 ? '...' : ''}"` : "Đã gửi kèm ảnh"),
+                                    actType: "comment",
+                                    charId,
+                                    charName,
+                                    commentId: c.id,
+                                    ...(parentId ? { parentId } : {}),
                                     createdAt: ts
                                 });
                             }
+                        };
+
+                        if (Array.isArray(d.list)) {
+                            d.list.forEach(c => {
+                                checkCmtItem(c);
+                                (c.replies || []).forEach(r => checkCmtItem(r, c.id, c.author));
+                            });
+                        } else if (d.author) {
+                            checkCmtItem({ ...d, id: doc.id });
                         }
                     });
+                } catch (_) {}
+
+                // 3. Quét thành viên mới đăng ký trong 6 tiếng qua bị sót
+                Object.keys(registeredUsers).forEach(k => {
+                    const u = registeredUsers[k];
+                    if (!u || !u.username || isOwnerUsername(u.username)) return;
+                    const ts = Number(u.createdAt) || 0;
+                    const uLow = u.username.toLowerCase();
+                    if (ts >= sixHoursAgo && !existingUserRegKeys.has(uLow)) {
+                        existingUserRegKeys.add(uLow);
+                        newActsToLog.push({
+                            username: u.username,
+                            avatar: getUserAvatarOrDefault(u.username),
+                            title: "Thành viên mới gia nhập ✨",
+                            details: `Tài khoản: ${u.username}`,
+                            actType: "general",
+                            createdAt: ts
+                        });
+                    }
                 });
 
-                // Lưu các hoạt động mới quét được vào collection activities
+                // 4. Quét các yêu cầu SOS duyệt link CHƯA DUYỆT trong 6 tiếng hôm nay (trừ cái đã duyệt trước đó)
+                (pendingManualLinkRequests || []).forEach(req => {
+                    const ts = Number(req.createdAt) || 0;
+                    if (ts >= sixHoursAgo && !existingSosIds.has(req.id) && !isCharAlreadyApprovedForUser(req.username, req.charId, ts)) {
+                        existingSosIds.add(req.id);
+                        newActsToLog.push({
+                            username: req.username,
+                            avatar: req.avatar || getUserAvatarOrDefault(req.username),
+                            title: "Gửi SOS duyệt link 🆘",
+                            details: `Nhân vật: ${req.charName || 'Nhân vật'} (${req.modeLabel || 'SOS'})`,
+                            actType: "fail",
+                            sourceReqId: req.id,
+                            charId: req.charId || '',
+                            charName: req.charName || 'Nhân vật',
+                            failReason: req.failReason || '',
+                            proofMode: req.modeLabel || 'SOS',
+                            createdAt: ts
+                        });
+                    }
+                });
+
                 for (const act of newActsToLog) {
-                    await db.collection("activities").add(act).catch(() => {});
+                    const ref = await db.collection("activities").add(act).catch(() => null);
+                    if (ref) {
+                        memberActivities.unshift({ id: ref.id, ...act });
+                    }
+                }
+                if (newActsToLog.length > 0) {
+                    memberActivities.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+                    updateActivitiesBadgeUI();
+                    renderUsersModalContent();
+                }
+
+                // Đồng thời hồi toàn bộ thông báo bị sót (chỉ 6 tiếng hôm nay, trừ cái đã duyệt) vào hòm thư Chủ Web
+                await restoreOwnerMissingNotifications();
+
+                if (!silent) {
+                    playPaletteTingSound();
+                    alert(newActsToLog.length > 0
+                        ? `✓ Đã cập nhật bổ sung ${newActsToLog.length} thông báo/hoạt động bị sót trong 6 tiếng gần đây!`
+                        : "✓ Toàn bộ thông báo & hoạt động 6 tiếng gần đây đều đã đầy đủ, không có tin bị sót!");
                 }
             } catch (err) {
-                console.warn("Lỗi đồng bộ hoạt động 3 tiếng qua:", err);
+                console.warn("Lỗi đồng bộ hoạt động 6 tiếng qua:", err);
+                if (!silent) alert("Có lỗi khi quét tin sót: " + (err?.message || ""));
+            } finally {
+                isSyncingSixHours = false;
             }
         }
 
@@ -10312,8 +10534,8 @@
             switchUsersModalTab(activeUsersModalTab);
             playPaletteTingSound();
 
-            // Quét và cập nhật sạch sẽ toàn bộ hoạt động 3 tiếng đổ lại
-            syncRecentThreeHourActivities();
+            // Tự động quét và bù toàn bộ hoạt động/thông báo bị sót trong 6 tiếng gần đây
+            syncRecentSixHourActivities(true);
 
             Promise.all([
                 db.collection("pencils").get().catch(() => null),
@@ -11078,6 +11300,7 @@
                     document.body.classList.remove('overflow-hidden');
                     applyLogin(newUser);
                     logMemberActivity("Thành viên mới gia nhập ✨", `Tài khoản: ${username}`);
+                    triggerNotification("✨ Thành viên mới gia nhập!", `${username} vừa đăng ký tài khoản mới trên web.`, OWNER_USER);
                     sendPhonePushToOwner("✨ Thành viên mới!", `${username} vừa đăng ký tài khoản mới`, 3);
                 }
             } catch (authErr) {
@@ -14187,6 +14410,9 @@
                     charId: activeChar.id,
                     charName: activeChar.name
                 });
+                if (!isOwnerUsername(uName)) {
+                    triggerNotification("🔓 Mở khóa link (Tô Màu)", `${uName} vừa mở khóa link "${activeChar.name}".`, OWNER_USER);
+                }
                 sendPhonePushToOwner(`🔓 Mở link Tô Màu: ${uName}`, `Char: ${activeChar.name} · Tỏ tình: ${loveConfessText}`, 4);
 
                 updateAIStudioButton();
@@ -14403,6 +14629,9 @@
                     charId: fastTargetChar.id,
                     charName: fastTargetChar.name
                 });
+                if (!isOwnerUsername(uName)) {
+                    triggerNotification("🔓 Mở khóa link (Nhanh Nhẹn)", `${uName} vừa mở khóa link "${fastTargetChar.name}".`, OWNER_USER);
+                }
                 sendPhonePushToOwner(`🔓 Mở link Nhanh Nhẹn: ${uName}`, `Char: ${fastTargetChar.name} · Tỏ tình: ${loveConfessText}`, 4);
 
                 renderFastColorCenter();
@@ -15272,6 +15501,14 @@
                     commentId: newCmt.id
                 });
 
+                if (!currentUser.isOwner && !actuallyPinged) {
+                    triggerNotification(
+                        `💬 Bình luận mới (${charName})`,
+                        `${username}: ${text ? text.slice(0, 90) : "Đã gửi kèm hình ảnh 📸"}`,
+                        OWNER_USER
+                    );
+                }
+
                 // Đẩy thông báo Cmt / Ping ra thanh thông báo điện thoại Chủ Web
                 sendPhonePushToOwner(
                     actuallyPinged ? `🔔 PING FEEDBACK: ${username} (${charName})` : `💬 Cmt mới: ${username} (${charName})`,
@@ -15571,6 +15808,14 @@
                         commentId: repId,
                         parentId: parentId
                     });
+
+                    if (!currentUser.isOwner) {
+                        triggerNotification(
+                            `💬 Trả lời bình luận (${activeChar.name})`,
+                            `${currentUser.username} trả lời ${parent.author}: ${text ? text.slice(0, 80) : "Đã gửi kèm ảnh 📸"}`,
+                            OWNER_USER
+                        );
+                    }
 
                     // Đẩy thông báo Trả lời ra thanh thông báo điện thoại Chủ Web
                     sendPhonePushToOwner(
@@ -16896,6 +17141,103 @@
             } catch (err) {
                 console.error("Lỗi duyệt tất cả link:", err);
                 alert("Có lỗi khi duyệt: " + (err?.message || ""));
+            }
+        }
+
+        // 4. ĐÁNH DẤU ĐÃ XEM / DUYỆT TẤT CẢ SOS BÁO LỖI
+        async function markAllSosReportsRead() {
+            if (!checkIsOwnerAccount()) return;
+            if (!pendingSosReports || pendingSosReports.length === 0) {
+                alert("Hiện không có thông báo SOS nào đang chờ!");
+                return;
+            }
+            const count = pendingSosReports.length;
+            if (!confirm(`Xác nhận đánh dấu Đã xem / Duyệt xong tất cả ${count} mục SOS?`)) return;
+
+            try {
+                for (let i = 0; i < pendingSosReports.length; i += 400) {
+                    const batch = db.batch();
+                    pendingSosReports.slice(i, i + 400).forEach(rep => {
+                        batch.delete(db.collection("sos_bug_reports").doc(rep.id));
+                    });
+                    await batch.commit();
+                }
+                pendingSosReports = [];
+                updateAdminLinkReviewBadge();
+                renderAdminPendingLinkReviews();
+                playPaletteTingSound();
+                alert(`✓ Đã xử lý xong tất cả ${count} mục SOS!`);
+            } catch (err) {
+                console.error("Lỗi xử lý tất cả SOS:", err);
+                alert("Có lỗi khi xử lý hàng loạt: " + (err?.message || "Vui lòng thử lại"));
+            }
+        }
+
+        // 5. DUYỆT MỞ KHÓA TẤT CẢ LINK TRONG TAB LỖI
+        async function approveAllFailedProofLinks() {
+            if (!checkIsOwnerAccount()) return;
+            const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail' && a.username && a.charId);
+            if (failedActs.length === 0) {
+                alert("Hiện không có mục lỗi nào có thông tin nhân vật để duyệt!");
+                return;
+            }
+
+            const uniquePairs = new Map();
+            failedActs.forEach(act => {
+                const uName = act.username;
+                const resolvedKey = act.accountKey || getUserStorageKey(uName) || uName.toLowerCase();
+                const pairKey = `${resolvedKey}|${act.charId}`;
+                if (!uniquePairs.has(pairKey)) {
+                    uniquePairs.set(pairKey, {
+                        username: uName,
+                        resolvedKey,
+                        unlockedDocId: act.unlockedDocId || getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || uName,
+                        charId: act.charId,
+                        charName: act.charName || (characters.find(c => c.id === act.charId)?.name) || "Nhân vật"
+                    });
+                }
+            });
+
+            const list = Array.from(uniquePairs.values());
+            if (!confirm(`Xác nhận duyệt mở khóa link cho tất cả ${list.length} lượt bị lỗi trong danh sách và dọn sạch tab Lỗi?`)) return;
+
+            try {
+                for (const item of list) {
+                    const unlockedRef = db.collection("unlocked").doc(item.unlockedDocId);
+                    const snap = await unlockedRef.get().catch(() => null);
+                    const existingChars = snap && snap.exists ? (snap.data().chars || {}) : {};
+                    existingChars[item.charId] = true;
+
+                    await Promise.all([
+                        unlockedRef.set({ chars: existingChars }, { merge: true }),
+                        db.collection("unlock_timestamps").doc(item.resolvedKey).set({ [item.charId]: Date.now() }, { merge: true }).catch(() => {}),
+                        db.collection("unlock_timers").doc(item.resolvedKey).set({ [item.charId]: firebase.firestore.FieldValue.delete() }, { merge: true }).catch(() => {}),
+                        autoHeartCharOnUnlock(item.unlockedDocId, item.charId)
+                    ]);
+
+                    triggerNotification("Palette Đã Duyệt Mở Link! 🎉", `Link "${item.charName}" đã được mở khóa cho bạn rồi nhé!`, item.username);
+                }
+
+                const allFailDocs = memberActivities.filter(a => getActivityCategory(a) === 'fail');
+                for (let i = 0; i < allFailDocs.length; i += 400) {
+                    const batch = db.batch();
+                    allFailDocs.slice(i, i + 400).forEach(act => {
+                        batch.delete(db.collection("activities").doc(act.id));
+                    });
+                    await batch.commit();
+                }
+                memberActivities = memberActivities.filter(a => getActivityCategory(a) !== 'fail');
+
+                updateActivitiesBadgeUI();
+                renderAdminPendingLinkReviews();
+                updateAIStudioButton();
+                renderCharacters();
+                renderFastColorCenter();
+                playPaletteTingSound();
+                alert(`✓ Đã duyệt mở khóa link thành công cho tất cả ${list.length} yêu cầu lỗi!`);
+            } catch (err) {
+                console.error("Lỗi duyệt tất cả link lỗi:", err);
+                alert("Có lỗi khi duyệt hàng loạt: " + (err?.message || "Vui lòng thử lại"));
             }
         }
 
