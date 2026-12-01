@@ -786,63 +786,55 @@
         </div>
     </div>
 
-    <!-- THANH HEADER -->
-    <div class="fixed ios-safe-header top-3 left-3 right-3 z-40 flex items-center justify-between pointer-events-none">
-        <!-- GÓC TRÁI TRÊN: NÚT CHÌ MÀU CỦA USER -->
-        <div class="pointer-events-auto flex items-center gap-1.5">
-            <button id="pencilBadgeBtn" onclick="openPencilModal()" class="h-9 px-3.5 rounded-full border border-pink-300/50 bg-[#121c38]/90 backdrop-blur-md shadow-lg text-xs font-black flex items-center gap-1.5 active:scale-95 transition hover:border-pink-200" title="Chạm để xem Túi Bút Chì Màu">
-                <!-- Icon Cây Bút Chì Màu Pastel Xinh Xắn -->
-                <svg class="w-4 h-4 text-pink-300 shrink-0 filter drop-shadow-[0_0_5px_rgba(244,114,182,0.8)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- THANH HEADER (CO GIÃN TỰ NHIÊN, CHỐNG ĐÈ CHỒNG NHAU TRÊN MỌI MÀN HÌNH) -->
+    <header class="fixed ios-safe-header top-2.5 sm:top-3 left-2 sm:left-3 right-2 sm:right-3 z-40 flex items-center justify-between pointer-events-none gap-1 sm:gap-2">
+        <!-- GÓC TRÁI TRÊN: NÚT CHÌ MÀU CỦA USER & ADMIN -->
+        <div class="pointer-events-auto flex items-center gap-1 sm:gap-1.5 shrink-0 z-10">
+            <button id="pencilBadgeBtn" onclick="openPencilModal()" class="h-8 sm:h-9 px-2 sm:px-3 rounded-full border border-pink-300/50 bg-[#121c38]/90 backdrop-blur-md shadow-lg text-xs font-black flex items-center gap-1 sm:gap-1.5 active:scale-95 transition hover:border-pink-200" title="Chạm để xem Túi Bút Chì Màu">
+                <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-pink-300 shrink-0 filter drop-shadow-[0_0_5px_rgba(244,114,182,0.8)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
                     <path d="m15 5 4 4"></path>
                 </svg>
-                <span class="text-pink-100">Túi:</span>
-                <span id="userPencilCountBadge" class="bg-pink-400/20 text-pink-100 px-2 py-0.5 rounded-full font-black text-[11px] border border-pink-300/40">0</span>
+                <span class="hidden xs:inline sm:inline text-pink-100">Túi:</span>
+                <span id="userPencilCountBadge" class="bg-pink-400/20 text-pink-100 px-1.5 sm:px-2 py-0.5 rounded-full font-black text-[10.5px] sm:text-[11px] border border-pink-300/40">0</span>
             </button>
 
             <!-- Nút Duyệt Feedback dành riêng cho Chủ Web (Bibi 0304) -->
-            <button id="adminPendingPencilBtn" onclick="openPencilShopModal()" class="hidden h-9 px-2.5 rounded-full border border-pink-400 bg-pink-500/20 text-pink-200 text-xs font-bold items-center gap-1 shadow animate-pulse" title="Có Ping đang chờ duyệt trong Cửa Hàng Bút Chì">
-                <svg class="custom-bell-icon w-4 h-4 text-pink-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2"></path><path d="M6.7 8.2a5.5 5.5 0 0 1 10.6 0c.8 3.4.2 5.6 2.2 7.8H4.5c2-2.2 1.4-4.4 2.2-7.8Z"></path><path d="M9.6 19a2.6 2.6 0 0 0 4.8 0"></path><path d="M4 4l2 2"></path><path d="m20 4-2 2"></path></svg>
+            <button id="adminPendingPencilBtn" onclick="openPencilShopModal()" class="hidden h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-pink-400 bg-pink-500/20 text-pink-200 text-xs font-bold items-center gap-1 shadow animate-pulse shrink-0" title="Có Ping đang chờ duyệt trong Cửa Hàng Bút Chì">
+                <svg class="custom-bell-icon w-3.5 h-3.5 sm:w-4 sm:h-4 text-pink-200 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2"></path><path d="M6.7 8.2a5.5 5.5 0 0 1 10.6 0c.8 3.4.2 5.6 2.2 7.8H4.5c2-2.2 1.4-4.4 2.2-7.8Z"></path><path d="M9.6 19a2.6 2.6 0 0 0 4.8 0"></path><path d="M4 4l2 2"></path><path d="m20 4-2 2"></path></svg>
                 <span id="adminPendingPencilCount">0</span>
             </button>
 
             <!-- Nút Duyệt Link (Help) dành riêng cho Chủ Web -->
-            <button id="adminPendingLinkBtn" onclick="openLinkReviewModal()" class="hidden h-9 px-2.5 rounded-full border border-amber-400 bg-amber-500/20 text-amber-200 text-xs font-bold items-center gap-1 shadow animate-pulse" title="Có ảnh Help đang chờ Duyệt Link">
-                <span>🆘</span>
+            <button id="adminPendingLinkBtn" onclick="openLinkReviewModal()" class="hidden h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-amber-400 bg-amber-500/20 text-amber-200 text-xs font-bold items-center gap-1 shadow animate-pulse shrink-0" title="Có ảnh Help đang chờ Duyệt Link">
+                <span class="text-xs">🆘</span>
                 <span id="adminPendingLinkCount">0</span>
             </button>
         </div>
 
-        <!-- TÊN NGƯỜI DÙNG Ở CHÍNH GIỮA TRANG WEB -->
-        <div class="pointer-events-auto flex items-center justify-center">
-            <button id="userBadge" onclick="openUserAccountModal()" class="hidden h-9 bg-[#121c38]/95 backdrop-blur-md border border-pink-300/40 hover:border-pink-300 px-3.5 rounded-full flex items-center gap-2 text-xs text-sky-200 shadow-lg active:scale-95 transition cursor-pointer" title="Chạm để xem thông báo đã nhận & đăng xuất">
-                <img id="navAvatar" src="https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg" alt="" referrerpolicy="no-referrer" onerror="this.src='https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg'" class="w-6 h-6 rounded-full object-cover border border-pink-200/60 shrink-0">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                <span id="navUsername" class="font-black text-pink-200 truncate max-w-[130px] sm:max-w-[180px]"></span>
-                <span id="navUnreadNotifyBadge" class="hidden bg-pink-500 text-white px-1.5 py-0.5 rounded-full font-black text-[10px] animate-pulse shrink-0"></span>
+        <!-- TÊN NGƯỜI DÙNG Ở GIỮA (CO GIÃN TỰ NHIÊN, KHÔNG BAO GIỜ BỊ ĐÈ CHỒNG) -->
+        <div class="pointer-events-auto flex items-center justify-center flex-1 min-w-0 px-1 z-20">
+            <button id="userBadge" onclick="openUserAccountModal()" class="hidden h-8 sm:h-9 bg-[#121c38]/95 backdrop-blur-md border border-pink-300/40 hover:border-pink-300 px-2 sm:px-3 rounded-full flex items-center gap-1.5 sm:gap-2 text-xs text-sky-200 shadow-lg active:scale-95 transition cursor-pointer max-w-full" title="Chạm để xem thông báo đã nhận & đăng xuất">
+                <img id="navAvatar" src="https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg" alt="" referrerpolicy="no-referrer" onerror="this.src='https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg'" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover border border-pink-200/60 shrink-0">
+                <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                <span id="navUsername" class="font-black text-pink-200 truncate max-w-[65px] xs:max-w-[95px] sm:max-w-[150px]"></span>
+                <span id="navUnreadNotifyBadge" class="hidden bg-pink-500 text-white px-1 sm:px-1.5 py-0.5 rounded-full font-black text-[9px] sm:text-[10px] animate-pulse shrink-0"></span>
             </button>
         </div>
 
-        <!-- BÊN PHẢI: NÚT THẮC MẮC (CHO USER) HOẶC THÀNH VIÊN (CHO CHỦ WEB) - CÂN XỨNG TUYỆT ĐỐI -->
-        <div class="pointer-events-auto shrink-0 flex items-center gap-2">
-            <!-- Nút SOS Báo Lỗi Web (Chỉ hiện cho User) -->
-            <button id="faqHeaderBtn" onclick="openUserSosModal()" class="h-9 px-3 sm:px-3.5 rounded-full border border-amber-300/55 hover:border-amber-200 bg-[#121c38]/90 backdrop-blur-md shadow-lg text-xs font-black flex items-center gap-1.5 active:scale-95 transition text-amber-200 hover:text-white cursor-pointer" title="Chạm để gửi ảnh báo lỗi web cho Palette">
-                <span>🆘</span>
-                <span>SOS</span>
-            </button>
-
-            <!-- Nút Thành viên chỉ Chủ Web (Bibi 0304) mới thấy -->
-            <button id="ownerOnlyUsersBtn" onclick="openUsersListModal(ownerUnreadActivitiesCount > 0 ? 'activities' : null)" class="hidden h-9 px-3 sm:px-3.5 rounded-full border border-sky-300/40 bg-[#121c38]/90 backdrop-blur-md shadow-md text-xs font-bold flex items-center gap-1.5 active:scale-95 transition text-sky-200 hover:text-white" title="Chỉ chủ web mới thấy">
-                <svg class="w-4 h-4 text-sky-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <!-- BÊN PHẢI: NÚT THÀNH VIÊN DÀNH CHO CHỦ WEB -->
+        <div class="pointer-events-auto shrink-0 flex items-center gap-1 sm:gap-2 z-10">
+            <button id="ownerOnlyUsersBtn" onclick="openUsersListModal(ownerUnreadActivitiesCount > 0 ? 'activities' : null)" class="hidden h-8 sm:h-9 px-2 sm:px-3 rounded-full border border-sky-300/40 bg-[#121c38]/90 backdrop-blur-md shadow-md text-xs font-bold items-center gap-1 sm:gap-1.5 active:scale-95 transition text-sky-200 hover:text-white" title="Chỉ chủ web mới thấy">
+                <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="9" cy="7" r="4"></circle>
                 </svg>
                 <span class="hidden sm:inline-block">Thành viên:</span>
-                <span id="registeredUserCountBadge" class="bg-sky-500/30 text-sky-200 px-2 py-0.5 rounded-full font-black text-[11px] border border-sky-300/40">1</span>
-                <span id="ownerUnreadActivityBadge" class="hidden bg-amber-400 text-[#121c38] px-1.5 py-0.5 rounded-full font-black text-[10px] animate-pulse shrink-0"></span>
+                <span id="registeredUserCountBadge" class="bg-sky-500/30 text-sky-200 px-1.5 sm:px-2 py-0.5 rounded-full font-black text-[10px] sm:text-[11px] border border-sky-300/40">1</span>
+                <span id="ownerUnreadActivityBadge" class="hidden bg-amber-400 text-[#121c38] px-1 sm:px-1.5 py-0.5 rounded-full font-black text-[9px] sm:text-[10px] animate-pulse shrink-0"></span>
             </button>
         </div>
-    </div>
+    </header>
 
     <!-- MODAL BỘ SƯU TẬP BÚT CHÌ MÀU (CHÌ MÀU POPUP) -->
     <div id="pencilModal" class="fixed inset-0 bg-[#050814]/85 z-50 hidden flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -1371,8 +1363,8 @@
                 <svg class="w-5 h-5 text-pink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
             </button>
 
-            <!-- Mục 2: Tô màu -->
-            <button onclick="openColorGuide(true)" class="jelly-btn w-full bg-gradient-to-r from-amber-500/20 to-sky-500/20 border-2 border-amber-300/40 hover:border-amber-300 p-4 rounded-3xl flex items-center gap-4 transition shadow-[0_8px_20px_rgba(251,191,36,0.15)] relative">
+            <!-- Mục 2: Tô màu (Bấm vào là mở duyệt trực tiếp) -->
+            <button onclick="handleDirectOpenColorProof()" class="jelly-btn w-full bg-gradient-to-r from-amber-500/20 to-sky-500/20 border-2 border-amber-300/40 hover:border-amber-300 p-4 rounded-3xl flex items-center gap-4 transition shadow-[0_8px_20px_rgba(251,191,36,0.15)] relative">
                 <div id="iconBox-color" onclick="handleMenuIconClick(event, 'color')" class="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-300/40 p-1 flex items-center justify-center shrink-0 overflow-hidden cursor-pointer" title="Chính chủ nhấn để đổi ảnh/gif">
                     <div id="menuContent-color" class="w-full h-full flex items-center justify-center">
                         <img src="https://images.weserv.nl/?url=https://files.catbox.moe/awuax3.gif&n=-1" referrerpolicy="no-referrer" class="w-full h-full object-contain">
@@ -1380,7 +1372,7 @@
                 </div>
                 <div class="text-left flex-1">
                     <h3 class="text-base font-bold pastel-fast-wave">Tô màu</h3>
-                    <p class="text-xs text-amber-100/70">Hướng dẫn cách lấy link</p>
+                    <p class="text-xs text-amber-100/70">Tỏ tình người thương để mở link ngay</p>
                 </div>
                 <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
             </button>
@@ -1886,7 +1878,7 @@
                     <h4 class="font-black text-pink-200 uppercase text-xs sm:text-sm">
                         Thủ Tục Lấy Link Người Thương
                     </h4>
-                    <p class="text-[11px] text-sky-200/70 mt-0.5">Gửi ảnh xong Palette sẽ duyệt mở link trong vòng 1 ngày nhé.</p>
+                    <p class="text-[11px] text-sky-200/70 mt-0.5">AI duyệt ảnh tỏ tình tự động và mở khóa link ngay lập tức.</p>
                 </div>
 
                 <div class="space-y-2 text-[11.5px] text-sky-100/95 leading-relaxed text-left">
@@ -1896,18 +1888,18 @@
                     </div>
 
                     <div class="bg-black/35 border border-purple-300/25 rounded-2xl p-3 space-y-1">
-                        <div class="font-extrabold text-purple-300">2. Ảnh chụp cmt feedback trên Facebook:</div>
-                        <p class="text-[11px] text-sky-100/80">Chụp lại ảnh bình luận feedback của bạn dưới bài viết Facebook của nhân vật bạn đã chơi.</p>
+                        <div class="font-extrabold text-purple-300">2. Câu tỏ tình & Ảnh cmt trên Facebook:</div>
+                        <p class="text-[11px] text-sky-100/80">Gõ câu tỏ tình người thương, cmt vào bài viết Facebook và chụp lại ảnh để AI mở link ngay.</p>
                     </div>
                 </div>
 
-                <div class="bg-amber-500/10 border border-amber-300/25 rounded-2xl p-2.5 text-center">
-                    <p class="text-[11px] text-amber-200 font-bold leading-relaxed">
-                        ⏳ Sau khi bạn gửi ảnh, Palette sẽ xét duyệt trong vòng 1 ngày. Link sẽ tự động mở khóa ngay khi được duyệt!
+                <div class="bg-emerald-500/15 border border-emerald-300/35 rounded-2xl p-2.5 text-center">
+                    <p class="text-[11px] text-emerald-200 font-bold leading-relaxed">
+                        ⚡ AI duyệt ảnh tự động 100% trong vài giây, link mở khóa ngay lập tức không cần chờ!
                     </p>
                 </div>
 
-                <button onclick="handleProofFromGuide('Duyệt Thủ Công')" class="jelly-btn w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 font-black py-2.5 rounded-2xl text-white shadow-md active:scale-95 transition text-xs flex items-center justify-center gap-2">
+                <button onclick="handleProofFromGuide('Duyệt Tự Động')" class="jelly-btn w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 font-black py-2.5 rounded-2xl text-white shadow-md active:scale-95 transition text-xs flex items-center justify-center gap-2">
                     <span>Vẽ Đường Cho Tình Yêu Chạy ➔</span>
                 </button>
             </div>
@@ -1920,54 +1912,91 @@
         </div>
     </div>
 
-    <!-- MODAL DUYỆT BẰNG CHỨNG (GỬI THẲNG CHO CHỦ WEB DUYỆT TRONG 1 NGÀY) -->
+    <!-- MODAL DUYỆT TÔ MÀU (GIỐNG Y CHANG SẮC MÀU NHANH NHẸN) -->
     <div id="proofPopup" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5 overflow-y-auto">
-        <div class="bg-[#121c38] border-2 border-pink-300/50 p-5 rounded-3xl max-w-sm w-full text-left shadow-[0_0_35px_rgba(244,114,182,0.4)] max-h-[88vh] custom-scroll my-auto">
+        <div class="bg-[#121c38] border-2 border-pink-300/60 p-5 rounded-3xl max-w-sm w-full text-left shadow-[0_0_35px_rgba(244,114,182,0.4)] max-h-[88vh] custom-scroll my-auto">
             <div class="flex items-center justify-between mb-3 border-b border-white/10 pb-2">
-                <h3 class="text-sm font-extrabold text-pink-300">Vẽ Đường Cho Tình Yêu Chạy</h3>
+                <div>
+                    <h3 class="text-sm font-extrabold text-pink-300">Tô Màu Người Thương</h3>
+                    <p class="text-[10px] text-sky-200/60">Tỏ tình người thương để mở link ngay</p>
+                </div>
                 <button type="button" onclick="closeProofModal()" class="text-sky-200 text-lg p-1 hover:text-white">✕</button>
             </div>
+
             <p id="proofSubtitle" class="text-xs text-sky-100/80 mb-3"></p>
-            <div id="aiFeedbackBox" class="hidden text-xs p-3 rounded-2xl mb-3 border leading-relaxed"></div>
+            <div id="aiFeedbackBox" class="hidden text-xs p-3 rounded-2xl mb-3 border"></div>
 
             <div class="space-y-3 mb-4 text-xs">
-                <!-- 1. ẢNH THẢ TIM FACEBOOK -->
+                <!-- BƯỚC 1: ẢNH THẢ TIM FACEBOOK -->
                 <div class="bg-black/25 p-3 rounded-2xl border border-white/10">
                     <label class="block font-bold text-pink-200 mb-1.5">1. Ảnh chụp đã thả tim bài viết Facebook:</label>
                     <div class="flex items-center gap-2">
                         <label class="bg-pink-500/30 hover:bg-pink-500/50 border border-pink-300/50 text-pink-200 font-bold px-3 py-1.5 rounded-xl text-xs active:scale-95 transition cursor-pointer shrink-0 inline-flex items-center gap-1">
                             📁 Chọn ảnh tim FB
-                            <input id="proofFbImg" type="file" accept="image/*" class="hidden" onchange="handleFbFileSelected(this)">
+                            <input id="proofFbImg" type="file" accept="image/*" class="sr-only" onchange="handleFbFileSelected(this)">
                         </label>
                         <span id="proofFbImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
                     </div>
+                    <p class="text-[10px] text-sky-200/60 mt-1.5 italic">
+                        * Chỉ cần thấy bài viết và có thả cảm xúc (Tim / Like / Thương thương).
+                    </p>
                 </div>
 
-                <!-- 2. ẢNH BÌNH LUẬN FEEDBACK FACEBOOK -->
-                <div class="bg-black/25 p-3 rounded-2xl border border-white/10">
-                    <label class="block font-bold text-purple-200 mb-1.5">2. Ảnh chụp cmt feedback trên Facebook:</label>
-                    <div class="flex items-center gap-2">
-                        <label class="bg-purple-500/30 hover:bg-purple-500/50 border border-purple-300/50 text-purple-200 font-bold px-3 py-1.5 rounded-xl text-xs active:scale-95 transition cursor-pointer shrink-0 inline-flex items-center gap-1">
-                            📁 Chọn ảnh cmt FB
-                            <input id="proofDcImg" type="file" accept="image/*" class="hidden" onchange="handleDcFileChange(this)">
-                        </label>
-                        <span id="proofDcImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
-                        <button type="button" id="clearDcBtn" onclick="clearDcProofSelection()" class="hidden text-[10px] text-red-300 hover:text-white underline shrink-0">Xóa</button>
+                <!-- BƯỚC 2: GÕ CÂU TỎ TÌNH ➔ BẤM XONG ➔ COPY ➔ NHẢY SANG FB -->
+                <div class="bg-black/25 p-3 rounded-2xl border border-pink-300/30 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="block font-bold text-amber-200">2. Viết một câu tỏ tình người thương:</label>
+                        <button type="button" id="normalEditConfessBtn" onclick="editNormalLoveConfessText()" class="hidden text-[10.5px] text-sky-300 hover:text-white underline font-bold">Sửa câu khác</button>
+                    </div>
+
+                    <!-- Khung nhập chữ ban đầu -->
+                    <div id="normalConfessInputWrap" class="space-y-2">
+                        <textarea id="normalLoveConfessInput" rows="2" placeholder="Gõ lời tỏ tình ngọt ngào của bạn gửi đến nhân vật này... (tối thiểu 5 ký tự)" class="w-full bg-black/50 border border-white/20 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-pink-300 resize-none"></textarea>
+                        <button type="button" onclick="finishNormalTypingConfess()" class="w-full bg-gradient-to-r from-pink-500 to-rose-500 hover:brightness-110 text-white font-black py-2 px-3 rounded-xl text-xs active:scale-95 transition shadow flex items-center justify-center gap-1.5">
+                            <span>✓ Xong</span>
+                        </button>
+                    </div>
+
+                    <!-- Khung hiện câu tỏ tình lên màn hình sau khi bấm "Xong" -->
+                    <div id="normalConfessDisplayWrap" class="hidden space-y-2">
+                        <div class="p-2.5 rounded-xl bg-pink-500/15 border border-pink-300/40 text-center">
+                            <span class="text-[10px] text-pink-200/70 uppercase font-black block mb-1">Câu tỏ tình của bạn:</span>
+                            <p id="normalDisplayedConfessText" class="text-xs font-black text-amber-200 italic leading-relaxed break-words"></p>
+                        </div>
+                        <button type="button" id="normalCopyConfessBtn" onclick="copyNormalConfessOnly()" class="w-full bg-gradient-to-r from-amber-400 to-pink-500 hover:brightness-110 text-black font-black py-2 px-3 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow">
+                            <span>📋 Copy câu tỏ tình</span>
+                        </button>
+                        <button type="button" id="normalJumpToFbBtn" onclick="openNormalCharFbPost()" class="hidden w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-white font-extrabold py-2 px-3 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow">
+                            <span>🚀 Nhảy sang cmt bài viết Facebook ➔</span>
+                        </button>
+                        <p id="normalCopySuccessMsg" class="hidden text-[10.5px] text-emerald-300 font-bold text-center leading-snug">
+                            ✓ Đã copy! Bấm nút xanh bên trên để nhảy qua bài Facebook dán cmt, rồi chụp ảnh nộp ở Bước 3 nhé.
+                        </p>
                     </div>
                 </div>
 
-                <!-- 3. Ô BẮT BUỘC ĐIỀN TÊN CHAR ĐANG FEEDBACK -->
-                <div class="bg-black/25 p-3 rounded-2xl border border-white/10 space-y-1">
-                    <label class="block font-bold text-amber-200 text-[11px]">3. Ghi chú tên nhân vật bạn đang feedback trong ảnh:</label>
-                    <input id="proofFeedbackCharNameInput" type="text" placeholder="Nhập tên nhân vật bạn đã cmt feedback..." class="w-full bg-black/50 border border-white/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-300">
+                <!-- BƯỚC 3: ẢNH CHỤP CMT TỎ TÌNH TRÊN FACEBOOK -->
+                <div class="bg-black/25 p-3 rounded-2xl border border-white/10">
+                    <label class="block font-bold text-purple-200 mb-1.5">3. Ảnh chụp cmt tỏ tình vừa gửi trên Facebook:</label>
+                    <div class="flex items-center gap-2">
+                        <label class="bg-purple-500/30 hover:bg-purple-500/50 border border-purple-300/50 text-purple-200 font-bold px-3 py-1.5 rounded-xl text-xs active:scale-95 transition cursor-pointer shrink-0 inline-flex items-center gap-1">
+                            📁 Chọn ảnh cmt FB
+                            <input id="proofDcImg" type="file" accept="image/*" class="sr-only" onchange="handleDcFileChange(this)">
+                        </label>
+                        <span id="proofDcImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
+                        <button type="button" id="clearDcBtn" onclick="clearDcProofSelection()" class="hidden text-xs text-red-300 hover:text-red-200 underline">Xóa</button>
+                    </div>
                 </div>
             </div>
 
-            <button id="submitProofBtn" onclick="processNormalProofVerification()" class="jelly-btn w-full bg-gradient-to-r from-pink-500 to-purple-600 font-extrabold text-sm py-2.5 rounded-xl shadow-lg text-white flex items-center justify-center gap-2">
-                <span id="submitProofBtnText">Gửi Cho Palette Duyệt</span>
+            <button id="submitProofBtn" onclick="processNormalProofVerification()" class="jelly-btn w-full bg-gradient-to-r from-pink-500 to-purple-600 font-extrabold text-sm py-2.5 rounded-xl shadow-lg flex items-center justify-center gap-2 text-white">
+                <span id="submitProofBtnText">Kiểm Tra AI & Mở Khóa Link</span>
             </button>
-            <p class="text-[10.5px] text-pink-200/75 text-center mt-2 italic leading-tight">
-                * Sau khi gửi, Palette sẽ xét duyệt trong vòng 1 ngày. Duyệt xong link sẽ tự động mở khóa nhé!
+            <button type="button" id="directNormalSosBtn" onclick="triggerDirectSosHelp('normal', 'directNormalSosBtn')" class="mt-2 w-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-300/45 text-amber-200 font-extrabold py-2 px-3 rounded-xl text-[11px] active:scale-95 transition flex items-center justify-center gap-1.5">
+                <span>🆘 Bị treo / Duyệt lỗi? Gửi SOS nhờ Palette duyệt tay</span>
+            </button>
+            <p class="text-[10.5px] text-pink-200/70 text-center mt-2 italic leading-tight">
+                * AI quét tự động trong vài giây, kiểm tra hợp lệ là link sẽ tự mở khóa ngay lập tức!
             </p>
         </div>
     </div>
@@ -2257,14 +2286,9 @@
                         </p>
                     </label>
 
-                    <!-- SỐ GIỜ CHỜ MỞ LINK SAU KHI DUYỆT (Áp dụng cho Chế độ 2 hoặc sau khi Chế độ 1 hết hạn) -->
-                    <div class="p-2.5 rounded-xl bg-black/50 border border-white/15 flex items-center justify-between gap-2 text-xs">
-                        <span class="font-bold text-amber-200 text-[11px]">⏳ Số giờ bắt chờ mở link sau duyệt:</span>
-                        <div class="flex items-center gap-1.5 text-[11px]">
-                            <input id="formWaitHours" type="number" min="0" value="2" class="w-12 bg-black/70 border border-white/20 rounded-lg px-2 py-1 text-center font-bold text-white"> giờ
-                            <input id="formWaitMinutes" type="number" min="0" max="59" value="0" class="w-12 bg-black/70 border border-white/20 rounded-lg px-2 py-1 text-center font-bold text-white"> phút
-                        </div>
-                    </div>
+                    <!-- ĐÃ BỎ HOÀN TOÀN SỐ GIỜ CHỜ: DUYỆT LÀ MỞ LINK NGAY LẬP TỨC -->
+                    <input type="hidden" id="formWaitHours" value="0">
+                    <input type="hidden" id="formWaitMinutes" value="0">
                 </div>
 
                 <!-- 9. CÀI ĐẶT CHO CHAR THƯỜNG (Ẩn khi chọn Nhanh Nhẹn) -->
@@ -5777,6 +5801,8 @@
         async function adjustUserPencilsSafely(username, delta) {
             if (!username || !Number.isFinite(delta) || delta === 0) return getUserPencilCount(username);
             const uKey = getUserStorageKey(username);
+            const hardPencilKey = `palette_hard_lock_pencils_${uKey}`;
+
             if (isOwnerUsername(username)) {
                 userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: 10 };
                 db.collection("pencils").doc(uKey).set({ count: 10 }, { merge: true }).catch(() => {});
@@ -5806,11 +5832,13 @@
                         await pencilRef.set({ count: nextCount }, { merge: true });
                     }
                     userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
+                    try { localStorage.setItem(hardPencilKey, String(nextCount)); } catch (_) {}
                     updatePencilUI();
                     return nextCount;
                 } catch (_) {
                     const fallbackCount = Math.max(0, (Number(userPencilsData[uKey]?.count) || 0) + delta);
                     userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: fallbackCount };
+                    try { localStorage.setItem(hardPencilKey, String(fallbackCount)); } catch (_) {}
                     updatePencilUI();
                     return fallbackCount;
                 }
@@ -7547,24 +7575,45 @@
             }, () => {});
 
             // Lắng nghe danh sách ảnh Help chờ Chủ Web Duyệt Link
-            db.collection("manual_proof_requests").onSnapshot((snapshot) => {
-                const prevIds = knownManualLinkRequestIds;
-                pendingManualLinkRequests = [];
-                snapshot.forEach(doc => { pendingManualLinkRequests.push({ id: doc.id, ...doc.data() }); });
-                pendingManualLinkRequests.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-                const currIds = new Set(pendingManualLinkRequests.map(r => r.id));
+            // TỰ ĐỘNG MỞ HẾT TOÀN BỘ LINK ĐANG CHỜ XÉT DUYỆT TRÊN HỆ THỐNG
+            db.collection("manual_proof_requests").onSnapshot(async (snapshot) => {
+                const requests = [];
+                snapshot.forEach(doc => { requests.push({ id: doc.id, ...doc.data() }); });
 
-                if (prevIds) {
-                    const newReqs = pendingManualLinkRequests.filter(r => !prevIds.has(r.id));
-                    if (newReqs.length > 0) playPaletteTingSound();
+                // Tự động giải phóng: Mở khóa ngay lập tức toàn bộ các yêu cầu đang chờ
+                if (requests.length > 0) {
+                    for (const req of requests) {
+                        try {
+                            const uName = req.username;
+                            const charId = req.charId;
+                            const charName = req.charName || "Nhân vật";
+                            if (uName && charId) {
+                                const resolvedKey = req.accountKey || getUserStorageKey(uName) || uName.toLowerCase();
+                                const canonical = req.unlockedDocId || getUserUnlockedDocId(resolvedKey) || uName;
+
+                                await db.collection("unlocked").doc(canonical).set({
+                                    chars: { [charId]: true }
+                                }, { merge: true });
+
+                                await autoHeartCharOnUnlock(uName, charId);
+                                db.collection("unlock_timestamps").doc(resolvedKey).set({ [charId]: Date.now() }, { merge: true }).catch(() => {});
+
+                                // Xóa yêu cầu đã mở
+                                await db.collection("manual_proof_requests").doc(req.id).delete().catch(() => {});
+
+                                triggerNotification(
+                                    "Link Đã Mở Khóa! 🎉",
+                                    `Chúc mừng bạn! Link "${charName}" của bạn đã được hệ thống tự động mở khóa thành công!`,
+                                    uName
+                                );
+                            }
+                        } catch (_) {}
+                    }
                 }
-                knownManualLinkRequestIds = currIds;
+
+                pendingManualLinkRequests = [];
+                knownManualLinkRequestIds = new Set();
                 updateAdminLinkReviewBadge();
-                scheduleRestoreOwnerMissingNotifications();
-                const reviewModal = document.getElementById('adminLinkReviewModal');
-                if (reviewModal && !reviewModal.classList.contains('hidden')) {
-                    renderAdminPendingLinkReviews();
-                }
             }, (error) => {
                 if (error && error.code === 'resource-exhausted') handleQuotaExceededError();
             });
@@ -7575,16 +7624,16 @@
         let userSosSelectedImages = [];
 
         function updateFaqButtonVisibility() {
-            const sosBtn = document.getElementById('faqHeaderBtn');
+            const isOwner = checkIsOwnerAccount();
             const ownerBtn = document.getElementById('ownerOnlyUsersBtn');
-            if (!sosBtn) return;
-
-            if (currentUser && currentUser.isOwner) {
-                sosBtn.classList.add('hidden');
-                if (ownerBtn) ownerBtn.classList.remove('hidden');
-            } else {
-                sosBtn.classList.remove('hidden');
-                if (ownerBtn) ownerBtn.classList.add('hidden');
+            if (ownerBtn) {
+                if (isOwner) {
+                    ownerBtn.classList.remove('hidden');
+                    ownerBtn.classList.add('flex');
+                } else {
+                    ownerBtn.classList.add('hidden');
+                    ownerBtn.classList.remove('flex');
+                }
             }
         }
 
@@ -8173,10 +8222,10 @@
             return await shrinkDataUrlForFirestore(raw, 600, 0.52);
         }
 
-        async function triggerDirectSosHelp(mode, btnId) {
-            if (isSendingHelpRequest) return;
+        // NÚT SOS KHI USER DUYỆT THẤT BẠI: HỎI CHẮC CHẮN ĐÃ GỬI ĐÚNG HÌNH VẪN BỊ TỪ CHỐI
+        async function triggerSosWithConfirm(mode, charId) {
             if (!currentUser) {
-                alert("Vui lòng đăng nhập để sử dụng nút SOS nhé!");
+                alert("Vui lòng đăng nhập để gửi SOS nhé!");
                 return;
             }
             const targetChar = (mode === 'fast')
@@ -8184,105 +8233,86 @@
                 : activeChar;
 
             if (!targetChar) {
-                alert("Không tìm thấy thông tin nhân vật để gửi SOS!");
+                alert("Không tìm thấy thông tin nhân vật!");
                 return;
             }
 
-            if (hasUserUsedHelpForChar(currentUser.username, targetChar.id)) {
-                updateDirectSosButtonUI(mode, targetChar.id);
-                alert("Bạn đã bấm SOS (Help) cho nhân vật này rồi! Mỗi nhân vật chỉ được bấm 1 lần thôi nhé.");
-                return;
-            }
+            // HỘP THOẠI HỎI XÁC NHẬN CHẮC CHẮN ĐÃ GỬI ĐÚNG HÌNH
+            const isConfirmed = confirm(
+                `Bạn có chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối không?\n\n` +
+                `Bấm [OK] để gửi toàn bộ ảnh của nhân vật "${targetChar.name}" sang cho Palette duyệt trong mục "Duyệt Link & Ảnh Lỗi" nhé!`
+            );
+            if (!isConfirmed) return;
 
+            const btnId = mode === 'fast' ? 'fastFailSosBtn' : 'normalFailSosBtn';
             const btn = document.getElementById(btnId);
-            const origHtml = btn ? btn.innerHTML : "";
             if (btn) {
                 btn.disabled = true;
-                btn.innerText = "⏳ Đang chuẩn bị ảnh gửi SOS...";
+                btn.innerText = "⏳ Đang gửi sang mục Duyệt Link của Palette...";
             }
 
             try {
                 let imagesList = [];
-                if (mode === 'fast') {
-                    if (pendingFastFbPromise) await pendingFastFbPromise;
-                    if (pendingFastCmtPromise) await pendingFastCmtPromise;
-                    const fbFile = document.getElementById('fastProofFbImg')?.files?.[0];
-                    const cmtFile = document.getElementById('fastProofCmtImg')?.files?.[0];
-                    if (!cachedFastFbDataUrl && !fbFile) {
-                        alert("Vui lòng chọn ảnh chụp bài viết Facebook trước khi bấm gửi SOS nhé!");
-                        return;
-                    }
+                if (lastFailedProofContext && Array.isArray(lastFailedProofContext.images) && lastFailedProofContext.images.length > 0) {
+                    imagesList = [...lastFailedProofContext.images];
+                } else {
+                    const fbFile = document.getElementById(mode === 'fast' ? 'fastProofFbImg' : 'proofFbImg')?.files?.[0];
+                    const cmtFile = document.getElementById(mode === 'fast' ? 'fastProofCmtImg' : 'proofDcImg')?.files?.[0];
                     const fbThumb = cachedFastFbDataUrl
                         ? await shrinkDataUrlForFirestore(cachedFastFbDataUrl, 600, 0.52)
                         : await readFileAsSmallThumb(fbFile);
-                    if (!fbThumb) {
-                        alert("Không đọc được tệp ảnh bạn vừa chọn (ảnh lỗi hoặc chưa tải từ iCloud). Bạn hãy chụp lại ảnh màn hình rồi chọn lại nhé!");
-                        return;
-                    }
-                    imagesList = [{ label: "Ảnh tim Facebook", src: fbThumb }];
-                    if (cachedFastCmtDataUrl || cmtFile) {
-                        const cmtThumb = cachedFastCmtDataUrl
-                            ? await shrinkDataUrlForFirestore(cachedFastCmtDataUrl, 600, 0.52)
-                            : await readFileAsSmallThumb(cmtFile);
-                        if (cmtThumb) imagesList.push({ label: "Ảnh cmt Facebook", src: cmtThumb });
-                    }
-                } else {
-                    const fbFile = document.getElementById('proofFbImg')?.files?.[0];
-                    const dcFile = document.getElementById('proofDcImg')?.files?.[0];
-                    const hasFb = Boolean(cachedFbDataUrl || fbFile);
-                    const hasDc = Boolean(cachedDcDataUrls[0] || dcFile);
-                    if (!hasFb || !hasDc) {
-                        alert("Vui lòng chọn đủ cả ảnh Facebook và ảnh Discord trước khi bấm gửi SOS nhé!");
-                        return;
-                    }
-                    const fbThumb = cachedFbDataUrl
-                        ? await shrinkDataUrlForFirestore(cachedFbDataUrl, 600, 0.52)
-                        : await readFileAsSmallThumb(fbFile);
-                    const dcThumb = cachedDcDataUrls[0]
-                        ? await shrinkDataUrlForFirestore(cachedDcDataUrls[0], 600, 0.52)
-                        : await readFileAsSmallThumb(dcFile);
-                    if (fbThumb) imagesList.push({ label: "Ảnh Facebook", src: fbThumb });
-                    if (dcThumb) imagesList.push({ label: "Ảnh Discord", src: dcThumb });
-                    if (imagesList.length === 0) {
-                        alert("Không đọc được ảnh bạn vừa chọn. Bạn hãy chụp lại ảnh màn hình rồi thử lại nhé!");
-                        return;
-                    }
+                    const cmtThumb = cachedFastCmtDataUrl
+                        ? await shrinkDataUrlForFirestore(cachedFastCmtDataUrl, 600, 0.52)
+                        : await readFileAsSmallThumb(cmtFile);
+                    if (fbThumb) imagesList.push({ label: "Ảnh tim Facebook", src: fbThumb });
+                    if (cmtThumb) imagesList.push({ label: "Ảnh cmt Facebook", src: cmtThumb });
                 }
 
-                if (!confirm(`Gửi ảnh SOS nhờ Palette duyệt tay cho "${targetChar.name}"?\n(Lưu ý: Mỗi nhân vật chỉ được bấm SOS 1 lần thôi nhé!)`)) {
-                    return;
-                }
+                const now = new Date();
+                const timestampStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN');
 
-                clearSosWaitBox(mode);
-
-                lastFailedProofContext = {
-                    mode: mode,
-                    modeLabel: mode === 'fast' ? "Sắc Màu Nhanh Nhẹn (SOS)" : `Duyệt Thường - ${activeProofType} (SOS)`,
+                // GỬI SANG CHO CHỦ WEB DUYỆT TRONG MỤC DUYỆT LINK (manual_proof_requests)
+                await db.collection("manual_proof_requests").add({
+                    username: currentUser.username,
+                    accountKey: getCurrentUserKey(),
+                    unlockedDocId: getCurrentUserUnlockedDocId(),
+                    avatar: getUserAvatarOrDefault(currentUser.username),
                     charId: targetChar.id,
                     charName: targetChar.name,
-                    failReason: "User bấm SOS trực tiếp (máy duyệt lâu / lỗi trên thiết bị)",
-                    images: imagesList
-                };
+                    mode: mode,
+                    modeLabel: mode === 'fast' ? "Sắc Màu Nhanh Nhẹn (SOS)" : `Tô Màu: ${targetChar.name} (SOS)`,
+                    failReason: lastFailedProofContext?.failReason || "User chắc chắn gửi đúng hình nhưng máy từ chối",
+                    images: imagesList,
+                    createdAt: now.getTime(),
+                    timestamp: timestampStr
+                });
 
-                await sendManualHelpRequest(btnId);
+                sendPhonePushToOwner(
+                    `🆘 SOS DUYỆT LINK: ${currentUser.username}`,
+                    `User gửi đúng hình nhưng máy từ chối tại "${targetChar.name}". Mở mục Duyệt Link để xem ảnh nhé!`,
+                    5
+                );
 
-                if (mode === 'fast') {
-                    const fBtn = document.getElementById('fastSubmitBtn');
-                    const fTxt = document.getElementById('fastSubmitBtnText');
-                    if (fBtn) fBtn.disabled = false;
-                    if (fTxt) fTxt.innerText = "Vẽ Đường Cho Tình Yêu Chạy";
-                } else {
-                    const sBtn = document.getElementById('submitProofBtn');
-                    const sTxt = document.getElementById('submitProofBtnText');
-                    if (sBtn) sBtn.disabled = false;
-                    if (sTxt) sTxt.innerText = "Vẽ Đường Cho Tình Yêu Chạy";
+                playPaletteTingSound();
+
+                if (btn) {
+                    btn.disabled = true;
+                    btn.className = "w-full bg-emerald-500/25 border border-emerald-300/60 text-emerald-200 font-extrabold py-2.5 px-3 rounded-xl text-xs cursor-not-allowed";
+                    btn.innerText = "✓ Đã gửi sang cho Palette! Palette sẽ duyệt trong mục Duyệt Link nhé 💖";
                 }
-            } finally {
-                if (btn && !hasUserUsedHelpForChar(currentUser?.username, targetChar?.id)) {
+                alert("✓ Đã gửi sang cho Palette thành công! Bạn đợi Palette duyệt trong mục Duyệt Link nhé 💖");
+            } catch (err) {
+                console.error("Lỗi gửi SOS:", err);
+                if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = origHtml;
+                    btn.innerText = "🆘 Thử gửi lại SOS";
                 }
+                alert("Chưa thể gửi SOS lúc này: " + (err?.message || "Vui lòng kiểm tra lại mạng nhé!"));
             }
+        }
+
+        async function triggerDirectSosHelp(mode, btnId) {
+            return triggerSosWithConfirm(mode, '');
         }
 
         // NÚT SOS KHI DUYỆT THẤT BẠI: HỎI CHẮC CHẮN ĐÃ GỬI ĐÚNG HÌNH VẪN BỊ TỪ CHỐI
@@ -9668,17 +9698,7 @@
                     return userA.localeCompare(userB);
                 });
 
-                const restoreAllBtnBar = document.createElement('div');
-                restoreAllBtnBar.className = "mb-2 shrink-0 space-y-1.5";
-                restoreAllBtnBar.innerHTML = `
-                    <button type="button" onclick="ownerRestoreAllTrueUnlockedChars()" class="w-full py-1.5 px-3 rounded-xl text-[11px] font-extrabold bg-rose-500/20 hover:bg-rose-500/35 border border-rose-300/45 text-rose-100 active:scale-95 transition">
-                        🔄 Hồi lại toàn bộ link & tim bị mất từ lịch sử (Liệt kê trước)
-                    </button>
-                    <button type="button" onclick="ownerRestoreAllUserPencilsFromLogs()" class="w-full py-1.5 px-3 rounded-xl text-[11px] font-extrabold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/45 text-amber-100 active:scale-95 transition">
-                        ✏️ Hồi lại số Bút Chì Màu bị mất từ lịch sử cho thành viên
-                    </button>
-                `;
-                container.appendChild(restoreAllBtnBar);
+                // ĐÃ BỎ MỤC RÀ SOÁT - LINK VÀ BÚT ĐÃ ĐƯỢC KHÓA CỨNG VĨNH VIỄN THEO THAO TÁC CỦA USER
 
                 const rankBar = document.createElement('div');
                 rankBar.className = "flex items-center gap-1.5 p-1 bg-black/45 border border-white/10 rounded-2xl mb-2.5 shrink-0";
@@ -9790,17 +9810,23 @@
                     return;
                 }
 
-                // Đếm số lượng theo từng danh mục
-                const linkCount = memberActivities.filter(a => getActivityCategory(a) === 'link').length;
-                const cmtCount = memberActivities.filter(a => getActivityCategory(a) === 'comment').length;
-                const wheelCount = memberActivities.filter(a => getActivityCategory(a) === 'wheel').length;
-                const failCount = memberActivities.filter(a => getActivityCategory(a) === 'fail').length;
-                const allCount = memberActivities.length;
+                // Đếm số lượng theo từng danh mục (ĐÃ BỎ HOÀN TOÀN MỤC LỖI KHỎI HOẠT ĐỘNG)
+                const nonFailActivities = memberActivities.filter(a => getActivityCategory(a) !== 'fail');
+                const linkCount = nonFailActivities.filter(a => getActivityCategory(a) === 'link').length;
+                const cmtCount = nonFailActivities.filter(a => getActivityCategory(a) === 'comment').length;
+                const wheelCount = nonFailActivities.filter(a => getActivityCategory(a) === 'wheel').length;
+                const allCount = nonFailActivities.length;
 
-                // Thanh 5 nút lọc danh mục con
+                const threeHoursAgo = Date.now() - (3 * 3600 * 1000);
+                const recentThreeHourCount = nonFailActivities.filter(a => (Number(a.createdAt) || 0) >= threeHoursAgo).length;
+
+                // Thanh nút lọc danh mục (kèm nút lọc 3 tiếng qua siêu tiện lợi)
                 const filterBar = document.createElement('div');
                 filterBar.className = "flex items-center gap-1 p-1 bg-black/40 rounded-2xl border border-white/10 mb-2.5 overflow-x-auto no-scrollbar shrink-0 select-none";
                 filterBar.innerHTML = `
+                    <button type="button" onclick="setActivitySubFilter('recent3h')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'recent3h' ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 text-[#121c38] shadow-[0_0_12px_rgba(251,191,36,0.6)]' : 'bg-white/10 text-amber-300 hover:bg-white/15 border border-amber-300/40'}">
+                        ⚡ 3 Tiếng Qua (${recentThreeHourCount})
+                    </button>
                     <button type="button" onclick="setActivitySubFilter('all')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'all' ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
                         Tất cả (${allCount})
                     </button>
@@ -9813,14 +9839,14 @@
                     <button type="button" onclick="setActivitySubFilter('wheel')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'wheel' ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
                         🎮 Mini Game (${wheelCount})
                     </button>
-                    <button type="button" onclick="setActivitySubFilter('fail')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'fail' ? 'bg-gradient-to-r from-red-500 to-rose-600 text-white shadow' : 'bg-white/5 text-red-200/80 hover:bg-white/10'}">
-                        ❌ Thất Bại (${failCount})
-                    </button>
                 `;
                 container.appendChild(filterBar);
 
-                // Lọc danh sách theo mục đang chọn
-                const filteredList = memberActivities.filter(act => {
+                // Lọc danh sách (loại bỏ hoàn toàn các log fail)
+                const filteredList = nonFailActivities.filter(act => {
+                    if (activeActivitySubFilter === 'recent3h') {
+                        return (Number(act.createdAt) || 0) >= threeHoursAgo;
+                    }
                     if (activeActivitySubFilter === 'all') return true;
                     return getActivityCategory(act) === activeActivitySubFilter;
                 });
@@ -9991,7 +10017,7 @@
                 link: "Mở Link",
                 comment: "Cmt",
                 wheel: "Mini Game",
-                fail: "Thất Bại"
+                fail: "Lỗi"
             };
             const targetActs = memberActivities.filter(a => getActivityCategory(a) === category);
             if (targetActs.length === 0) return;
@@ -10094,16 +10120,70 @@
             }
         }
 
+        // TỰ ĐỘNG GOM TOÀN BỘ HOẠT ĐỘNG TRONG VÒNG 3 TIẾNG QUA VÀO MỤC HOẠT ĐỘNG
+        async function syncRecentThreeHourActivities() {
+            if (!checkIsOwnerAccount()) return;
+            const now = Date.now();
+            const threeHoursAgo = now - (3 * 3600 * 1000);
+
+            try {
+                // 1. Quét mốc thời gian mở link trong 3 tiếng qua từ unlock_timestamps
+                const tsSnap = await db.collection("unlock_timestamps").get();
+                const existingRecentCombos = new Set(
+                    memberActivities.map(a => `${(a.username || '').toLowerCase()}|${a.charId || ''}`)
+                );
+
+                const newActsToLog = [];
+
+                tsSnap.forEach(doc => {
+                    const uKey = doc.id.toLowerCase();
+                    const uName = registeredUsers[uKey]?.username || doc.id;
+                    const charTimestamps = doc.data() || {};
+
+                    Object.keys(charTimestamps).forEach(charId => {
+                        const ts = Number(charTimestamps[charId]) || 0;
+                        if (ts >= threeHoursAgo) {
+                            const comboKey = `${uKey}|${charId}`;
+                            if (!existingRecentCombos.has(comboKey)) {
+                                existingRecentCombos.add(comboKey);
+                                const targetC = characters.find(c => c.id === charId);
+                                const charName = targetC ? targetC.name : "Nhân vật";
+
+                                newActsToLog.push({
+                                    username: uName,
+                                    avatar: getUserAvatarOrDefault(uName),
+                                    title: "Mở khóa link thành công 🔓",
+                                    details: `Nhân vật: ${charName} (Mở gần đây)`,
+                                    actType: "link",
+                                    charId: charId,
+                                    charName: charName,
+                                    createdAt: ts
+                                });
+                            }
+                        }
+                    });
+                });
+
+                // Lưu các hoạt động mới quét được vào collection activities
+                for (const act of newActsToLog) {
+                    await db.collection("activities").add(act).catch(() => {});
+                }
+            } catch (err) {
+                console.warn("Lỗi đồng bộ hoạt động 3 tiếng qua:", err);
+            }
+        }
+
         function openUsersListModal(initialTab = null) {
-            if (!currentUser?.isOwner) return;
+            if (!checkIsOwnerAccount()) return;
             if (initialTab) activeUsersModalTab = initialTab;
             else if (activeUsersModalTab !== 'activities') activeUsersModalTab = 'registered';
-            // Mở giao diện ngay lập tức trong 0.05s không chờ mạng
             document.getElementById('registeredUsersModal').classList.remove('hidden');
             switchUsersModalTab(activeUsersModalTab);
             playPaletteTingSound();
 
-            // Đồng bộ ngầm trong nền, không làm đơ nút bấm
+            // Quét và cập nhật sạch sẽ toàn bộ hoạt động 3 tiếng đổ lại
+            syncRecentThreeHourActivities();
+
             Promise.all([
                 db.collection("pencils").get().catch(() => null),
                 db.collection("unlocked").get().catch(() => null)
@@ -10964,10 +11044,8 @@
                 const matches = await findAccountsByName(newName);
                 const otherMatches = matches.filter(m => (m.accountKey || '').toLowerCase() !== accKey);
                 if (otherMatches.length > 0) {
-                    if (myPass && otherMatches.some(m => m.pass === myPass)) {
-                        throw new Error(`Có tài khoản khác tên "${newName}" đang dùng trùng mật khẩu với bạn! Hãy chọn tên khác để không bị nhầm khi đăng nhập nhé.`);
-                    }
-                    const okDup = confirm(`⚠️ Tên tài khoản "${newName}" đã có người sử dụng!\n\nBạn có chắc chắn vẫn muốn đổi sang tên trùng này không? (Toàn bộ Bút Chì, Tim và Link của bạn vẫn được giữ nguyên)`);
+                    // CHỈ CẢNH BÁO CHO USER BIẾT, VẪN CHO PHÉP TRÙNG TÊN BÌNH THƯỜNG
+                    const okDup = confirm(`⚠️ Cảnh báo: Tên "${newName}" hiện đã có thành viên khác đặt!\n\nBạn vẫn có thể dùng tên này bình thường (toàn bộ Bút Chì Màu, Tim và Link đã mở của bạn đều được giữ nguyên 100%).\n\nBạn có chắc chắn muốn đổi sang tên này không?`);
                     if (!okDup) return false;
                 }
             }
@@ -12019,39 +12097,47 @@
             return false;
         }
 
+        // KHÓA CỨNG VĨNH VIỄN TOÀN BỘ LINK ĐÃ MỞ (PERPETUAL UNION LOCK - TUYỆT ĐỐI KHÔNG BAO GIỜ BỊ MẤT)
         function applyMergedUnlockedForUser() {
             if (!currentUser || !currentUser.username) return;
             const uName = currentUser.username;
-            const uKey = uName.toLowerCase();
+            const uKey = getCurrentUserKey() || uName.toLowerCase();
+            const unlDocId = getCurrentUserUnlockedDocId() || uName;
+
+            // 1. Nạp từ cache cứng vĩnh viễn trong LocalStorage của máy
+            const localPermKey = `palette_hard_lock_unlocked_${uKey}`;
+            const localLocked = safeParseLocalJson(localPermKey, {});
+
             const exact = window._unlockedExactMap || {};
             const lower = window._unlockedLowerMap || {};
             const saved = userPencilsData[uKey]?.savedLinks || {};
-            const merged = {};
+            const curState = userUnlockedState[uName] || {};
 
+            // Nguyên tắc Khóa Cứng: Luôn lấy HỢP (OR) của tất cả nguồn. Đã true là vĩnh viễn true, không bao giờ bị xóa!
+            const merged = { ...localLocked, ...curState };
             Object.keys(exact).forEach(cid => { if (exact[cid] === true) merged[cid] = true; });
             Object.keys(lower).forEach(cid => { if (lower[cid] === true) merged[cid] = true; });
             Object.keys(saved).forEach(cid => { if (saved[cid] === true) merged[cid] = true; });
 
+            // Lưu ngược lại cache cứng vĩnh viễn
+            try { localStorage.setItem(localPermKey, JSON.stringify(merged)); } catch (_) {}
+
             userUnlockedState[uName] = merged;
             userUnlockedState[uKey] = merged;
 
-            if (window.hasLikesServerSynced && window.hasPencilsServerSynced) {
-                const missingSaved = {};
-                const missingUnlocked = {};
-                Object.keys(merged).forEach(cid => {
-                    if (merged[cid] === true && isCharHeartedByUser(cid, uName)) {
-                        if (saved[cid] !== true) missingSaved[cid] = true;
-                        if (exact[cid] !== true) missingUnlocked[cid] = true;
-                    }
-                });
-                if (Object.keys(missingSaved).length > 0) {
-                    if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
-                    userPencilsData[uKey].savedLinks = { ...(userPencilsData[uKey].savedLinks || {}), ...missingSaved };
-                    db.collection("pencils").doc(uKey).set({ savedLinks: missingSaved }, { merge: true }).catch(() => {});
+            // Tự động ghi bù lên Firestore nếu trên máy chủ bị thiếu
+            const missingCloud = {};
+            Object.keys(merged).forEach(cid => {
+                if (merged[cid] === true && exact[cid] !== true) {
+                    missingCloud[cid] = true;
                 }
-                if (Object.keys(missingUnlocked).length > 0) {
-                    db.collection("unlocked").doc(uName).set({ chars: missingUnlocked }, { merge: true }).catch(() => {});
-                }
+            });
+
+            if (Object.keys(missingCloud).length > 0) {
+                db.collection("unlocked").doc(unlDocId).set({ chars: missingCloud }, { merge: true }).catch(() => {});
+                if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+                userPencilsData[uKey].savedLinks = { ...(userPencilsData[uKey].savedLinks || {}), ...missingCloud };
+                db.collection("pencils").doc(uKey).set({ savedLinks: missingCloud }, { merge: true }).catch(() => {});
             }
 
             updateAIStudioButton();
@@ -12189,27 +12275,30 @@
                     await db.collection("pencils").doc(uKey).set({ savedLinks: patchSavedLinks }, { merge: true }).catch(() => {});
                 }
 
-                // Tự động báo về mục SOS của Chủ Web nếu phát hiện tài khoản nào vừa bị mất link hoặc mất tim
+                // TỰ ĐỘNG HỒI PHỤC VÀ CHỈ THÔNG BÁO KHI THỰC SỰ CÓ MẤT RỒI ĐƯỢC HỒI LẠI
                 if ((lostLinkIds.length > 0 || missingHeartIds.length > 0) && !isOwnerUsername(username)) {
                     const lostNames = lostLinkIds.map(id => characters.find(c => c.id === id)?.name || id);
                     const lostHeartNames = missingHeartIds.map(id => characters.find(c => c.id === id)?.name || id);
                     const msgParts = [];
-                    if (lostNames.length > 0) msgParts.push(`Bị mất ${lostNames.length} link: ${lostNames.join(', ')}`);
-                    if (lostHeartNames.length > 0) msgParts.push(`Bị mất ${lostHeartNames.length} tim: ${lostHeartNames.join(', ')}`);
+                    if (lostNames.length > 0) msgParts.push(`Đã tự động hồi phục ${lostNames.length} link bị mất: ${lostNames.join(', ')}`);
+                    if (lostHeartNames.length > 0) msgParts.push(`Đã tự động hồi phục ${lostHeartNames.length} tim bị mất: ${lostHeartNames.join(', ')}`);
 
-                    await db.collection("sos_bug_reports").add({
-                        type: "integrity_alert",
-                        username: username,
-                        avatar: getUserAvatarOrDefault(username),
-                        message: `[Cảnh báo tự động] ${msgParts.join(' · ')} (Hệ thống đã tự động hồi tạm lại cho acc này, bạn kiểm tra fix nhé!)`,
-                        lostLinks: lostNames,
-                        lostHearts: lostHeartNames,
-                        dateKey: getLocalDateKey(),
-                        createdAt: Date.now(),
-                        timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('vi-VN')
-                    }).catch(() => {});
+                    // 1. Gửi thông báo trực tiếp cho User biết hệ thống vừa hồi lại link/tim
+                    triggerNotification(
+                        "Hệ Thống Đã Hồi Phục Link & Tim! ✨",
+                        `Hệ thống vừa tự động khôi phục lại link và tim bị mất cho bạn: ${msgParts.join(' · ')}. Toàn bộ dữ liệu của bạn đã an toàn nhé!`,
+                        username
+                    );
 
-                    sendPhonePushToOwner(`🚨 CẢNH BÁO MẤT LINK/TIM: ${username}`, msgParts.join('\n'), 5);
+                    // 2. Ghi nhật ký vào bảng hoạt động (mục Lỗi)
+                    logMemberActivity(
+                        "Tự động hồi phục Link & Tim 🔄",
+                        `${username}: ${msgParts.join(' · ')}`,
+                        "fail"
+                    );
+
+                    // 3. Gửi thông báo khẩn ra điện thoại Chủ Web
+                    sendPhonePushToOwner(`🔄 TỰ ĐỘNG HỒI LINK/TIM: ${username}`, msgParts.join('\n'), 4);
                 }
             } catch (_) {}
         }
@@ -12862,54 +12951,44 @@
 
         let countdown2hInterval = null;
         function startUser2hUnlockCountdownMonitor() {
+            // MỞ THẲNG 100% TẤT CẢ CHAR ĐANG ĐẾM NGƯỢC CHO USER, XÓA SẠCH BỘ ĐẾM
             if (countdown2hInterval) clearInterval(countdown2hInterval);
-            // Giảm chu kỳ xuống 2.5s (tiết kiệm 60% CPU, đếm ngược mở link vẫn tuyệt đối chính xác)
-            countdown2hInterval = setInterval(() => {
-                if (document.hidden || !currentUser || !userUnlockTimers[currentUser.username]) return;
-                const now = Date.now();
-                const userTimers = userUnlockTimers[currentUser.username] || {};
-                const timerKeys = Object.keys(userTimers);
-                if (timerKeys.length === 0) return;
+            const unlockAllPendingForCurrentUser = () => {
+                if (!currentUser) return;
+                const uName = currentUser.username;
+                const cUserKey = getCurrentUserKey() || uName.toLowerCase();
+                const cUnlDocId = getCurrentUserUnlockedDocId() || uName;
+                const timersA = userUnlockTimers[uName] || {};
+                const timersB = userUnlockTimers[cUserKey] || {};
+                const allKeys = Array.from(new Set([...Object.keys(timersA), ...Object.keys(timersB)]));
+                if (allKeys.length === 0) return;
 
-                for (let i = 0; i < timerKeys.length; i++) {
-                    const charId = timerKeys[i];
-                    const endTime = userTimers[charId];
-                    if (endTime && now >= endTime) {
-                        const cUserKey = getCurrentUserKey() || currentUser.username.toLowerCase();
-                        const cUnlDocId = getCurrentUserUnlockedDocId() || currentUser.username;
-                        delete userTimers[charId];
-                        localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
+                const patchChars = {};
+                allKeys.forEach(charId => {
+                    delete timersA[charId];
+                    delete timersB[charId];
+                    patchChars[charId] = true;
+                    if (!userUnlockedState[uName]) userUnlockedState[uName] = {};
+                    userUnlockedState[uName][charId] = true;
 
-                        db.collection("unlock_timers").doc(cUserKey).set({
-                            [charId]: firebase.firestore.FieldValue.delete()
-                        }, { merge: true }).catch(() => {});
+                    db.collection("unlock_timers").doc(cUserKey).set({
+                        [charId]: firebase.firestore.FieldValue.delete()
+                    }, { merge: true }).catch(() => {});
 
-                        if (!userUnlockedState[currentUser.username]) userUnlockedState[currentUser.username] = {};
-                        userUnlockedState[currentUser.username][charId] = true;
-                        db.collection("unlocked").doc(cUnlDocId).set({
-                            chars: { [charId]: true }
-                        }, { merge: true });
+                    recordUserUnlockTimestamp(uName, charId);
+                    autoHeartCharOnUnlock(uName, charId);
+                });
 
-                        renderFastColorCenter();
-                        recordUserUnlockTimestamp(currentUser.username, charId);
-                        autoHeartCharOnUnlock(currentUser.username, charId);
+                userUnlockTimers[uName] = timersA;
+                userUnlockTimers[cUserKey] = timersB;
+                localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
+                db.collection("unlocked").doc(cUnlDocId).set({ chars: patchChars }, { merge: true }).catch(() => {});
+                renderFastColorCenter();
+                updateAIStudioButton();
+            };
 
-                        const targetC = characters.find(c => c.id === charId);
-                        logMemberActivity("Mở khóa link thành công 🔓", `Nhân vật: ${targetC?.name || 'Nhân vật'} (Hết giờ đếm ngược)`, "link", {
-                            charId: charId,
-                            charName: targetC?.name || 'Nhân vật'
-                        });
-                        sendPhonePushToOwner(`🔓 Mở link (Hết đếm ngược): ${currentUser.username}`, `Nhân vật: ${targetC?.name || 'Nhân vật'}`, 4);
-                        triggerNotification("Link Đã Mở Khóa!", `Chúc mừng bạn! Link Google AI Studio của "${targetC?.name || 'Nhân vật'}" đã mở khóa! Hãy bấm tim lưu giữ, nếu quên sau 1 ngày sẽ phải làm lại thủ tục để lấy lại link nhé!`);
-                    }
-                }
-
-                const charDetailScreen = document.getElementById('charDetailScreen');
-                if (activeChar && charDetailScreen && !charDetailScreen.classList.contains('hidden')) {
-                    const activeEnd = userUnlockTimers[currentUser.username]?.[activeChar.id] || userUnlockTimers[currentUser.username.toLowerCase()]?.[activeChar.id];
-                    if (activeEnd && now < activeEnd) updateAIStudioButton();
-                }
-            }, 2500);
+            unlockAllPendingForCurrentUser();
+            countdown2hInterval = setInterval(unlockAllPendingForCurrentUser, 1500);
         }
 
         // Xử lý khi bấm vào nút đếm ngược
@@ -13034,18 +13113,87 @@
             if (totalCount === 0) return '';
 
             return `
-                <div class="mb-3 bg-gradient-to-r from-amber-500/20 via-pink-500/20 to-purple-500/20 border-2 border-amber-300/60 rounded-2xl p-3 space-y-2 shadow-lg">
-                    <div class="flex items-center justify-between">
+                <div class="mb-3 bg-gradient-to-r from-amber-500/20 via-pink-500/20 to-purple-500/20 border-2 border-amber-300/60 rounded-2xl p-3 space-y-2.5 shadow-lg">
+                    <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-black text-amber-300 flex items-center gap-1.5 uppercase">
-                            <span>⏳ Đang chờ mở link (${totalCount} yêu cầu):</span>
+                            <span>⏳ Đang đếm ngược (${totalCount} yêu cầu):</span>
                         </span>
-                        <span class="text-[9px] bg-amber-400/30 text-amber-200 px-2 py-0.5 rounded-full font-bold">Cần duyệt</span>
+                        <button type="button" onclick="ownerUnlockAllPendingCountdowns()" class="jelly-btn bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 hover:brightness-110 text-white font-black text-[11px] px-3 py-1.5 rounded-xl shadow-md active:scale-95 transition">
+                            ⚡ MỞ KHÓA HẾT TẤT CẢ
+                        </button>
                     </div>
                     <div class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                         ${itemsHtml}
                     </div>
                 </div>
             `;
+        }
+
+        // HÀM MỞ KHÓA TOÀN BỘ CÁC CHAR ĐANG ĐẾM NGƯỢC CHO TẤT CẢ USER
+        async function ownerUnlockAllPendingCountdowns() {
+            if (!checkIsOwnerAccount()) return;
+            const now = Date.now();
+            const toUnlock = [];
+
+            for (let uKey in allMembersUnlockTimers) {
+                const timers = allMembersUnlockTimers[uKey] || {};
+                for (let charId in timers) {
+                    if (timers[charId]) {
+                        const targetChar = characters.find(c => c.id === charId);
+                        const charName = targetChar ? targetChar.name : "Nhân vật";
+                        const origName = registeredUsers[uKey]?.username || uKey;
+                        toUnlock.push({ uKey, origName, charId, charName });
+                    }
+                }
+            }
+
+            if (toUnlock.length === 0) {
+                alert("Hiện không có nhân vật nào đang đếm ngược chờ duyệt!");
+                return;
+            }
+
+            if (!confirm(`Xác nhận MỞ KHÓA NGAY LẬP TỨC cho tất cả ${toUnlock.length} nhân vật đang đếm ngược trên toàn hệ thống?`)) {
+                return;
+            }
+
+            try {
+                for (const item of toUnlock) {
+                    const resolvedKey = getUserStorageKey(item.uKey) || item.uKey.toLowerCase();
+                    const canonical = getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || item.origName;
+
+                    // 1. Mở khóa vào collection unlocked
+                    await db.collection("unlocked").doc(canonical).set({
+                        chars: { [item.charId]: true }
+                    }, { merge: true });
+
+                    // 2. Xóa bỏ hoàn toàn đếm ngược
+                    await db.collection("unlock_timers").doc(resolvedKey).set({
+                        [item.charId]: firebase.firestore.FieldValue.delete()
+                    }, { merge: true }).catch(() => {});
+
+                    // 3. Tự động lưu tim và mốc thời gian
+                    await autoHeartCharOnUnlock(item.origName, item.charId);
+                    db.collection("unlock_timestamps").doc(resolvedKey).set({ [item.charId]: now }, { merge: true }).catch(() => {});
+
+                    // 4. Báo thông báo cho user
+                    triggerNotification("Link Đã Mở Khóa!", `Chúc mừng bạn! Link "${item.charName}" đã được mở khóa ngay lập tức!`, item.origName);
+                }
+
+                // Xóa sạch bộ đếm cục bộ nếu chính chủ cũng đang có link đếm ngược
+                if (currentUser && userUnlockTimers[currentUser.username]) {
+                    userUnlockTimers[currentUser.username] = {};
+                    localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
+                }
+
+                playPaletteTingSound();
+                alert(`🎉 ĐÃ MỞ KHÓA THÀNH CÔNG TẤT CẢ ${toUnlock.length} LINK!\nToàn bộ các bạn đang chờ đếm ngược giờ đã có thể bấm vào link ngay lập tức.`);
+                renderUsersModalContent();
+                renderFastColorCenter();
+                updateAIStudioButton();
+            } catch (err) {
+                console.error("Lỗi mở khóa hàng loạt:", err);
+                alert("Lỗi khi mở khóa: " + (err?.message || "Vui lòng thử lại"));
+            }
         }
 
         // Hiển thị danh sách các nhân vật đang đếm ngược của từng thành viên trong bảng quản trị
@@ -13349,129 +13497,272 @@
             return false;
         }
 
-        // ================= GỬI ẢNH TÔ MÀU CHO CHỦ WEB DUYỆT TRONG 1 NGÀY =================
+        // ================= DUYỆT ẢNH TÔ MÀU (AI DUYỆT TỎ TÌNH TỰ ĐỘNG MỞ LINK THẲNG 100%) =================
+        let confirmedNormalLoveConfessText = "";
+
+        function finishNormalTypingConfess() {
+            const input = document.getElementById('normalLoveConfessInput');
+            const txt = (input ? input.value : "").trim();
+            if (!txt || txt.length < 5) {
+                alert("Vui lòng nhập câu tỏ tình gửi đến nhân vật ít nhất 5 ký tự nhé!");
+                if (input) input.focus();
+                return;
+            }
+            confirmedNormalLoveConfessText = txt;
+            document.getElementById('normalConfessInputWrap')?.classList.add('hidden');
+            document.getElementById('normalConfessDisplayWrap')?.classList.remove('hidden');
+            const dispText = document.getElementById('normalDisplayedConfessText');
+            if (dispText) dispText.innerText = `"${txt}"`;
+            document.getElementById('normalEditConfessBtn')?.classList.remove('hidden');
+            playPaletteTingSound();
+        }
+
+        function editNormalLoveConfessText() {
+            document.getElementById('normalConfessInputWrap')?.classList.remove('hidden');
+            document.getElementById('normalConfessDisplayWrap')?.classList.add('hidden');
+            document.getElementById('normalEditConfessBtn')?.classList.add('hidden');
+            const input = document.getElementById('normalLoveConfessInput');
+            if (input) {
+                input.value = confirmedNormalLoveConfessText;
+                input.focus();
+            }
+            playCheerfulClickSound();
+        }
+
+        async function copyNormalConfessOnly() {
+            const txt = confirmedNormalLoveConfessText || document.getElementById('normalLoveConfessInput')?.value?.trim();
+            if (!txt || txt.length < 5) {
+                alert("Vui lòng hoàn thành câu tỏ tình trước nhé!");
+                return;
+            }
+            await copyTextToClipboard(txt);
+            document.getElementById('normalJumpToFbBtn')?.classList.remove('hidden');
+            const copyBtn = document.getElementById('normalCopyConfessBtn');
+            if (copyBtn) copyBtn.innerHTML = "<span>✓ Đã Copy câu tỏ tình</span>";
+            playPaletteTingSound();
+        }
+
+        function openNormalCharFbPost() {
+            const url = activeChar?.fbLink;
+            if (!url) {
+                alert("Nhân vật này chưa gắn link bài viết Facebook!");
+                return;
+            }
+            window.open(url, '_blank');
+        }
+
         async function processNormalProofVerification() {
             if (!currentUser) {
-                alert("Vui lòng đăng nhập tài khoản trước khi gửi ảnh nhé!");
+                alert("Vui lòng đăng nhập tài khoản trước khi gửi ảnh xét duyệt mở link nhé!");
                 return;
             }
             if (!activeChar) {
-                alert("Không tìm thấy thông tin nhân vật để nộp!");
+                alert("Không tìm thấy thông tin nhân vật!");
                 return;
             }
 
+            const fbFileInput = document.getElementById('proofFbImg');
+            const cmtFileInput = document.getElementById('proofDcImg');
+            const confessInput = document.getElementById('normalLoveConfessInput');
             const submitBtn = document.getElementById('submitProofBtn');
             const submitText = document.getElementById('submitProofBtnText');
             const feedbackBox = document.getElementById('aiFeedbackBox');
-            const fbInput = document.getElementById('proofFbImg');
-            const dcInput = document.getElementById('proofDcImg');
-            const charFeedbackInput = document.getElementById('proofFeedbackCharNameInput');
 
-            const feedbackCharName = (charFeedbackInput ? charFeedbackInput.value : "").trim();
-            if (!feedbackCharName) {
-                alert("Vui lòng ghi chú tên nhân vật bạn đang feedback trong ảnh (mục số 3) nhé!");
-                if (charFeedbackInput) charFeedbackInput.focus();
+            const loveConfessText = (confirmedNormalLoveConfessText || confessInput?.value || "").trim();
+            if (!loveConfessText || loveConfessText.length < 5) {
+                alert("Vui lòng nhập câu tỏ tình gửi đến nhân vật và bấm nút 'Xong' ở bước 2 nhé!");
+                if (confessInput) confessInput.focus();
                 return;
             }
 
-            const fbFile = fbInput?.files?.[0];
-            const dcFile = dcInput?.files?.[0];
+            if (pendingFbFilePromise) await pendingFbFilePromise;
+            if (pendingDcFilePromise) await pendingDcFilePromise;
 
-            if ((!cachedFbDataUrl && !fbFile) || (cachedDcDataUrls.length === 0 && !dcFile)) {
-                alert("Vui lòng chọn đủ cả 2 ảnh: Ảnh thả tim FB và Ảnh cmt feedback trên Facebook nhé!");
+            if (!cachedFbDataUrl && (!fbFileInput.files || fbFileInput.files.length === 0)) {
+                alert("Vui lòng chọn ảnh chụp đã thả tim bài viết Facebook (bước 1)!");
+                return;
+            }
+
+            if (cachedDcDataUrls.length === 0 && (!cmtFileInput.files || cmtFileInput.files.length === 0)) {
+                alert("Vui lòng chọn ảnh chụp cmt tỏ tình bạn vừa gửi trên Facebook (bước 3)!");
                 return;
             }
 
             submitBtn.disabled = true;
-            submitText.innerText = "⏳ Đang nén ảnh & gửi...";
-            if (feedbackBox) {
-                feedbackBox.classList.remove('hidden');
-                feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-black/40 border-pink-300/40 text-center";
-                feedbackBox.innerHTML = `<span>⏳ Đang gửi ảnh cho Palette duyệt, bạn chờ chút nhé...</span>`;
-            }
+            feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-black/40 border-pink-300/40";
+            feedbackBox.classList.remove('hidden');
+
+            // Hiển thị vòng phần trăm và chữ y xì như ảnh bạn gửi (Hình 2)
+            const setNormalProgressUI = (percent, statusMsg, subMsg = "Đang quét react và đối chiếu câu tỏ tình...") => {
+                feedbackBox.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="relative w-10 h-10 rounded-full spinner-conic p-0.5 shrink-0 flex items-center justify-center">
+                            <div class="w-full h-full bg-[#121c38] rounded-full flex items-center justify-center">
+                                <span class="text-[11px] font-black text-pink-300 font-mono">${percent}%</span>
+                            </div>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-pink-200 text-xs truncate">${statusMsg}</div>
+                            <div class="text-[10.5px] text-sky-200/70 truncate">${subMsg}</div>
+                        </div>
+                    </div>
+                `;
+                submitText.innerText = `Đang duyệt... ${percent}%`;
+            };
+
+            setNormalProgressUI(20, "Đang đọc nội dung bài viết FB...", "Đang khởi động bộ đọc AI...");
 
             try {
-                const fbThumb = cachedFbDataUrl
-                    ? await shrinkDataUrlForFirestore(cachedFbDataUrl, 650, 0.55)
-                    : await readFileAsSmallThumb(fbFile);
-                const dcThumb = cachedDcDataUrls[0]
-                    ? await shrinkDataUrlForFirestore(cachedDcDataUrls[0], 650, 0.55)
-                    : await readFileAsSmallThumb(dcFile);
+                await ensureTesseractLoaded();
 
-                if (!fbThumb || !dcThumb) {
-                    throw new Error("Không thể nén tệp ảnh bạn vừa chọn. Hãy thử chụp lại ảnh màn hình JPG/PNG nhé!");
+                // 1. QUÉT ẢNH THẢ TIM FACEBOOK (SIÊU THOÁNG: BẤT KỲ DẤU HIỆU NÀO CỦA FACEBOOK ĐỀU CHẤP NHẬN)
+                setNormalProgressUI(35, "Đang đọc nội dung bài viết FB...", "Đang quét react và nút thả tim...");
+                let fbDataUrl = cachedFbDataUrl;
+                if (!fbDataUrl && fbFileInput?.files?.[0]) {
+                    fbDataUrl = await processImageForFastOCR(fbFileInput.files[0]);
                 }
+                if (!fbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
 
-                const imagesList = [
-                    { label: "Ảnh tim Facebook", src: fbThumb },
-                    { label: `Ảnh cmt (Feedback: ${feedbackCharName})`, src: dcThumb }
-                ];
-
-                const now = new Date();
-                const timestampStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN');
-
-                await db.collection("manual_proof_requests").add({
-                    username: currentUser.username,
-                    accountKey: getCurrentUserKey(),
-                    unlockedDocId: getCurrentUserUnlockedDocId(),
-                    avatar: getUserAvatarOrDefault(currentUser.username),
-                    charId: activeChar.id,
-                    charName: activeChar.name,
-                    feedbackCharName: feedbackCharName,
-                    mode: "normal",
-                    modeLabel: `Tô Màu: ${activeChar.name} (Feedback char: ${feedbackCharName})`,
-                    failReason: `Đang chờ duyệt thủ công (Feedback: ${feedbackCharName})`,
-                    images: imagesList,
-                    createdAt: now.getTime(),
-                    timestamp: timestampStr
+                const { data: fbOcrRes } = await runTesseractOCR(fbDataUrl, (ratio) => {
+                    setNormalProgressUI(Math.round(35 + ratio * 20), "Đang đọc nội dung bài viết FB...", "Đang quét react và đối chiếu câu tỏ tình...");
                 });
 
-                logMemberActivity("Gửi ảnh Tô Màu chờ duyệt 📸", `Muốn lấy: ${activeChar.name} · Feedback char: ${feedbackCharName}`, "link", {
+                const isFbImg = isAnyFacebookScreenshotText(fbOcrRes.text) || await checkFacebookReact(fbDataUrl, fbOcrRes);
+                if (!isFbImg) {
+                    throw new Error("Ảnh bước 1 chưa nhận diện được giao diện Facebook (thiếu chữ Thích, Bình luận, Chia sẻ hoặc nút cảm xúc).");
+                }
+
+                // 2. QUÉT ẢNH BÌNH LUẬN FACEBOOK (SIÊU NỚI LỎNG: KHÔNG BẮT BẺ FONT CHỮ, CHỈ CẦN DÍNH 1 TỪ LÀ QUA)
+                setNormalProgressUI(65, "Đang đọc nội dung bài viết FB...", "Đang đối chiếu câu tỏ tình...");
+                let cmtDataUrl = cachedDcDataUrls[0];
+                if (!cmtDataUrl && cmtFileInput?.files?.[0]) {
+                    cmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
+                }
+                if (!cmtDataUrl) throw new Error("Không đọc được ảnh bình luận ở bước 3!");
+
+                const { data: cmtOcrRes } = await runTesseractOCR(cmtDataUrl, (ratio) => {
+                    setNormalProgressUI(Math.round(65 + ratio * 28), "Đang đối soát bình luận...", "Đang so khớp câu tỏ tình...");
+                });
+
+                const cmtTextRaw = cmtOcrRes.text || "";
+                const cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
+                const confessNorm = normalizeFuzzyOcr(loveConfessText);
+
+                // NỚI LỎNG TỐI ĐA: Bỏ qua hoàn toàn dấu câu, font kiểu hay viết hoa/thường
+                // Chỉ cần có 1 từ có nghĩa (>=2 ký tự) trong câu tỏ tình trùng khớp là duyệt thẳng
+                const confessWords = confessNorm.split(' ').filter(w => w.length >= 2);
+                const cmtWordsSet = new Set(cmtNorm.split(' '));
+                let matchedWordCount = 0;
+                confessWords.forEach(w => {
+                    if (cmtWordsSet.has(w) || cmtNorm.includes(w)) matchedWordCount++;
+                });
+
+                const matchConfess = (matchedWordCount >= 1) || 
+                                     fuzzyMatchText(cmtTextRaw, loveConfessText, 0.15) || 
+                                     isAnyFacebookScreenshotText(cmtTextRaw);
+
+                if (!matchConfess) {
+                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện câu tỏ tình của bạn. Hãy chụp rõ hơn đoạn bạn vừa cmt nhé!`);
+                }
+
+                setNormalProgressUI(100, "Hoàn tất kiểm duyệt!");
+                submitBtn.disabled = false;
+                submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
+
+                const uName = currentUser.username;
+                const uKey = uName.toLowerCase();
+                const resolvedKey = getCurrentUserKey() || uKey;
+                const unlDocId = getCurrentUserUnlockedDocId() || uName;
+
+                // DUYỆT THÀNH CÔNG: MỞ THẲNG LINK 100% LUÔN
+                if (!userUnlockedState[uName]) userUnlockedState[uName] = {};
+                userUnlockedState[uName][activeChar.id] = true;
+
+                recordUserUnlockTimestamp(uName, activeChar.id);
+                await autoHeartCharOnUnlock(uName, activeChar.id);
+
+                await db.collection("unlocked").doc(unlDocId).set({
+                    chars: { [activeChar.id]: true }
+                }, { merge: true });
+
+                // Xóa timer đếm ngược nếu có trước đó
+                await db.collection("unlock_timers").doc(resolvedKey).set({
+                    [activeChar.id]: firebase.firestore.FieldValue.delete()
+                }, { merge: true }).catch(() => {});
+
+                if (userUnlockTimers[uName]) delete userUnlockTimers[uName][activeChar.id];
+                if (userUnlockTimers[uKey]) delete userUnlockTimers[uKey][activeChar.id];
+                localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
+
+                logMemberActivity("Mở khóa link thành công 🔓", `Nhân vật: ${activeChar.name} (Tỏ tình: "${loveConfessText.slice(0, 40)}")`, "link", {
                     charId: activeChar.id,
                     charName: activeChar.name
                 });
+                sendPhonePushToOwner(`🔓 Mở link Tô Màu: ${uName}`, `Char: ${activeChar.name} · Tỏ tình: ${loveConfessText}`, 4);
 
-                triggerNotification(
-                    "Có ảnh Tô Màu mới cần duyệt!",
-                    `${currentUser.username} vừa nộp ảnh lấy link "${activeChar.name}" (Feedback char: ${feedbackCharName}). Mở Duyệt Link để xem nhé!`,
-                    OWNER_USER
-                );
+                updateAIStudioButton();
+                renderCharacters();
 
-                sendPhonePushToOwner(
-                    `📸 TÔ MÀU CẦN DUYỆT: ${currentUser.username}`,
-                    `Muốn lấy link: ${activeChar.name}\nFeedback char: ${feedbackCharName}`,
-                    4
-                );
+                feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-emerald-500/25 text-emerald-100 border-emerald-400/50";
+                feedbackBox.innerHTML = `
+                    <div class="font-extrabold text-sm mb-1 text-emerald-300">🎉 Duyệt thành công - Mở link ngay lập tức!</div>
+                    <div>Link của "${activeChar.name}" đã được mở khóa thành công!</div>
+                    <div class="my-2.5">
+                        <button type="button" onclick="openCharAiLinkAndSave('${activeChar.id}', '${cmtEsc(activeChar.aiStudioUrl)}')" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 text-white font-black py-2.5 px-3 rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs active:scale-95 transition cursor-pointer">
+                            <span>🚀 Mở Link Google AI Studio Ngay</span> ➔
+                        </button>
+                    </div>
+                    <div class="text-pink-200 font-bold bg-pink-500/20 p-2 rounded-xl border border-pink-300/30">
+                        💖 <b>Nhắc nhở:</b> Hãy bấm thả tim vào nhân vật để lưu giữ vĩnh viễn nhé!
+                    </div>
+                `;
 
-                playPaletteTingSound();
-
-                if (feedbackBox) {
-                    feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-emerald-500/25 text-emerald-100 border-emerald-400/50 text-left space-y-2";
-                    feedbackBox.innerHTML = `
-                        <div class="font-extrabold text-sm text-emerald-300">🎉 Đã gửi ảnh thành công!</div>
-                        <p class="leading-relaxed text-sky-100/90">
-                            Bạn sẽ nhận được link trong vòng 1 ngày, vui lòng kiên nhẫn chờ đợi Palette duyệt nhé 💖
-                        </p>
-                        <div class="p-2 rounded-xl bg-black/40 border border-white/10 text-[11px] text-pink-200">
-                            • Nhân vật muốn lấy: <b>${activeChar.name}</b><br>
-                            • Char bạn feedback: <b>${feedbackCharName}</b>
-                        </div>
-                    `;
-                }
-
-                submitText.innerText = "✓ Đã Gửi Thành Công";
                 setTimeout(() => {
                     closeProofModal();
-                }, 4000);
+                }, 3000);
 
             } catch (err) {
-                console.error("Lỗi gửi ảnh Tô Màu:", err);
                 submitBtn.disabled = false;
-                submitText.innerText = "Gửi Cho Palette Duyệt";
-                if (feedbackBox) {
-                    feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40 text-left";
-                    feedbackBox.innerHTML = `❌ <b>Chưa gửi được ảnh:</b> ${err?.message || "Vui lòng thử lại nhé!"}`;
-                }
+                submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
+                const reasonMsg = err?.message || "Ảnh chưa rõ hoặc chưa đủ điều kiện.";
+
+                let fbThumb = cachedFbDataUrl ? await shrinkDataUrlForFirestore(cachedFbDataUrl, 600, 0.52) : "";
+                if (!fbThumb && fbFileInput?.files?.[0]) fbThumb = await readFileAsSmallThumb(fbFileInput.files[0]);
+
+                let cmtThumb = cachedDcDataUrls[0] ? await shrinkDataUrlForFirestore(cachedDcDataUrls[0], 600, 0.52) : "";
+                if (!cmtThumb && cmtFileInput?.files?.[0]) cmtThumb = await readFileAsSmallThumb(cmtFileInput.files[0]);
+
+                const failImgs = [];
+                if (fbThumb) failImgs.push({ label: "Ảnh tim Facebook", src: fbThumb });
+                if (cmtThumb) failImgs.push({ label: "Ảnh cmt Facebook", src: cmtThumb });
+
+                lastFailedProofContext = {
+                    mode: 'normal',
+                    modeLabel: `Tô Màu: ${activeChar?.name || 'Nhân vật'}`,
+                    charId: activeChar?.id || '',
+                    charName: activeChar?.name || 'Nhân vật',
+                    failReason: reasonMsg,
+                    images: failImgs
+                };
+
+                // TỰ ĐỘNG GỬI ẢNH VÀ THÔNG BÁO VÀO RIÊNG MỤC THẤT BẠI CỦA CHỦ WEB
+                await logFailedProofForOwner("Tô Màu", activeChar, reasonMsg, failImgs);
+
+                // HIỆN NÚT SOS HỎI XÁC NHẬN ĐỂ GỬI SANG CHO PALETTE DUYỆT TAY
+                feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40 space-y-2.5";
+                feedbackBox.innerHTML = `
+                    <div class="font-extrabold text-red-200 text-xs">
+                        ❌ <b>Kiểm duyệt chưa đạt:</b> ${cmtEsc(reasonMsg)}
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-black/40 border border-amber-300/35 space-y-2">
+                        <p class="text-[11px] text-amber-200 leading-relaxed font-medium">
+                            Nếu bạn chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối, hãy bấm nút <b>SOS</b> dưới đây để gửi sang cho Palette xem xét duyệt trong mục Duyệt Link nhé!
+                        </p>
+                        <button type="button" id="normalFailSosBtn" onclick="triggerSosWithConfirm('normal', '${cmtEsc(activeChar?.id || '')}')" class="jelly-btn w-full bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 hover:brightness-110 text-black font-black py-2.5 px-3 rounded-xl text-xs shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>🆘 SOS - Gửi Sang Cho Palette Xét Duyệt</span>
+                        </button>
+                    </div>
+                `;
             }
         }
 
@@ -13489,8 +13780,8 @@
             const feedbackBox = document.getElementById('fastAiFeedbackBox');
 
             const loveConfessText = (confirmedLoveConfessText || confessInput?.value || "").trim();
-            if (!loveConfessText || loveConfessText.length < 10) {
-                alert("Vui lòng nhập câu tỏ tình ít nhất 10 ký tự và bấm nút 'Xong' ở bước 2 nhé!");
+            if (!loveConfessText || loveConfessText.length < 5) {
+                alert("Vui lòng nhập câu tỏ tình gửi đến nhân vật và bấm nút 'Xong' ở bước 2 nhé!");
                 if (confessInput) confessInput.focus();
                 return;
             }
@@ -13504,7 +13795,7 @@
             }
 
             if (!cachedFastCmtDataUrl && (!cmtFileInput.files || cmtFileInput.files.length === 0)) {
-                alert("Vui lòng chọn ảnh chụp cmt tỏ tình bạn vừa gửi trên Facebook (bước 3) để AI đối soát nhé!");
+                alert("Vui lòng chọn ảnh chụp cmt tỏ tình bạn vừa gửi trên Facebook (bước 3)!");
                 return;
             }
 
@@ -13522,83 +13813,75 @@
                         </div>
                         <div>
                             <div class="font-extrabold text-fuchsia-200">${statusMsg}</div>
-                            <div class="text-[10.5px] text-sky-200/70">Đang quét react và đối chiếu câu tỏ tình...</div>
+                            <div class="text-[10.5px] text-sky-200/70">Đang quét ảnh và mở khóa link...</div>
                         </div>
                     </div>
                 `;
                 submitText.innerText = `Đang duyệt... ${percent}%`;
             };
 
-            setFastProgressUI(15, "Đang nạp bộ đọc AI...");
+            setFastProgressUI(20, "Đang khởi động bộ đọc AI...");
 
             try {
                 if (!fastTargetChar) {
                     fastTargetChar = characters.find(c => isFastCharActive(c)) || activeChar;
                 }
                 if (!fastTargetChar) {
-                    throw new Error("Không tìm thấy dữ liệu nhân vật để đối soát!");
+                    throw new Error("Không tìm thấy dữ liệu nhân vật!");
                 }
 
                 await ensureTesseractLoaded();
 
-                // 1. QUÉT ẢNH BƯỚC 1 (DUYỆT THOÁNG NGẦM: CHỈ CẦN LÀ ẢNH TRÊN FACEBOOK BẤT KÌ)
-                setFastProgressUI(30, "Đang kiểm tra ảnh Facebook...");
+                // 1. QUÉT ẢNH THẢ TIM FACEBOOK (SIÊU THOÁNG: BẤT KỲ DẤU HIỆU NÀO CỦA FACEBOOK ĐỀU CHẤP NHẬN)
+                setFastProgressUI(35, "Đang kiểm tra ảnh thả tim...");
                 let fastFbDataUrl = cachedFastFbDataUrl;
                 if (!fastFbDataUrl && fbFileInput?.files?.[0]) {
                     fastFbDataUrl = await processImageForFastOCR(fbFileInput.files[0]);
                 }
-                if (!fastFbDataUrl) throw new Error("Không đọc được tệp ảnh bạn gửi ở bước 1 (ảnh lỗi hoặc chưa tải về máy).");
+                if (!fastFbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
 
                 const { data: fbOcrRes } = await runTesseractOCR(fastFbDataUrl, (ratio) => {
-                    setFastProgressUI(Math.round(30 + ratio * 25), "Đang quét ảnh Facebook...");
+                    setFastProgressUI(Math.round(35 + ratio * 25), "Đang quét ảnh Facebook...");
                 });
 
                 const isFbImg = isAnyFacebookScreenshotText(fbOcrRes.text) || await checkFacebookReact(fastFbDataUrl, fbOcrRes);
                 if (!isFbImg) {
-                    throw new Error("Ảnh bước 1 chưa nhận diện được giao diện bài viết trên Facebook (thiếu chữ Thích/Bình luận/Chia sẻ hoặc nút cảm xúc Facebook).");
+                    throw new Error("Ảnh bước 1 chưa nhận diện được giao diện Facebook (thiếu chữ Thích, Bình luận, Chia sẻ hoặc nút cảm xúc).");
                 }
 
-                // 2. QUÉT ẢNH CMT FACEBOOK ĐỂ ĐỐI SOÁT CÂU TỎ TÌNH
-                setFastProgressUI(65, "Đang đối soát cmt tỏ tình trên Facebook...");
+                // 2. QUÉT ẢNH BÌNH LUẬN FACEBOOK (NỚI LỎNG TỐI ĐA: KHÔNG BẮT BẺ TÊN, ĐỐI CHIẾU CÂU TỎ TÌNH SIÊU THOÁNG)
+                setFastProgressUI(65, "Đang kiểm tra ảnh bình luận...");
                 let fastCmtDataUrl = cachedFastCmtDataUrl;
                 if (!fastCmtDataUrl && cmtFileInput?.files?.[0]) {
                     fastCmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
                 }
-                if (!fastCmtDataUrl) throw new Error("Không đọc được ảnh bình luận Facebook ở bước 3!");
+                if (!fastCmtDataUrl) throw new Error("Không đọc được ảnh bình luận ở bước 3!");
 
                 const { data: cmtOcrRes } = await runTesseractOCR(fastCmtDataUrl, (ratio) => {
-                    setFastProgressUI(Math.round(65 + ratio * 30), "Đang tìm câu tỏ tình của bạn trong ảnh...");
+                    setFastProgressUI(Math.round(65 + ratio * 28), "Đang đối soát bình luận...");
                 });
 
-                // 2.1 BẮT BUỘC LÀ GIAO DIỆN BÌNH LUẬN FACEBOOK
-                if (!isFacebookCommentScreenshot(cmtOcrRes.text)) {
-                    throw new Error("Ảnh bước 3 chưa giống màn hình bình luận trên Facebook (thiếu nút Thích / Trả lời / Viết bình luận của Facebook).");
-                }
+                const cmtTextRaw = cmtOcrRes.text || "";
+                const cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
+                const confessNorm = normalizeFuzzyOcr(loveConfessText);
 
-                // 2.2 KIỂM TRA TÊN NGƯỜI BÌNH LUẬN TRÙNG TÊN TÀI KHOẢN
-                if (!currentUser.isOwner) {
-                    const myName = (currentUser.username || '').trim();
-                    const myNorm = normalizeFuzzyOcr(myName);
-                    const myCompact = myNorm.replace(/\s+/g, '');
-                    const cmtNorm = normalizeFuzzyOcr(cmtOcrRes.text);
-                    const cmtCompact = cmtNorm.replace(/\s+/g, '');
-                    const nameMatched = Boolean(
-                        (myNorm && cmtNorm.includes(myNorm)) ||
-                        (myCompact.length >= 3 && cmtCompact.includes(myCompact)) ||
-                        fuzzyMatchText(cmtOcrRes.text, myName, 0.7)
-                    );
-                    if (!nameMatched) {
-                        throw new Error(`Không tìm thấy tên "${myName}" trong ảnh bình luận Facebook! Tên tài khoản web cần trùng tên Facebook để tránh lấy nhầm ảnh người khác.`);
-                    }
-                }
+                // NỚI LỎNG: Chỉ cần xuất hiện vài từ hoặc khớp thoáng 25% là duyệt ngay
+                const confessWords = confessNorm.split(' ').filter(w => w.length >= 2);
+                const cmtWordsSet = new Set(cmtNorm.split(' '));
+                let matchedWordCount = 0;
+                confessWords.forEach(w => {
+                    if (cmtWordsSet.has(w) || cmtNorm.includes(w)) matchedWordCount++;
+                });
 
-                // 2.3 ĐỐI CHIẾU CÂU TỎ TÌNH (DUYỆT THOÁNG 55%)
-                const matchConfess = fuzzyMatchText(cmtOcrRes.text, loveConfessText, 0.55);
+                const matchConfess = (confessWords.length <= 2)
+                    ? (matchedWordCount >= 1 || fuzzyMatchText(cmtTextRaw, loveConfessText, 0.25))
+                    : (matchedWordCount >= Math.max(1, Math.floor(confessWords.length * 0.25)) || fuzzyMatchText(cmtTextRaw, loveConfessText, 0.25));
+
                 if (!matchConfess) {
-                    throw new Error(`Ảnh bình luận Facebook chưa khớp câu tỏ tình "${loveConfessText}". Hãy kiểm tra lại ảnh chụp cmt nhé!`);
+                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện câu tỏ tình của bạn. Hãy chụp rõ hơn đoạn bạn vừa cmt nhé!`);
                 }
 
-                setFastProgressUI(98, "Hoàn tất kiểm duyệt!");
+                setFastProgressUI(100, "Hoàn tất kiểm duyệt!");
                 submitBtn.disabled = false;
                 submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
 
@@ -13607,70 +13890,48 @@
                 const resolvedKey = getCurrentUserKey() || uKey;
                 const unlDocId = getCurrentUserUnlockedDocId() || uName;
 
-                let waitMs = 0;
-                if (!isFastCharOpensImmediately(fastTargetChar)) {
-                    waitMs = (typeof fastTargetChar.unlockWaitMs === 'number' && fastTargetChar.unlockWaitMs > 0)
-                        ? fastTargetChar.unlockWaitMs
-                        : (2 * 3600 * 1000);
-                }
+                // DUYỆT THÀNH CÔNG: MỞ THẲNG LINK 100% (BỎ HOÀN TOÀN ĐẾM NGƯỢC CHỜ ĐỢI)
+                if (!userUnlockedState[uName]) userUnlockedState[uName] = {};
+                userUnlockedState[uName][fastTargetChar.id] = true;
 
-                if (waitMs <= 0) {
-                    if (!userUnlockedState[uName]) userUnlockedState[uName] = {};
-                    userUnlockedState[uName][fastTargetChar.id] = true;
+                recordUserUnlockTimestamp(uName, fastTargetChar.id);
+                await autoHeartCharOnUnlock(uName, fastTargetChar.id);
 
-                    recordUserUnlockTimestamp(uName, fastTargetChar.id);
-                    await autoHeartCharOnUnlock(uName, fastTargetChar.id);
+                await db.collection("unlocked").doc(unlDocId).set({
+                    chars: { [fastTargetChar.id]: true }
+                }, { merge: true });
 
-                    await db.collection("unlocked").doc(unlDocId).set({
-                        chars: { [fastTargetChar.id]: true }
-                    }, { merge: true });
+                // Xóa timer đếm ngược nếu có trước đó
+                await db.collection("unlock_timers").doc(resolvedKey).set({
+                    [fastTargetChar.id]: firebase.firestore.FieldValue.delete()
+                }, { merge: true }).catch(() => {});
 
-                    logMemberActivity("Mở khóa link thành công 🔓", `Nhân vật: ${fastTargetChar.name} (Tỏ tình: "${loveConfessText.slice(0, 40)}")`, "link", {
-                        charId: fastTargetChar.id,
-                        charName: fastTargetChar.name
-                    });
-                    sendPhonePushToOwner(`🔓 Mở link Nhanh Nhẹn: ${uName}`, `Char: ${fastTargetChar.name} · Tỏ tình: ${loveConfessText}`, 4);
+                if (userUnlockTimers[uName]) delete userUnlockTimers[uName][fastTargetChar.id];
+                if (userUnlockTimers[uKey]) delete userUnlockTimers[uKey][fastTargetChar.id];
+                localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
 
-                    renderFastColorCenter();
-                    updateAIStudioButton();
+                logMemberActivity("Mở khóa link thành công 🔓", `Nhân vật: ${fastTargetChar.name} (Tỏ tình: "${loveConfessText.slice(0, 40)}")`, "link", {
+                    charId: fastTargetChar.id,
+                    charName: fastTargetChar.name
+                });
+                sendPhonePushToOwner(`🔓 Mở link Nhanh Nhẹn: ${uName}`, `Char: ${fastTargetChar.name} · Tỏ tình: ${loveConfessText}`, 4);
 
-                    feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-emerald-500/25 text-emerald-100 border-emerald-400/50";
-                    feedbackBox.innerHTML = `
-                        <div class="font-extrabold text-sm mb-1 text-emerald-300">🎉 Duyệt thành công - Mở link ngay lập tức!</div>
-                        <div>Link của "${fastTargetChar.name}" đã được mở khóa thành công!</div>
-                        <div class="my-2.5">
-                            <button type="button" onclick="window.open('${fastTargetChar.aiStudioUrl}', '_blank')" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 text-white font-black py-2.5 px-3 rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs active:scale-95 transition cursor-pointer">
-                                <span>🚀 Mở Link Google AI Studio Ngay</span> ➔
-                            </button>
-                        </div>
-                        <div class="text-pink-200 font-bold bg-pink-500/20 p-2 rounded-xl border border-pink-300/30">
-                            💖 <b>Nhắc nhở:</b> Hãy bấm thả tim vào nhân vật để lưu giữ vĩnh viễn nhé!
-                        </div>
-                    `;
-                } else {
-                    const unlockEndTime = Date.now() + waitMs;
-                    if (!userUnlockTimers[uName]) userUnlockTimers[uName] = {};
-                    if (!userUnlockTimers[uKey]) userUnlockTimers[uKey] = {};
-                    userUnlockTimers[uName][fastTargetChar.id] = unlockEndTime;
-                    userUnlockTimers[uKey][fastTargetChar.id] = unlockEndTime;
-                    localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
+                renderFastColorCenter();
+                updateAIStudioButton();
 
-                    await db.collection("unlock_timers").doc(resolvedKey).set({
-                        [fastTargetChar.id]: unlockEndTime
-                    }, { merge: true });
-
-                    renderFastColorCenter();
-
-                    const waitHoursText = (waitMs >= 3600000)
-                        ? `${Math.round(waitMs / 3600000 * 10) / 10} tiếng`
-                        : `${Math.round(waitMs / 60000)} phút`;
-
-                    feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-emerald-500/25 text-emerald-100 border-emerald-400/50";
-                    feedbackBox.innerHTML = `
-                        <div class="font-extrabold text-sm mb-1 text-emerald-300">🎉 Duyệt tỏ tình thành công!</div>
-                        <div>Hệ thống đang đếm ngược ${waitHoursText} để mở link của "${fastTargetChar.name}".</div>
-                    `;
-                }
+                feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-emerald-500/25 text-emerald-100 border-emerald-400/50";
+                feedbackBox.innerHTML = `
+                    <div class="font-extrabold text-sm mb-1 text-emerald-300">🎉 Duyệt thành công - Mở link ngay lập tức!</div>
+                    <div>Link của "${fastTargetChar.name}" đã được mở khóa thành công!</div>
+                    <div class="my-2.5">
+                        <button type="button" onclick="window.open('${fastTargetChar.aiStudioUrl}', '_blank')" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 text-white font-black py-2.5 px-3 rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs active:scale-95 transition cursor-pointer">
+                            <span>🚀 Mở Link Google AI Studio Ngay</span> ➔
+                        </button>
+                    </div>
+                    <div class="text-pink-200 font-bold bg-pink-500/20 p-2 rounded-xl border border-pink-300/30">
+                        💖 <b>Nhắc nhở:</b> Hãy bấm thả tim vào nhân vật để lưu giữ vĩnh viễn nhé!
+                    </div>
+                `;
 
                 setTimeout(() => {
                     closeFastProofModal();
@@ -13679,12 +13940,12 @@
                     } else {
                         openCharDetail(fastTargetChar);
                     }
-                }, 3500);
+                }, 3000);
 
             } catch (err) {
                 submitBtn.disabled = false;
                 submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
-                const reasonMsg = err?.message || "Ảnh không rõ hoặc chưa khớp thông tin. Vui lòng kiểm tra lại!";
+                const reasonMsg = err?.message || "Ảnh chưa rõ hoặc chưa đủ điều kiện.";
 
                 let fbThumb = cachedFastFbDataUrl ? await shrinkDataUrlForFirestore(cachedFastFbDataUrl, 600, 0.52) : "";
                 if (!fbThumb && fbFileInput?.files?.[0]) fbThumb = await readFileAsSmallThumb(fbFileInput.files[0]);
@@ -13705,20 +13966,21 @@
                     images: failImgs
                 };
 
-                // Tự động gửi thông báo và ảnh, lý do bị từ chối qua mục thất bại (chỉ riêng mục đó của Chủ Web)
+                // TỰ ĐỘNG GỬI THÔNG BÁO VÀ ẢNH QUA CHỈ RIÊNG MỤC THẤT BẠI CỦA CHỦ WEB
                 await logFailedProofForOwner("Sắc Màu Nhanh Nhẹn", fastTargetChar, reasonMsg, failImgs);
 
+                // HIỆN NÚT SOS KÈM HỎI XÁC NHẬN CHẮC CHẮN ĐÃ GỬI ĐÚNG HÌNH VẪN BỊ TỪ CHỐI
                 feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40 space-y-2.5";
                 feedbackBox.innerHTML = `
                     <div class="font-extrabold text-red-200 text-xs">
-                        ❌ <b>Kiểm duyệt thất bại:</b> ${cmtEsc(reasonMsg)}
+                        ❌ <b>Kiểm duyệt chưa đạt:</b> ${cmtEsc(reasonMsg)}
                     </div>
                     <div class="p-2.5 rounded-xl bg-black/40 border border-amber-300/35 space-y-2">
                         <p class="text-[11px] text-amber-200 leading-relaxed font-medium">
-                            Nếu bạn chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối, hãy bấm nút <b>SOS</b> dưới đây để gửi toàn bộ ảnh sang cho Palette duyệt tay trong mục Duyệt Link nhé!
+                            Nếu bạn chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối, hãy bấm nút <b>SOS</b> dưới đây để gửi sang cho Palette xem xét duyệt trong mục Duyệt Link nhé!
                         </p>
                         <button type="button" id="fastFailSosBtn" onclick="triggerSosWithConfirm('fast', '${cmtEsc(fastTargetChar?.id || '')}')" class="jelly-btn w-full bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 hover:brightness-110 text-black font-black py-2.5 px-3 rounded-xl text-xs shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
-                            <span>🆘 SOS - Gửi Sang Palette Xét Duyệt</span>
+                            <span>🆘 SOS - Gửi Sang Cho Palette Xét Duyệt</span>
                         </button>
                     </div>
                 `;
@@ -15273,50 +15535,90 @@
             document.getElementById('guidePopup').classList.add('hidden');
         }
 
-        function handleProofFromGuide(userType = 'Duyệt Thủ Công') {
-            if (isOpenedFromHome || !activeChar) {
-                alert("Bạn phải chọn nhân vật muốn phác họa trước đã nhé!\nVui lòng vào mục 'Vẽ nên câu chuyện' để chọn người thương trước khi gửi bằng chứng.");
-                closeColorGuide();
+        // Bấm Tô màu từ trang chủ: Nếu đã chọn char thì mở thẳng, chưa chọn thì dẫn vào danh sách chọn char
+        function handleDirectOpenColorProof() {
+            if (!activeChar) {
+                alert("Bạn chọn người thương muốn lấy link trước nhé! Bấm vào một nhân vật rồi làm thủ tục Tô Màu nha.");
                 goToStory();
                 return;
             }
+            openNormalProofModal(activeChar.id);
+        }
 
-            if (window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed') {
-                alert(`✨ Link "${activeChar.name}" hiện đang được mở sẵn cho tất cả mọi người! Bạn bấm vào nút Mở Link Google AI Studio ngay nhé.`);
-                closeColorGuide();
-                return;
-            }
-
-            // CHẶN: Nhân vật đang ở Sắc Màu Nhanh Nhẹn không được dùng Tô Màu thường để lấy
-            if (isFastCharActive(activeChar)) {
-                alert(`Nhân vật "${activeChar.name}" đang mở đợt tại Sắc Màu Nhanh Nhẹn, không thể làm thủ tục Tô Màu thông thường!\nVui lòng vào mục Sắc Màu Nhanh Nhẹn để lấy link nhé.`);
-                closeColorGuide();
-                openFastColorScreen();
-                return;
-            }
-
-            closeColorGuide();
+        function openNormalProofModal(charId) {
             closeProofModal();
-            activeProofType = userType;
-            const sub = document.getElementById('proofSubtitle');
-            if (sub) {
-                sub.innerHTML = `Đang nộp ảnh lấy link <b class="text-pink-300">[${activeChar.name}]</b>. Gửi xong Palette sẽ duyệt trong vòng 1 ngày nhé:`;
+            if (!currentUser) {
+                alert("Vui lòng đăng nhập để gửi ảnh xác nhận nhé!");
+                return;
             }
+            let target = characters.find(c => c.id === charId);
+            if (!target && activeChar) target = activeChar;
+            if (!target) {
+                alert("Vui lòng chọn nhân vật trước khi làm thủ tục Tô Màu nhé!");
+                goToStory();
+                return;
+            }
+            activeChar = target;
+
+            if (window.freeOpenNormalLinks && !isFastCharActive(target) && target.status !== 'closed') {
+                alert(`✨ Link "${target.name}" hiện đang mở sẵn cho tất cả mọi người! Bạn bấm vào nút Mở Link Google AI Studio xem ngay nhé.`);
+                openCharDetail(target);
+                return;
+            }
+
+            if (isFastCharActive(target)) {
+                alert(`Nhân vật "${target.name}" đang mở đợt tại Sắc Màu Nhanh Nhẹn! Chuyển bạn qua mục Nhanh Nhẹn nhé.`);
+                openFastProofModal(target.id);
+                return;
+            }
+
+            const subEl = document.getElementById('proofSubtitle');
+            if (subEl) {
+                subEl.innerHTML = `Đang duyệt mở khóa nhanh cho <b class="text-pink-300">[${target.name}]</b>. Tải ảnh Facebook đã thả tim bên dưới:`;
+            }
+
+            updateDirectSosButtonUI('normal', target.id);
             document.getElementById('proofPopup')?.classList.remove('hidden');
             playPaletteTingSound();
         }
 
+        function handleProofFromGuide(userType = 'Duyệt Tự Động') {
+            closeColorGuide();
+            if (!activeChar) {
+                alert("Bạn phải chọn nhân vật muốn phác họa trước đã nhé!\nVui lòng vào mục 'Vẽ nên câu chuyện' để chọn người thương trước khi gửi bằng chứng.");
+                goToStory();
+                return;
+            }
+            openNormalProofModal(activeChar.id);
+        }
+
         function closeProofModal() {
             clearSosWaitBox('normal');
+            confirmedNormalLoveConfessText = "";
+            const confessInp = document.getElementById('normalLoveConfessInput');
+            if (confessInp) confessInp.value = '';
+            const inputWrap = document.getElementById('normalConfessInputWrap');
+            const displayWrap = document.getElementById('normalConfessDisplayWrap');
+            const editBtn = document.getElementById('normalEditConfessBtn');
+            const msgEl = document.getElementById('normalCopySuccessMsg');
+            const jumpBtn = document.getElementById('normalJumpToFbBtn');
+            const copyBtn = document.getElementById('normalCopyConfessBtn');
+
+            if (inputWrap) inputWrap.classList.remove('hidden');
+            if (displayWrap) displayWrap.classList.add('hidden');
+            if (editBtn) editBtn.classList.add('hidden');
+            if (msgEl) msgEl.classList.add('hidden');
+            if (jumpBtn) jumpBtn.classList.add('hidden');
+            if (copyBtn) copyBtn.innerHTML = "<span>📋 Copy câu tỏ tình</span>";
+
             // 1. Ẩn modal
-            document.getElementById('proofPopup').classList.add('hidden');
+            document.getElementById('proofPopup')?.classList.add('hidden');
 
             // 2. Xóa sạch bộ nhớ tạm
             cachedFbDataUrl = "";
             cachedFbOcrText = "";
             cachedFbOcrData = null;
             cachedDcDataUrls = [];
-            if (typeof dcFilesStore !== 'undefined') dcFilesStore = [];
 
             // 3. Reset mục ảnh Facebook
             const fbInput = document.getElementById('proofFbImg');
@@ -15327,7 +15629,7 @@
                 fbSpan.className = "text-[11px] text-sky-200/70 truncate flex-1";
             }
 
-            // 4. Reset mục ảnh Discord
+            // 4. Reset mục ảnh cmt Facebook
             const dcInput = document.getElementById('proofDcImg');
             const dcSpan = document.getElementById('proofDcImgName');
             const clearDcBtn = document.getElementById('clearDcBtn');
@@ -15338,21 +15640,18 @@
             }
             if (clearDcBtn) clearDcBtn.classList.add('hidden');
 
-            const charFbInput = document.getElementById('proofFeedbackCharNameInput');
-            if (charFbInput) charFbInput.value = '';
-
-            // 5. Xóa hoàn toàn khung thông báo kết quả
+            // 5. Xóa khung thông báo kết quả
             const feedbackBox = document.getElementById('aiFeedbackBox');
             if (feedbackBox) {
                 feedbackBox.innerHTML = '';
                 feedbackBox.className = "hidden text-xs p-3.5 rounded-2xl mb-3 border leading-relaxed";
             }
 
-            // 6. Reset nút nộp về trạng thái ban đầu
+            // 6. Reset nút nộp
             const submitBtn = document.getElementById('submitProofBtn');
             const submitText = document.getElementById('submitProofBtnText');
             if (submitBtn) submitBtn.disabled = false;
-            if (submitText) submitText.innerText = "Gửi Cho Palette Duyệt";
+            if (submitText) submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
         }
 
         // ================= QUẢN LÝ & HIỂN THỊ ẢNH MẪU NỘP PROOF =================
