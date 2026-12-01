@@ -941,7 +941,7 @@
                     </li>
                     <li class="flex items-start gap-1.5">
                         <span class="text-amber-300 font-bold">⚡</span>
-                        <span>Nếu nhân vật đã được duyệt nhưng đang đếm ngược N giờ: Chỉ cần <b class="text-amber-300">6 Bút Chì Màu</b> để bỏ qua đếm ngược và mở link ngay lập tức.</span>
+                        <span>Nếu nhân vật đã được duyệt nhưng link chưa mở: liên hệ Palette để được hỗ trợ.</span>
                     </li>
                 </ul>
             </div>
@@ -7552,9 +7552,9 @@
             const waitLabel = waitMs >= 3600000 ? `${Math.round(waitMs / 3600000 * 10) / 10} tiếng` : `${Math.round(waitMs / 60000)} phút`;
 
             if (isNoEvent) {
-                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt tại Sắc Màu Nhanh Nhẹn (không cần feedback hay join Discord).<br>• <b>Cách lấy:</b> Thả tim và nộp ảnh Facebook hợp lệ, sau đó hệ thống sẽ đếm ngược <b>${waitLabel}</b> để mở khóa link (hoặc dùng <b>6 Bút Chì Màu</b> để mở ngay sau khi đã duyệt).`;
+                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt tại Sắc Màu Nhanh Nhẹn (không cần feedback hay join Discord).<br>• <b>Cách lấy:</b> Thả tim và nộp ảnh Facebook hợp lệ, sau khi ảnh được duyệt là mở khóa link ngay.`; 
             } else {
-                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt khi Palette up plot mới (không cần feedback hay join Discord).<br>• <b>Trong ${durationStr} đầu:</b> Nộp ảnh Facebook được duyệt thành công sẽ <b>mở khóa link ngay lập tức</b>.<br>• <b>Sau ${durationStr}:</b> Nhân vật sẽ tự động chuyển sang chế độ đếm ngược ${waitLabel} sau khi duyệt ảnh Facebook để mở link (có thể dùng <b>6 Bút Chì Màu</b> để bỏ qua đếm ngược).`;
+                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt khi Palette up plot mới (không cần feedback hay join Discord).<br>• <b>Trong ${durationStr} đầu:</b> Nộp ảnh Facebook được duyệt thành công sẽ <b>mở khóa link ngay lập tức</b>.<br>• <b>Sau ${durationStr}:</b> Nhân vật sẽ tự động chuyển sang chế độ mở link sau khi duyệt ảnh Facebook.`;
             }
         }
 
