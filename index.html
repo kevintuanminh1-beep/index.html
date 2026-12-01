@@ -44,6 +44,7 @@
         #visualEffectsLayer {
             position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
             pointer-events: none; z-index: 0; overflow: hidden;
+            contain: strict;
         }
 
         .fx-dust-container { position: absolute; inset: 0; overflow: hidden; }
@@ -447,15 +448,19 @@
             -webkit-backdrop-filter: none !important;
             backdrop-filter: none !important;
         }
-        /* Giảm tải GPU trên điện thoại khi mở nhiều khung có backdrop-blur */
+        /* Tắt blur nặng trên điện thoại để cuộn trang và mở modal mượt 60fps không giật lag */
         @media (max-width: 768px) {
             .backdrop-blur-md, .backdrop-blur-lg {
-                -webkit-backdrop-filter: blur(4px) !important;
-                backdrop-filter: blur(4px) !important;
+                -webkit-backdrop-filter: none !important;
+                backdrop-filter: none !important;
             }
             .fx-aurora {
                 animation: none !important;
-                opacity: 0.7;
+                opacity: 0.65;
+            }
+            #visualEffectsLayer .fx-dust-particle,
+            #visualEffectsLayer .fx-sakura-petal {
+                will-change: transform;
             }
         }
         .custom-scroll::-webkit-scrollbar { width: 4px; }
@@ -3968,7 +3973,7 @@
         function createSakuraContainer() {
             const container = document.createElement('div');
             container.className = 'fx-sakura-container';
-            const totalPetals = 10;
+            const totalPetals = 6;
             const sakuraColors = [
                 'linear-gradient(135deg, #ffd6e0 0%, #f472b6 100%)',
                 'linear-gradient(135deg, #ffe4ec 0%, #fb7185 100%)',
@@ -4392,7 +4397,7 @@
             const container = document.createElement('div');
             container.className = 'fx-dust-container';
             const colors = ['rgba(244,114,182,0.6)', 'rgba(251,191,36,0.6)', 'rgba(56,189,248,0.6)', 'rgba(255,255,255,0.7)'];
-            for (let i = 0; i < 10; i++) {
+            for (let i = 0; i < 6; i++) {
                 const particle = document.createElement('div');
                 particle.className = 'fx-dust-particle';
                 const size = Math.random() * 3.5 + 1.2;
@@ -5174,8 +5179,9 @@
             } catch (_) {}
         }
 
-        // Luôn tự mở khóa lại âm thanh nếu iOS tạm ngắt AudioContext khi chuyển app hoặc bật/tắt nhạc
+        // Luôn tự mở khóa lại âm thanh nếu iOS tạm ngắt AudioContext (bỏ qua ngay nếu đang chạy để không lag khi chạm)
         function unlockIosAudioIfNeeded() {
+            if (iosSharedAudioCtx && iosSharedAudioCtx.state === 'running') return;
             const ctx = getSharedAudioContext();
             if (!ctx || ctx.state === 'running') return;
             ctx.resume().then(() => {
@@ -7493,10 +7499,17 @@
                 }
 
                 updateActivitiesBadgeUI();
-                renderUsersModalContent();
+                if (!document.getElementById('registeredUsersModal')?.classList.contains('hidden')) {
+                    renderUsersModalContent();
+                }
                 if (currentUser?.isOwner) {
-                    renderUserNotifications();
-                    scheduleRestoreOwnerMissingNotifications();
+                    if (!document.getElementById('userAccountModal')?.classList.contains('hidden')) {
+                        renderUserNotifications();
+                    }
+                    if (!window._hasScheduledRestoreOwnerNotifOnce) {
+                        window._hasScheduledRestoreOwnerNotifOnce = true;
+                        scheduleRestoreOwnerMissingNotifications();
+                    }
                 }
                 const reviewModal = document.getElementById('adminLinkReviewModal');
                 if (reviewModal && !reviewModal.classList.contains('hidden')) {
@@ -7835,8 +7848,8 @@
                 topicInput.value = ownerNtfyTopic || "";
             }
 
-            renderUserNotifications();
             document.getElementById('userAccountModal').classList.remove('hidden');
+            renderUserNotifications();
         }
 
         function closeUserAccountModal() {
@@ -7853,6 +7866,8 @@
         }
 
         function renderUserNotifications() {
+            const accModal = document.getElementById('userAccountModal');
+            if (!accModal || accModal.classList.contains('hidden')) return;
             const listContainer = document.getElementById('userNotificationsList');
             const countEl = document.getElementById('userNotifyCount');
             const filterBar = document.getElementById('ownerNotifyFilterBar');
@@ -7930,7 +7945,10 @@
                 return;
             }
 
-            visibleLogs.forEach(item => {
+            const notifLimit = window._userNotifDisplayLimit || 25;
+            const pagedLogs = visibleLogs.slice(0, notifLimit);
+
+            pagedLogs.forEach(item => {
                 const isFail = isFailLog(item);
                 let imagesHtml = '';
                 let quickApproveHtml = '';
@@ -7985,6 +8003,18 @@
                 `;
                 listContainer.appendChild(el);
             });
+
+            if (visibleLogs.length > notifLimit) {
+                const moreBtn = document.createElement('button');
+                moreBtn.type = "button";
+                moreBtn.className = "w-full mt-1 bg-white/10 hover:bg-white/20 border border-white/15 text-sky-200 font-bold py-2 rounded-xl text-[11px] active:scale-95 transition";
+                moreBtn.innerText = `Xem thêm 25 thông báo cũ hơn (còn ${visibleLogs.length - notifLimit}) ▾`;
+                moreBtn.onclick = () => {
+                    window._userNotifDisplayLimit = notifLimit + 25;
+                    renderUserNotifications();
+                };
+                listContainer.appendChild(moreBtn);
+            }
         }
 
         // Duyệt mở khóa trực tiếp cho thành viên từ mục Thất Bại (mở bảng chọn có lý do / không lý do)
@@ -9705,7 +9735,11 @@
             renderUsersModalContent();
         }
 
+        let ownerMemberSearchKeyword = '';
+
         function renderUsersModalContent() {
+            const modalEl = document.getElementById('registeredUsersModal');
+            if (!modalEl || modalEl.classList.contains('hidden')) return;
             const container = document.getElementById('usersModalContentArea');
             if (!container) return;
             container.innerHTML = '';
@@ -9719,7 +9753,7 @@
             if (regBadge) regBadge.innerText = totalUsers;
             if (actBadge) actBadge.innerText = memberActivities.length;
 
-            // ================= MỤC 1: DANH SÁCH ĐÃ ĐĂNG KÝ (BẢNG XẾP HẠNG THÀNH VIÊN) =================
+            // ================= MỤC 1: DANH SÁCH ĐÃ ĐĂNG KÝ (TỐI ƯU O(N) + PHÂN TRANG SIÊU MƯỢT) =================
             if (activeUsersModalTab === 'registered') {
                 if (userKeys.length === 0) {
                     container.innerHTML = `<div class="text-xs text-sky-200/60 italic text-center py-6">Chưa có thành viên nào đăng ký!</div>`;
@@ -9734,30 +9768,50 @@
                     container.appendChild(topNotice);
                 }
 
-                // Sắp xếp danh sách thành viên từ nhiều nhất xuống ít nhất
-                userKeys.sort((a, b) => {
-                    const userA = registeredUsers[a]?.username || a;
-                    const userB = registeredUsers[b]?.username || b;
-
-                    if (memberSortCriteria === 'unlocked') {
-                        const unlA = getUserUnlockedCount(userA);
-                        const unlB = getUserUnlockedCount(userB);
-                        if (unlB !== unlA) return unlB - unlA;
-                        const penA = getUserPencilCount(userA);
-                        const penB = getUserPencilCount(userB);
-                        if (penB !== penA) return penB - penA;
-                    } else {
-                        const penA = getUserPencilCount(userA);
-                        const penB = getUserPencilCount(userB);
-                        if (penB !== penA) return penB - penA;
-                        const unlA = getUserUnlockedCount(userA);
-                        const unlB = getUserUnlockedCount(userB);
-                        if (unlB !== unlA) return unlB - unlA;
+                // Tính trước chỉ số đúng 1 lần duy nhất O(N) thay vì gọi lại hàng triệu lần trong sort()
+                const charMapById = new Map(characters.map(c => [c.id, c]));
+                const memberRows = userKeys.map(key => {
+                    const u = registeredUsers[key] || { username: key };
+                    const uName = u.username || key;
+                    const uLow = uName.toLowerCase();
+                    const userChars = userUnlockedState[uName] || userUnlockedState[uLow] || userUnlockedState[key] || {};
+                    let unlCount = 0;
+                    const unlockedIds = [];
+                    for (const cid in userChars) {
+                        if (userChars[cid] === true && charMapById.has(cid)) {
+                            unlCount++;
+                            unlockedIds.push(cid);
+                        }
                     }
-                    return userA.localeCompare(userB);
+                    return {
+                        key,
+                        u,
+                        uName,
+                        uLow,
+                        pencils: getUserPencilCount(uName),
+                        unlCount,
+                        unlockedIds
+                    };
                 });
 
-                // ĐÃ BỎ MỤC RÀ SOÁT - LINK VÀ BÚT ĐÃ ĐƯỢC KHÓA CỨNG VĨNH VIỄN THEO THAO TÁC CỦA USER
+                memberRows.sort((a, b) => {
+                    if (memberSortCriteria === 'unlocked') {
+                        if (b.unlCount !== a.unlCount) return b.unlCount - a.unlCount;
+                        if (b.pencils !== a.pencils) return b.pencils - a.pencils;
+                    } else {
+                        if (b.pencils !== a.pencils) return b.pencils - a.pencils;
+                        if (b.unlCount !== a.unlCount) return b.unlCount - a.unlCount;
+                    }
+                    return a.uName.localeCompare(b.uName);
+                });
+
+                // Thanh tìm kiếm thành viên siêu nhanh
+                const searchBar = document.createElement('div');
+                searchBar.className = "mb-2 shrink-0";
+                searchBar.innerHTML = `
+                    <input id="ownerMemberSearchInput" type="text" value="${cmtEsc(ownerMemberSearchKeyword)}" oninput="ownerMemberSearchKeyword = this.value; window._usersModalDisplayLimit = 30; renderUsersModalContent(); document.getElementById('ownerMemberSearchInput')?.focus();" placeholder="🔍 Tìm tên thành viên trong ${totalUsers} người..." class="w-full bg-black/45 border border-white/15 focus:border-pink-300/60 rounded-2xl px-3 py-2 text-xs text-white placeholder-sky-200/45 outline-none">
+                `;
+                container.appendChild(searchBar);
 
                 const rankBar = document.createElement('div');
                 rankBar.className = "flex items-center gap-1.5 p-1 bg-black/45 border border-white/10 rounded-2xl mb-2.5 shrink-0";
@@ -9771,13 +9825,19 @@
                 `;
                 container.appendChild(rankBar);
 
-                userKeys.forEach((key, rankIdx) => {
-                    const u = registeredUsers[key];
-                    const isOwnerAcc = (u.username.toLowerCase() === OWNER_USER.toLowerCase());
-                    const avt = getUserAvatarOrDefault(u.username);
-                    const pencils = getUserPencilCount(u.username);
-                    const unlockedChars = getUserUnlockedChars(u.username);
-                    const isExpanded = (expandedMemberUsername === u.username);
+                const kw = ownerMemberSearchKeyword.trim().toLowerCase();
+                const filteredRows = kw ? memberRows.filter(r => r.uLow.includes(kw)) : memberRows;
+                const displayLimit = window._usersModalDisplayLimit || 30;
+                const pagedRows = filteredRows.slice(0, displayLimit);
+
+                pagedRows.forEach((row, idxInList) => {
+                    const rankIdx = kw ? memberRows.indexOf(row) : idxInList;
+                    const u = row.u;
+                    const isOwnerAcc = (row.uLow === OWNER_USER.toLowerCase());
+                    const avt = getUserAvatarOrDefault(row.uName);
+                    const pencils = row.pencils;
+                    const isExpanded = (expandedMemberUsername === row.uName);
+                    const unlockedChars = isExpanded ? row.unlockedIds.map(cid => charMapById.get(cid)).filter(Boolean) : { length: row.unlCount };
 
                     const rankNum = rankIdx + 1;
                     const rankBadgeHtml = rankNum === 1
@@ -9860,6 +9920,18 @@
                     `;
                     container.appendChild(card);
                 });
+
+                if (filteredRows.length > displayLimit) {
+                    const moreUsersBtn = document.createElement('button');
+                    moreUsersBtn.type = "button";
+                    moreUsersBtn.className = "w-full mt-2 bg-white/10 hover:bg-white/20 border border-white/20 text-sky-200 font-extrabold py-2 px-3 rounded-xl text-xs active:scale-95 transition";
+                    moreUsersBtn.innerText = `Xem thêm 30 thành viên (còn ${filteredRows.length - displayLimit} người) ▾`;
+                    moreUsersBtn.onclick = () => {
+                        window._usersModalDisplayLimit = displayLimit + 30;
+                        renderUsersModalContent();
+                    };
+                    container.appendChild(moreUsersBtn);
+                }
             }
 
             // ================= MỤC 2: HOẠT ĐỘNG THỜI GIAN THỰC (ĐÃ CHIA DANH MỤC CON) =================
@@ -11849,6 +11921,8 @@
         }
 
         function renderFastColorCenter() {
+            const fastScreen = document.getElementById('fastColorScreen');
+            if (!fastScreen || fastScreen.classList.contains('hidden')) return;
             const container = document.getElementById('fastCharCenterBox');
             if (!container) return;
             container.innerHTML = '';
@@ -12159,6 +12233,8 @@
         }
 
         function renderCharacters() {
+            const storyScreen = document.getElementById('storyScreen');
+            if (!storyScreen || storyScreen.classList.contains('hidden')) return;
             const list = document.getElementById('characterList');
             const totalBadge = document.getElementById('storyCharTotalBadge');
             list.innerHTML = '';
@@ -12357,6 +12433,10 @@
             const tagsBox = document.getElementById('charTagsBox');
             tagsBox.innerHTML = (char.tags || []).map(t => `<span class="text-xs bg-pink-500/25 border border-pink-300/40 text-pink-100 px-3 py-1 rounded-full font-medium">#${t}</span>`).join('');
 
+            document.getElementById('homeScreen').classList.add('hidden');
+            document.getElementById('storyScreen').classList.add('hidden');
+            document.getElementById('fastColorScreen').classList.add('hidden');
+            document.getElementById('charDetailScreen').classList.remove('hidden');
             updateHeartUI();
             updateAIStudioButton();
             listenCommentsForChar(char.id);
@@ -12382,10 +12462,6 @@
                 adminRestoreLikesBtn?.classList.add('hidden');
             }
 
-            document.getElementById('homeScreen').classList.add('hidden');
-            document.getElementById('storyScreen').classList.add('hidden');
-            document.getElementById('fastColorScreen').classList.add('hidden');
-            document.getElementById('charDetailScreen').classList.remove('hidden');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -14503,11 +14579,11 @@
 
         function openAdminModal() {
             if (!currentUser?.isOwner) return;
+            document.getElementById('adminModal').classList.remove('hidden');
             resetAdminForm();
             renderAdminCategories();
             renderAdminExistingChars();
             renderAdminProofSamplesPanel();
-            document.getElementById('adminModal').classList.remove('hidden');
         }
 
         function closeAdminModal() { document.getElementById('adminModal').classList.add('hidden'); }
@@ -14996,6 +15072,8 @@
         }
 
         function renderAdminExistingChars() {
+            const adminModal = document.getElementById('adminModal');
+            if (!adminModal || adminModal.classList.contains('hidden')) return;
             const list = document.getElementById('adminExistingCharList');
             list.innerHTML = '';
             characters.forEach(c => {
@@ -15761,7 +15839,8 @@
         }
 
         function renderComments() {
-            if (!activeChar) return;
+            const detailScreen = document.getElementById('charDetailScreen');
+            if (!activeChar || !detailScreen || detailScreen.classList.contains('hidden')) return;
             const list = document.getElementById('commentList');
             const countEl = document.getElementById('commentCount');
             const comments = charComments[activeChar.id] || [];
@@ -16571,6 +16650,7 @@
             document.getElementById('charDetailScreen').classList.add('hidden');
             document.getElementById('fastColorScreen').classList.add('hidden');
             document.getElementById('storyScreen').classList.remove('hidden');
+            renderCharacters();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -16816,200 +16896,6 @@
             } catch (err) {
                 console.error("Lỗi duyệt tất cả link:", err);
                 alert("Có lỗi khi duyệt: " + (err?.message || ""));
-            }
-        }
-
-        // 4. ĐÁNH DẤU ĐÃ XEM / DUYỆT TẤT CẢ SOS BÁO LỖI
-        async function markAllSosReportsRead() {
-            if (!checkIsOwnerAccount()) return;
-            if (!pendingSosReports || pendingSosReports.length === 0) {
-                alert("Hiện không có thông báo SOS nào đang chờ!");
-                return;
-            }
-            const count = pendingSosReports.length;
-            if (!confirm(`Xác nhận đánh dấu Đã xem / Duyệt xong tất cả ${count} mục SOS?`)) return;
-
-            try {
-                for (let i = 0; i < pendingSosReports.length; i += 400) {
-                    const batch = db.batch();
-                    pendingSosReports.slice(i, i + 400).forEach(rep => {
-                        batch.delete(db.collection("sos_bug_reports").doc(rep.id));
-                    });
-                    await batch.commit();
-                }
-                pendingSosReports = [];
-                updateAdminLinkReviewBadge();
-                renderAdminPendingLinkReviews();
-                playPaletteTingSound();
-                alert(`✓ Đã xử lý xong tất cả ${count} mục SOS!`);
-            } catch (err) {
-                console.error("Lỗi xử lý tất cả SOS:", err);
-                alert("Có lỗi khi xử lý hàng loạt: " + (err?.message || "Vui lòng thử lại"));
-            }
-        }
-
-        // 5. DUYỆT MỞ KHÓA TẤT CẢ LINK TRONG TAB LỖI
-        async function approveAllFailedProofLinks() {
-            if (!checkIsOwnerAccount()) return;
-            const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail' && a.username && a.charId);
-            if (failedActs.length === 0) {
-                alert("Hiện không có mục lỗi nào có thông tin nhân vật để duyệt!");
-                return;
-            }
-
-            const uniquePairs = new Map();
-            failedActs.forEach(act => {
-                const uName = act.username;
-                const resolvedKey = act.accountKey || getUserStorageKey(uName) || uName.toLowerCase();
-                const pairKey = `${resolvedKey}|${act.charId}`;
-                if (!uniquePairs.has(pairKey)) {
-                    uniquePairs.set(pairKey, {
-                        username: uName,
-                        resolvedKey,
-                        unlockedDocId: act.unlockedDocId || getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || uName,
-                        charId: act.charId,
-                        charName: act.charName || (characters.find(c => c.id === act.charId)?.name) || "Nhân vật"
-                    });
-                }
-            });
-
-            const list = Array.from(uniquePairs.values());
-            if (!confirm(`Xác nhận duyệt mở khóa link cho tất cả ${list.length} lượt bị lỗi trong danh sách và dọn sạch tab Lỗi?`)) return;
-
-            try {
-                for (const item of list) {
-                    const unlockedRef = db.collection("unlocked").doc(item.unlockedDocId);
-                    const snap = await unlockedRef.get().catch(() => null);
-                    const existingChars = snap && snap.exists ? (snap.data().chars || {}) : {};
-                    existingChars[item.charId] = true;
-
-                    await Promise.all([
-                        unlockedRef.set({ chars: existingChars }, { merge: true }),
-                        db.collection("unlock_timestamps").doc(item.resolvedKey).set({ [item.charId]: Date.now() }, { merge: true }).catch(() => {}),
-                        db.collection("unlock_timers").doc(item.resolvedKey).set({ [item.charId]: firebase.firestore.FieldValue.delete() }, { merge: true }).catch(() => {}),
-                        autoHeartCharOnUnlock(item.unlockedDocId, item.charId)
-                    ]);
-
-                    triggerNotification("Palette Đã Duyệt Mở Link! 🎉", `Link "${item.charName}" đã được mở khóa cho bạn rồi nhé!`, item.username);
-                }
-
-                const allFailDocs = memberActivities.filter(a => getActivityCategory(a) === 'fail');
-                for (let i = 0; i < allFailDocs.length; i += 400) {
-                    const batch = db.batch();
-                    allFailDocs.slice(i, i + 400).forEach(act => {
-                        batch.delete(db.collection("activities").doc(act.id));
-                    });
-                    await batch.commit();
-                }
-                memberActivities = memberActivities.filter(a => getActivityCategory(a) !== 'fail');
-
-                updateActivitiesBadgeUI();
-                renderAdminPendingLinkReviews();
-                updateAIStudioButton();
-                renderCharacters();
-                renderFastColorCenter();
-                playPaletteTingSound();
-                alert(`✓ Đã duyệt mở khóa link thành công cho tất cả ${list.length} yêu cầu lỗi!`);
-            } catch (err) {
-                console.error("Lỗi duyệt tất cả link lỗi:", err);
-                alert("Có lỗi khi duyệt hàng loạt: " + (err?.message || "Vui lòng thử lại"));
-            }
-        }
-
-        // 4. ĐÁNH DẤU ĐÃ XEM / DUYỆT TẤT CẢ SOS BÁO LỖI
-        async function markAllSosReportsRead() {
-            if (!checkIsOwnerAccount()) return;
-            if (!pendingSosReports || pendingSosReports.length === 0) {
-                alert("Hiện không có thông báo SOS nào đang chờ!");
-                return;
-            }
-            const count = pendingSosReports.length;
-            if (!confirm(`Xác nhận đánh dấu Đã xem / Duyệt xong tất cả ${count} mục SOS?`)) return;
-
-            try {
-                for (let i = 0; i < pendingSosReports.length; i += 400) {
-                    const batch = db.batch();
-                    pendingSosReports.slice(i, i + 400).forEach(rep => {
-                        batch.delete(db.collection("sos_bug_reports").doc(rep.id));
-                    });
-                    await batch.commit();
-                }
-                pendingSosReports = [];
-                updateAdminLinkReviewBadge();
-                renderAdminPendingLinkReviews();
-                playPaletteTingSound();
-                alert(`✓ Đã xử lý xong tất cả ${count} mục SOS!`);
-            } catch (err) {
-                console.error("Lỗi xử lý tất cả SOS:", err);
-                alert("Có lỗi khi xử lý hàng loạt: " + (err?.message || "Vui lòng thử lại"));
-            }
-        }
-
-        // 5. DUYỆT MỞ KHÓA TẤT CẢ LINK TRONG TAB LỖI
-        async function approveAllFailedProofLinks() {
-            if (!checkIsOwnerAccount()) return;
-            const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail' && a.username && a.charId);
-            if (failedActs.length === 0) {
-                alert("Hiện không có mục lỗi nào có thông tin nhân vật để duyệt!");
-                return;
-            }
-
-            const uniquePairs = new Map();
-            failedActs.forEach(act => {
-                const uName = act.username;
-                const resolvedKey = act.accountKey || getUserStorageKey(uName) || uName.toLowerCase();
-                const pairKey = `${resolvedKey}|${act.charId}`;
-                if (!uniquePairs.has(pairKey)) {
-                    uniquePairs.set(pairKey, {
-                        username: uName,
-                        resolvedKey,
-                        unlockedDocId: act.unlockedDocId || getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || uName,
-                        charId: act.charId,
-                        charName: act.charName || (characters.find(c => c.id === act.charId)?.name) || "Nhân vật"
-                    });
-                }
-            });
-
-            const list = Array.from(uniquePairs.values());
-            if (!confirm(`Xác nhận duyệt mở khóa link cho tất cả ${list.length} lượt bị lỗi trong danh sách và dọn sạch tab Lỗi?`)) return;
-
-            try {
-                for (const item of list) {
-                    const unlockedRef = db.collection("unlocked").doc(item.unlockedDocId);
-                    const snap = await unlockedRef.get().catch(() => null);
-                    const existingChars = snap && snap.exists ? (snap.data().chars || {}) : {};
-                    existingChars[item.charId] = true;
-
-                    await Promise.all([
-                        unlockedRef.set({ chars: existingChars }, { merge: true }),
-                        db.collection("unlock_timestamps").doc(item.resolvedKey).set({ [item.charId]: Date.now() }, { merge: true }).catch(() => {}),
-                        db.collection("unlock_timers").doc(item.resolvedKey).set({ [item.charId]: firebase.firestore.FieldValue.delete() }, { merge: true }).catch(() => {}),
-                        autoHeartCharOnUnlock(item.unlockedDocId, item.charId)
-                    ]);
-
-                    triggerNotification("Palette Đã Duyệt Mở Link! 🎉", `Link "${item.charName}" đã được mở khóa cho bạn rồi nhé!`, item.username);
-                }
-
-                const allFailDocs = memberActivities.filter(a => getActivityCategory(a) === 'fail');
-                for (let i = 0; i < allFailDocs.length; i += 400) {
-                    const batch = db.batch();
-                    allFailDocs.slice(i, i + 400).forEach(act => {
-                        batch.delete(db.collection("activities").doc(act.id));
-                    });
-                    await batch.commit();
-                }
-                memberActivities = memberActivities.filter(a => getActivityCategory(a) !== 'fail');
-
-                updateActivitiesBadgeUI();
-                renderAdminPendingLinkReviews();
-                updateAIStudioButton();
-                renderCharacters();
-                renderFastColorCenter();
-                playPaletteTingSound();
-                alert(`✓ Đã duyệt mở khóa link thành công cho tất cả ${list.length} yêu cầu lỗi!`);
-            } catch (err) {
-                console.error("Lỗi duyệt tất cả link lỗi:", err);
-                alert("Có lỗi khi duyệt hàng loạt: " + (err?.message || "Vui lòng thử lại"));
             }
         }
 
