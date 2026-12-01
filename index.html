@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="referrer" content="no-referrer">
     <title>Thế giới chì màu của Palette</title>
     <link rel="preconnect" href="https://cdn.tailwindcss.com">
@@ -819,6 +819,7 @@
                 <img id="navAvatar" src="https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg" alt="" referrerpolicy="no-referrer" onerror="this.src='https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg'" class="w-6 h-6 rounded-full object-cover border border-pink-200/60 shrink-0">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                 <span id="navUsername" class="font-black text-pink-200 truncate max-w-[130px] sm:max-w-[180px]"></span>
+                <span id="navUnreadNotifyBadge" class="hidden bg-pink-500 text-white px-1.5 py-0.5 rounded-full font-black text-[10px] animate-pulse shrink-0"></span>
             </button>
         </div>
 
@@ -831,13 +832,14 @@
             </button>
 
             <!-- Nút Thành viên chỉ Chủ Web (Bibi 0304) mới thấy -->
-            <button id="ownerOnlyUsersBtn" onclick="openUsersListModal()" class="hidden h-9 px-3 sm:px-3.5 rounded-full border border-sky-300/40 bg-[#121c38]/90 backdrop-blur-md shadow-md text-xs font-bold flex items-center gap-1.5 active:scale-95 transition text-sky-200 hover:text-white" title="Chỉ chủ web mới thấy">
+            <button id="ownerOnlyUsersBtn" onclick="openUsersListModal(ownerUnreadActivitiesCount > 0 ? 'activities' : null)" class="hidden h-9 px-3 sm:px-3.5 rounded-full border border-sky-300/40 bg-[#121c38]/90 backdrop-blur-md shadow-md text-xs font-bold flex items-center gap-1.5 active:scale-95 transition text-sky-200 hover:text-white" title="Chỉ chủ web mới thấy">
                 <svg class="w-4 h-4 text-sky-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="9" cy="7" r="4"></circle>
                 </svg>
                 <span class="hidden sm:inline-block">Thành viên:</span>
                 <span id="registeredUserCountBadge" class="bg-sky-500/30 text-sky-200 px-2 py-0.5 rounded-full font-black text-[11px] border border-sky-300/40">1</span>
+                <span id="ownerUnreadActivityBadge" class="hidden bg-amber-400 text-[#121c38] px-1.5 py-0.5 rounded-full font-black text-[10px] animate-pulse shrink-0"></span>
             </button>
         </div>
     </div>
@@ -877,16 +879,13 @@
                 <p id="checkinCycleText" class="text-[10px] text-pink-100/80 mt-2">Điểm danh đủ 7 ngày để nhận 2 Bút Chì Màu ở ngày cuối nhé!</p>
             </div>
 
-            <!-- Đổi 6 Chì Màu bỏ qua N giờ đếm ngược sau khi đã duyệt -->
-            <div id="countingDownSkipBoxInModal" class="hidden bg-gradient-to-r from-amber-500/15 via-pink-500/15 to-purple-500/15 border border-amber-300/45 p-3.5 rounded-2xl mb-4 space-y-2"></div>
-
             <!-- Nút đổi Chì Màu lấy Link -->
             <div class="bg-black/30 border border-white/10 p-3.5 rounded-2xl mb-4">
                 <div class="flex items-center justify-between mb-2">
                     <span class="text-xs font-extrabold text-pink-300 uppercase">Đổi 10 Chì Màu lấy Link:</span>
                     <span class="text-[11px] text-amber-300 font-bold">Cần: 10 Chì</span>
                 </div>
-                <p class="text-[11px] text-sky-100/80 mb-2.5">Tích đủ <b>10 Chì Màu</b> để đổi mở khóa ngay nhân vật thường mà không cần làm thủ tục! <i>(Riêng nhân vật Sắc Màu Nhanh Nhẹn đã duyệt ảnh đang đếm ngược chỉ cần <b>6 Chì</b> ở khung phía trên để mở ngay).</i></p>
+                <p class="text-[11px] text-sky-100/80 mb-2.5">Tích đủ <b>10 Chì Màu</b> để đổi mở khóa ngay nhân vật thường mà không cần làm thủ tục!</p>
                 <div class="relative flex items-center gap-2">
                     <div class="relative flex-1">
                         <input id="redeemCharInput" type="text" onkeydown="if(event.key==='Enter') submitRedeemSearch()" oninput="handleRedeemInput(this.value)" onfocus="handleRedeemInput(this.value)" placeholder="Gõ tên nhân vật muốn đổi..." class="w-full bg-black/60 border border-white/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 placeholder:text-sky-200/50">
@@ -984,12 +983,20 @@
                 <button onclick="closeAdminPencilRequestsModal()" class="text-sky-200 text-lg p-1 hover:text-white">✕</button>
             </div>
 
-            <div class="space-y-3 text-xs mb-3">
+            <div class="space-y-3 text-xs mb-4">
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-pink-300">Danh sách Ping đang chờ duyệt:</span>
                     <span id="adminPendingPencilCountInModal" class="text-[10px] text-amber-300 font-bold">0 yêu cầu</span>
                 </div>
-                <div id="adminPendingPingList" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+                <div id="adminPendingPingList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="space-y-2.5 text-xs border-t border-white/10 pt-3">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-sky-300">📸 Ảnh cmt đang chờ duyệt:</span>
+                    <span id="adminCmtRewardCountInModal" class="text-[10px] text-amber-300 font-bold">0 yêu cầu</span>
+                </div>
+                <div id="adminCmtRewardList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
             </div>
         </div>
     </div>
@@ -1180,6 +1187,7 @@
                                 <input id="userDeviceAvatarInput" type="file" accept="image/*" class="hidden" onchange="handleUserUploadCustomAvatar(this)">
                             </label>
                             <!-- Nút 2: Random avatar từ thư viện Palette -->
+                            <button type="button" onclick="openAvatarSelectModal()" class="w-full bg-pink-500/20 hover:bg-pink-500/30 border border-pink-300/40 text-pink-100 font-bold py-1.5 px-2 rounded-xl text-[11px]" style="margin-bottom:6px">🖼 Chọn từ thư viện</button>
                             <button type="button" onclick="randomizeAuthAvatar()" class="w-full bg-purple-500/20 hover:bg-purple-500/30 border border-purple-300/40 text-purple-100 font-bold py-1.5 px-2 rounded-xl text-[11px] active:scale-95 transition flex items-center justify-center gap-1">
                                 🎲 Random avatar
                             </button>
@@ -1268,6 +1276,21 @@
                 </button>
             </div>
 
+            <!-- ĐỔI TÊN TÀI KHOẢN TÙY Ý -->
+            <div id="changeUsernameSection" class="bg-black/30 border border-sky-300/30 rounded-2xl p-3 mb-4 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="block text-[11px] font-bold text-sky-200">Đổi tên tài khoản:</label>
+                    <span class="text-[9.5px] text-amber-200/80">Giữ nguyên toàn bộ dữ liệu</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <input id="accountModalNewNameInput" type="text" placeholder="Nhập tên mới tùy ý..." class="flex-1 min-w-0 bg-black/50 border border-white/20 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-pink-300">
+                    <button type="button" id="accountModalSaveNameBtn" onclick="submitChangeUsernameInModal()" class="bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 text-white font-extrabold px-3 py-1.5 rounded-xl text-[11px] active:scale-95 transition shrink-0 shadow">
+                        Lưu tên
+                    </button>
+                </div>
+                <p id="accountModalNameErr" class="hidden text-[10.5px] text-red-300 bg-red-500/20 px-2 py-1 rounded-lg border border-red-400/30"></p>
+            </div>
+
             <!-- ĐỔI AVATAR NGAY TRONG TÀI KHOẢN -->
             <div class="bg-black/30 border border-pink-300/30 rounded-2xl p-3 mb-4">
                 <label class="block text-[11px] font-bold text-pink-200 mb-2">Đổi ảnh đại diện:</label>
@@ -1280,7 +1303,8 @@
                             📁 Chọn ảnh từ máy
                             <input type="file" accept="image/*" class="hidden" onchange="handleUserUploadCustomAvatar(this)">
                         </label>
-                        <button type="button" onclick="randomizeAuthAvatar()" class="w-full bg-purple-500/20 hover:bg-purple-500/30 border border-purple-300/40 text-purple-100 font-bold py-1 px-2 rounded-xl text-[10.5px] active:scale-95 transition flex items-center justify-center gap-1">
+                        <button type="button" onclick="openAvatarSelectModal()" class="w-full bg-pink-500/20 hover:bg-pink-500/30 border border-pink-300/40 text-pink-100 font-bold py-1 px-2 rounded-xl text-[10.5px]" style="margin-bottom:6px">🖼 Chọn từ thư viện</button>
+<button type="button" onclick="randomizeAuthAvatar()" class="w-full bg-purple-500/20 hover:bg-purple-500/30 border border-purple-300/40 text-purple-100 font-bold py-1 px-2 rounded-xl text-[10.5px] active:scale-95 transition flex items-center justify-center gap-1">
                             🎲 Random avatar
                         </button>
                     </div>
@@ -1686,7 +1710,6 @@
                     <svg id="aiLockIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
                     <span id="aiBtnText">Link Google AI Studio (Chưa mở khóa)</span> ➔
                 </button>
-                <button id="skipCountdownDetailBtn" type="button" onclick="skipCountdownForActiveChar()" class="hidden mt-2 w-full inline-flex items-center justify-center gap-1.5 text-xs py-2.5 px-4 rounded-xl transition active:scale-95"></button>
 
                 <div class="mt-3 rounded-xl border border-pink-300/25 bg-pink-300/10 px-3 py-2 text-center">
                     <p id="pencilUnlockHint" class="text-xs font-bold leading-relaxed flex items-center justify-center gap-1.5 flex-wrap">
@@ -2072,6 +2095,9 @@
 
             <button id="fastSubmitBtn" onclick="processFastProofVerification()" class="jelly-btn w-full bg-gradient-to-r from-fuchsia-500 to-pink-600 font-extrabold text-sm py-2.5 rounded-xl shadow-lg flex items-center justify-center gap-2 text-white">
                 <span id="fastSubmitBtnText">Kiểm Tra AI & Mở Khóa Link</span>
+            </button>
+            <button type="button" id="directFastSosBtn" onclick="triggerDirectSosHelp('fast', 'directFastSosBtn')" class="mt-2 w-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-300/45 text-amber-200 font-extrabold py-2 px-3 rounded-xl text-[11px] active:scale-95 transition flex items-center justify-center gap-1.5">
+                <span>🆘 Bị treo / Duyệt lỗi? Gửi SOS nhờ Palette duyệt tay</span>
             </button>
             <p class="text-[10.5px] text-fuchsia-200/70 text-center mt-2 italic leading-tight">
                 * AI quét tự động trong vài giây, kiểm tra hợp lệ là link sẽ tự mở khóa ngay lập tức!
@@ -3813,10 +3839,20 @@
         }
 
         function showBrowserNotificationSafe(title, body) {
+            const pref = localStorage.getItem('palette_notify_pref');
+            if (!notificationsEnabled && ("Notification" in window) && Notification.permission === "granted" && pref !== 'false') {
+                notificationsEnabled = true;
+                localStorage.setItem('palette_notify_pref', 'true');
+                updateNotificationUI();
+            }
             if (!notificationsEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
             const uniqueTag = 'palette-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
             try {
-                new Notification(title, { body, icon: "https://files.catbox.moe/1foc7r.gif", tag: uniqueTag });
+                const n = new Notification(title, { body, icon: "https://files.catbox.moe/1foc7r.gif", tag: uniqueTag });
+                n.onclick = () => {
+                    try { window.focus(); } catch (_) {}
+                    try { n.close(); } catch (_) {}
+                };
             } catch (_) {
                 if (navigator.serviceWorker && navigator.serviceWorker.ready) {
                     navigator.serviceWorker.ready.then(reg => {
@@ -4062,6 +4098,7 @@
             }
 
             const input = document.getElementById('ownerGalleryFilesInput');
+            if (!input) { alert("Thiếu ô chọn ảnh (ownerGalleryFilesInput) trong HTML!"); return; }
             const files = Array.from(input.files || []);
 
             if (files.length === 0) {
@@ -4337,6 +4374,8 @@
                 document.body.appendChild(el);
             }
             el.loop = false;
+            el.onplay = () => updateMusicUI();
+            el.onpause = () => updateMusicUI();
             el.onended = function() {
                 playNextTrack();
             };
@@ -5273,7 +5312,8 @@
         let adminSelectedTags = [];
         let isOpenedFromHome = false;
         let activeProofType = 'Sắc màu gạo cội';
-        let notificationsEnabled = (localStorage.getItem('palette_notify_pref') === 'true');
+        let notificationsEnabled = (localStorage.getItem('palette_notify_pref') === 'true')
+            || (localStorage.getItem('palette_notify_pref') !== 'false' && typeof Notification !== 'undefined' && Notification.permission === 'granted');
         let currentEditingMenuKey = null;
 
         function safeParseLocalJson(key, fallback) {
@@ -5696,16 +5736,47 @@
             return String(username || "").trim().toLowerCase() === OWNER_USER.toLowerCase();
         }
 
+        function getCurrentUserKey() {
+            if (!currentUser) return '';
+            return (currentUser.accountKey || currentUser.username || '').toLowerCase();
+        }
+
+        function getCurrentUserUnlockedDocId() {
+            if (!currentUser) return '';
+            return currentUser.unlockedDocId || currentUser.username || '';
+        }
+
+        function getUserStorageKey(usernameOrKey) {
+            if (!usernameOrKey) return '';
+            const low = String(usernameOrKey).trim().toLowerCase();
+            if (currentUser && (getCurrentUserKey() === low || (currentUser.username || '').toLowerCase() === low)) {
+                return getCurrentUserKey();
+            }
+            if (registeredUsers[low]) return low;
+            const found = Object.entries(registeredUsers).find(([, u]) => (u?.username || '').toLowerCase() === low);
+            return found ? found[0] : low;
+        }
+
+        function getUserUnlockedDocId(usernameOrKey) {
+            const sKey = getUserStorageKey(usernameOrKey);
+            if (currentUser && getCurrentUserKey() === sKey) {
+                return getCurrentUserUnlockedDocId();
+            }
+            const u = registeredUsers[sKey];
+            if (u) return u.unlockedDocId || u.username || sKey;
+            return String(usernameOrKey || sKey);
+        }
+
         function getUserPencilCount(username) {
             if (!username) return 0;
             if (isOwnerUsername(username)) return 10;
-            const key = String(username).trim().toLowerCase();
+            const key = getUserStorageKey(username);
             return Math.max(0, Number(userPencilsData[key]?.count) || 0);
         }
 
         async function adjustUserPencilsSafely(username, delta) {
             if (!username || !Number.isFinite(delta) || delta === 0) return getUserPencilCount(username);
-            const uKey = username.toLowerCase();
+            const uKey = getUserStorageKey(username);
             if (isOwnerUsername(username)) {
                 userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: 10 };
                 db.collection("pencils").doc(uKey).set({ count: 10 }, { merge: true }).catch(() => {});
@@ -5748,9 +5819,9 @@
 
         async function addPencilToUser(username, amount, reason = "", showSparkles = true) {
             if (!username || !Number.isFinite(amount) || amount <= 0) return;
-            const uKey = username.toLowerCase();
+            const uKey = getUserStorageKey(username);
             const nextCount = await adjustUserPencilsSafely(username, amount);
-            if (showSparkles && currentUser?.username.toLowerCase() === uKey) createPencilSparkles();
+            if (showSparkles && currentUser && getCurrentUserKey() === uKey) createPencilSparkles();
             if (reason) {
                 triggerNotification("Nhận Bút Chì Màu Mới!", `Bạn vừa nhận được +${amount} Bút Chì Màu (${reason})! Hiện có: ${nextCount} chì.`, username);
             }
@@ -5773,7 +5844,7 @@
             }
 
             const todayStr = getLocalDateKey();
-            const userData = userPencilsData[currentUser.username.toLowerCase()] || {};
+            const userData = userPencilsData[getCurrentUserKey()] || {};
             const checkinProgress = getCheckinProgress(userData, todayStr);
             const checkinBtn = document.getElementById('dailyCheckinBtn');
             if (checkinBtn) {
@@ -5820,11 +5891,10 @@
                 return;
             }
 
-            const uKey = currentUser.username.toLowerCase();
+            const uKey = getCurrentUserKey();
             const todayStr = getLocalDateKey();
             const cachedData = userPencilsData[uKey] || {};
 
-            // Nếu hôm nay đã điểm danh rồi, thông báo rõ ràng cho user biết
             if (cachedData.lastCheckinDate === todayStr) {
                 alert("✨ Hôm nay bạn đã hoàn thành điểm danh rồi nhé! Hãy quay lại vào ngày mai để tiếp tục nhận Bút Chì Màu 💖");
                 return;
@@ -5838,8 +5908,8 @@
 
             const pencilRef = db.collection("pencils").doc(uKey);
             try {
-                // Đọc trực tiếp tài liệu từ Firebase (hoạt động tốt cả khi mạng chập chờn)
-                const snapshot = await pencilRef.get();
+                // Ưu tiên đọc trực tiếp từ Server để không dính dữ liệu cũ trong cache
+                const snapshot = await pencilRef.get({ source: 'server' }).catch(() => pencilRef.get());
                 const data = snapshot.exists ? snapshot.data() : {};
 
                 let prevDate = data.lastCheckinDate || "";
@@ -5875,39 +5945,63 @@
         }
 
         // ================= POPUP CHỌN / RANDOM AVATAR =================
-        function openAvatarSelectModal() {
+        async function loadAvatarGalleryOnce() {
+            if (window._avatarGalleryLoaded) return;
+            try {
+                const snap = await db.collection("avatar_gallery").get();
+                const remoteList = [];
+                snap.forEach(doc => {
+                    const d = doc.data() || {};
+                    if (d.src) remoteList.push({ id: doc.id, src: d.src, uploadedAt: d.uploadedAt || 0 });
+                });
+                remoteList.sort((a, b) => (Number(b.uploadedAt) || 0) - (Number(a.uploadedAt) || 0));
+                if (remoteList.length > 0) {
+                    avatarGallery = remoteList;
+                }
+                window._avatarGalleryLoaded = true;
+            } catch (_) {}
+            if (avatarGallery.length === 0) {
+                avatarGallery = PALETTE_DEFAULT_AVATARS.map((src, idx) => ({ id: `def-${idx}`, src, uploadedAt: 0 }));
+            }
+        }
+
+        function fillAvatarDropdownOptions() {
+            const dropdown = document.getElementById('modalAvatarDropdown');
+            if (!dropdown) return;
+            dropdown.innerHTML = '<option value="">-- Chọn ảnh trong thư viện --</option>';
+            avatarGallery.forEach((av, idx) => {
+                const opt = document.createElement('option');
+                opt.value = av.src;
+                opt.textContent = `Avatar ${idx + 1}`;
+                dropdown.appendChild(opt);
+            });
+        }
+
+        async function openAvatarSelectModal() {
             const modal = document.getElementById('avatarSelectModal');
             const preview = document.getElementById('modalAvatarPreview');
-            const dropdown = document.getElementById('modalAvatarDropdown');
             const ownerArea = document.getElementById('ownerUploadAvatarArea');
 
             // Hiển thị avatar hiện tại
-            const currentSrc = selectedAuthAvatar || (currentUser ? registeredUsers[currentUser.username.toLowerCase()]?.avatar : "") || "";
+            const uKey = getCurrentUserKey();
+            const currentSrc = selectedAuthAvatar || (currentUser ? (currentUser.avatar || registeredUsers[uKey]?.avatar) : "") || "";
             if (preview) {
                 preview.src = currentSrc;
                 preview.style.display = currentSrc ? 'block' : 'none';
             }
 
-            // Đổ danh sách avatar vào dropdown
-            if (dropdown) {
-                dropdown.innerHTML = '<option value="">-- Chọn ảnh trong thư viện --</option>';
-                avatarGallery.forEach((av, idx) => {
-                    const opt = document.createElement('option');
-                    opt.value = av.src;
-                    opt.textContent = `Avatar ${idx + 1}`;
-                    dropdown.appendChild(opt);
-                });
-            }
-
             // Chỉ chủ web mới thấy ô up nhiều ảnh vào thư viện
             const isOwner = currentUser?.isOwner || (document.getElementById('authUsername')?.value.trim().toLowerCase() === OWNER_USER.toLowerCase());
             if (ownerArea) ownerArea.classList.toggle('hidden', !isOwner);
+            if (!modal) return;
 
             modal.classList.remove('hidden');
+            await loadAvatarGalleryOnce();
+            fillAvatarDropdownOptions();
         }
 
         function closeAvatarSelectModal() {
-            document.getElementById('avatarSelectModal').classList.add('hidden');
+            document.getElementById('avatarSelectModal')?.classList.add('hidden');
         }
 
         function selectAvatarFromModal(src) {
@@ -5952,6 +6046,7 @@
 
         async function ownerUploadMultipleAvatars() {
             const input = document.getElementById('ownerMultipleAvatarFiles');
+            if (!input) { alert("Thiếu ô chọn ảnh (ownerMultipleAvatarFiles) trong HTML!"); return; }
             const files = Array.from(input.files || []);
             if (!files.length) {
                 alert("Vui lòng chọn ít nhất một ảnh từ thiết bị!");
@@ -5960,12 +6055,13 @@
             try {
                 for (const file of files) {
                     const src = await compressUploadedImage(file, 450, 0.7);
-                    await db.collection("avatar_gallery").add({
+                    const docRef = await db.collection("avatar_gallery").add({
                         src,
                         fileName: file.name || "avatar.jpg",
                         uploadedAt: Date.now(),
                         uploadedBy: currentUser ? currentUser.username : OWNER_USER
                     });
+                    avatarGallery.unshift({ id: docRef.id, src, uploadedAt: Date.now() });
                 }
                 input.value = "";
                 alert(`Đã tải thành công ${files.length} ảnh vào thư viện Random của Palette!`);
@@ -6040,7 +6136,7 @@
                         <span class="text-xs font-bold text-pink-200 truncate flex-1 text-left">${c.name}</span>
                         ${isUnlocked
                             ? '<span class="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-300/30 px-1.5 py-0.5 rounded-full font-bold">Đã mở</span>'
-                            : (isCountingDown ? '<span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-300/30 px-1.5 py-0.5 rounded-full font-bold">Đợi (6 chì)</span>' : (isFastCharActive(c) ? '<span class="text-[9px] bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-300/30 px-1.5 py-0.5 rounded-full font-bold">Nhanh nhẹn</span>' : ''))}
+                            : (isCountingDown ? '<span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-300/30 px-1.5 py-0.5 rounded-full font-bold">Đang đợi</span>' : (isFastCharActive(c) ? '<span class="text-[9px] bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-300/30 px-1.5 py-0.5 rounded-full font-bold">Nhanh nhẹn</span>' : ''))}
                     </div>
                 `;
             }).join('');
@@ -6096,15 +6192,15 @@
                 if (isUnlocked) {
                     btn.className = "jelly-btn w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-lg";
                     btn.innerText = "🔓 ĐÃ MỞ KHÓA - Mở Link Ngay ➔";
-                    btn.onclick = () => window.open(char.aiStudioUrl, '_blank');
+                    btn.onclick = () => openCharAiLinkAndSave(char.id, char.aiStudioUrl);
                 } else if (char.status === 'closed') {
                     btn.className = "w-full bg-red-500/20 text-red-200 border border-red-400/40 font-bold text-xs py-2.5 px-3 rounded-xl cursor-not-allowed";
                     btn.innerText = "Link nhân vật hiện đang fix";
                     btn.onclick = null;
                 } else if (isCountingDown) {
-                    btn.className = "jelly-btn w-full bg-gradient-to-r from-pink-500 via-amber-400 to-purple-500 hover:brightness-110 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-lg active:scale-95 transition";
-                    btn.innerText = "⚡ Dùng 6 Chì Màu Mở Ngay (Đã duyệt)";
-                    btn.onclick = () => skipCountdownWithSixPencils(char.id);
+                    btn.className = "w-full bg-amber-500/20 text-amber-200 border border-amber-300/40 font-bold text-xs py-2.5 px-3 rounded-xl cursor-not-allowed";
+                    btn.innerText = "⏳ Đang đếm ngược chờ mở link";
+                    btn.onclick = null;
                 } else if (isFastCharActive(char)) {
                     btn.className = "jelly-btn w-full bg-gradient-to-r from-fuchsia-500 to-pink-500 hover:brightness-110 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-lg active:scale-95 transition";
                     btn.innerText = "⚡ Vào Sắc Màu Nhanh Nhẹn để lấy link ➔";
@@ -6151,43 +6247,6 @@
         });
 
         function renderUnlockedCharListInModal() {
-            const skipBox = document.getElementById('countingDownSkipBoxInModal');
-            if (skipBox) {
-                const now = Date.now();
-                const timers = currentUser ? (userUnlockTimers[currentUser.username] || userUnlockTimers[currentUser.username.toLowerCase()] || {}) : {};
-                const unlockedMap = currentUser ? (userUnlockedState[currentUser.username] || {}) : {};
-                const countingChars = characters.filter(c => c.status !== 'closed' && !unlockedMap[c.id] && timers[c.id] && now < timers[c.id]);
-
-                if (countingChars.length === 0) {
-                    skipBox.innerHTML = '';
-                    skipBox.classList.add('hidden');
-                } else {
-                    const curPencils = getUserPencilCount(currentUser.username);
-                    const hasSix = curPencils >= 6;
-                    skipBox.classList.remove('hidden');
-                    skipBox.innerHTML = `
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-extrabold text-amber-300 uppercase">⚡ Đã duyệt - Đổi 6 Chì mở ngay:</span>
-                            <span class="text-[11px] text-pink-200 font-bold">Cần: 6 Chì</span>
-                        </div>
-                        <p class="text-[10.5px] text-sky-100/80">Các nhân vật bên dưới đã duyệt ảnh xong và đang đếm ngược. Dùng 6 Chì Màu để mở link ngay không cần chờ:</p>
-                        <div class="space-y-1.5">
-                            ${countingChars.map(c => `
-                                <div class="flex items-center justify-between gap-2 bg-black/45 border border-white/10 p-2 rounded-xl">
-                                    <div class="flex items-center gap-2 min-w-0">
-                                        <img src="${getSafeCatboxImgUrl(c.image)}" referrerpolicy="no-referrer" onerror="handleCatboxImgError(this, '${cmtEsc(c.image)}')" class="w-7 h-7 rounded-lg object-cover shrink-0">
-                                        <span class="text-xs font-bold text-pink-200 truncate">${cmtEsc(c.name)}</span>
-                                    </div>
-                                    <button type="button" onclick="skipCountdownBySafeId('${cmtSafeId(c.id)}')" class="${hasSix ? 'bg-gradient-to-r from-pink-500 to-amber-400 text-black font-black' : 'bg-white/10 text-pink-200/80 border border-pink-300/30 font-bold'} text-[11px] px-2.5 py-1.5 rounded-lg shrink-0 active:scale-95 transition">
-                                        ${hasSix ? '⚡ Mở ngay (-6 chì)' : `Cần 6 chì (${curPencils}/6)`}
-                                    </button>
-                                </div>
-                            `).join('')}
-                        </div>
-                    `;
-                }
-            }
-
             const box = document.getElementById('unlockedCharListInModal');
             box.innerHTML = '';
             
@@ -6242,9 +6301,9 @@
 
             if (!confirm(`Bạn có chắc chắn muốn dùng 10 Bút Chì Màu để mở khóa link nhân vật "${targetChar.name}" mà không cần xét duyệt?`)) return;
 
-            const uKey = currentUser.username.toLowerCase();
+            const uKey = getCurrentUserKey();
             const pencilRef = db.collection("pencils").doc(uKey);
-            const unlockedRef = db.collection("unlocked").doc(currentUser.username);
+            const unlockedRef = db.collection("unlocked").doc(getCurrentUserUnlockedDocId());
             try {
                 // Đọc và ghi trực tiếp, không dùng Transaction để tránh bị nghẽn mạng
                 const [pencilSnapshot, unlockedSnapshot] = await Promise.all([
@@ -6284,10 +6343,11 @@
                 renderFastColorCenter();
                 createPencilSparkles();
 
+                recordUserUnlockTimestamp(currentUser.username, targetChar.id);
+                await autoHeartCharOnUnlock(currentUser.username, targetChar.id);
                 if (selectedMiniRedeemChar && selectedMiniRedeemChar.id === targetChar.id) {
                     openMiniRedeemModal(targetChar);
                 }
-                recordUserUnlockTimestamp(currentUser.username, targetChar.id);
 
                 logMemberActivity("Đổi 10 Chì Màu mở link 🔓", `Nhân vật: ${targetChar.name}`, "link", {
                     charId: targetChar.id,
@@ -6367,7 +6427,7 @@
             const pingBtn = document.getElementById('pingPaletteBtn');
             if (!input || !pingBtn) return;
             const isLongEnough = (input.value || '').trim().length >= 1000;
-            const pencilData = currentUser ? userPencilsData[currentUser.username.toLowerCase()] : null;
+            const pencilData = currentUser ? userPencilsData[getCurrentUserKey()] : null;
             const alreadyPingedToday = Boolean(pencilData?.lastPingDate === getLocalDateKey());
 
             const bellSvg = `<svg class="custom-bell-icon w-3.5 h-3.5 text-pink-200 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2"></path><path d="M6.7 8.2a5.5 5.5 0 0 1 10.6 0c.8 3.4.2 5.6 2.2 7.8H4.5c2-2.2 1.4-4.4 2.2-7.8Z"></path><path d="M9.6 19a2.6 2.6 0 0 0 4.8 0"></path><path d="M4 4l2 2"></path><path d="m20 4-2 2"></path></svg>`;
@@ -6393,7 +6453,7 @@
         function togglePingButton() {
             const input = document.getElementById('mainCommentInput');
             if ((input?.value || '').trim().length < 1000) return;
-            if (currentUser && userPencilsData[currentUser.username.toLowerCase()]?.lastPingDate === getLocalDateKey()) {
+            if (currentUser && userPencilsData[getCurrentUserKey()]?.lastPingDate === getLocalDateKey()) {
                 updateCommentPingAvailability();
                 alert("Mỗi tài khoản chỉ được Ping một lần mỗi ngày. Bạn có thể Ping lại vào ngày mai nhé!");
                 return;
@@ -6685,14 +6745,15 @@
             const countSpan = document.getElementById('adminPendingPencilCount');
             const shopSection = document.getElementById('ownerPencilShopSection');
             const shopCount = document.getElementById('pencilShopPendingCount');
-            if (shopCount) shopCount.innerText = pendingPencilRequests.length;
+            const totalShopPending = pendingPencilRequests.length + (Array.isArray(pendingCmtRewards) ? pendingCmtRewards.length : 0);
+            if (shopCount) shopCount.innerText = totalShopPending;
             if (shopSection) shopSection.classList.toggle('hidden', !isOwner);
-            if (isOwner && pendingPencilRequests.length > 0) {
+            if (isOwner && totalShopPending > 0) {
                 if (btn) {
                     btn.classList.remove('hidden');
                     btn.classList.add('flex');
                 }
-                if (countSpan) countSpan.innerText = pendingPencilRequests.length;
+                if (countSpan) countSpan.innerText = totalShopPending;
             } else {
                 if (btn) {
                     btn.classList.add('hidden');
@@ -6907,6 +6968,16 @@
                 }
             }, () => {});
 
+            window.freeOpenNormalLinks = localStorage.getItem('palette_free_open_normal_links') === 'true';
+            db.collection("settings").doc("free_open_config").onSnapshot((doc) => {
+                if (!doc.exists) return;
+                const val = Boolean(doc.data()?.freeOpenNormalLinks);
+                window.freeOpenNormalLinks = val;
+                try { localStorage.setItem('palette_free_open_normal_links', String(val)); } catch (_) {}
+                updateFreeOpenToggleUI();
+                updateAIStudioButton();
+            }, () => {});
+
             db.collection("settings").doc("proof_samples").onSnapshot((doc) => {
                 if (doc.exists && doc.data()?.samples) {
                     const s = doc.data().samples;
@@ -6921,27 +6992,15 @@
                     renderAdminProofSamplesPanel();
                 }
             }, () => {});
-
-            db.collection("cmt_reward_requests").onSnapshot((snapshot) => {
-                const previousIds = knownCmtRewardIds;
-                pendingCmtRewards = [];
-                snapshot.forEach(doc => { pendingCmtRewards.push({ id: doc.id, ...doc.data() }); });
-                pendingCmtRewards.sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
-                const currentIds = new Set(pendingCmtRewards.map(r => r.id));
-                if (previousIds) {
-                    pendingCmtRewards.filter(r => !previousIds.has(r.id)).forEach(r => {
-                        playPaletteTingSound();
-                        showInAppNotifyToast("📸 Có ảnh cmt mới chờ duyệt!", `${r.username || "Một thành viên"} vừa gửi ảnh cho ${r.charName || "nhân vật"}. Mở Cửa Hàng Bút Chì để duyệt nhé!`);
-                    });
-                }
-                knownCmtRewardIds = currentIds;
-                updateAdminPencilNotificationBadge();
-                const reqModal = document.getElementById('adminPencilRequestsModal');
-                if (reqModal && !reqModal.classList.contains('hidden')) renderAdminCmtRewards();
-            }, () => {});
             db.collection("settings").doc("main").onSnapshot((doc) => {
                 if (!doc.exists) return;
                 const data = doc.data() || {};
+                if (typeof data.freeOpenNormalLinks === 'boolean') {
+                    window.freeOpenNormalLinks = data.freeOpenNormalLinks;
+                    try { localStorage.setItem('palette_free_open_normal_links', String(data.freeOpenNormalLinks)); } catch (_) {}
+                    updateFreeOpenToggleUI();
+                    updateAIStudioButton();
+                }
                 if (data.availableCategories) availableCategories = data.availableCategories;
                 if (data.customMenuIcons && !window._menuIconsDocUpdatedAt) {
                     customMenuIcons = { ...customMenuIcons, ...data.customMenuIcons };
@@ -7009,7 +7068,8 @@
         // Tải duy nhất dữ liệu của chính người đang đăng nhập (Tiết kiệm 80% lượt đọc)
         function initUserSpecificListeners(username) {
             if (!username) return;
-            const uKey = username.toLowerCase();
+            const uKey = getCurrentUserKey() || username.toLowerCase();
+            const unlDocId = getCurrentUserUnlockedDocId() || username;
             window.hasPencilsServerSynced = false;
             window.hasUnlockTimestampsServerSynced = false;
 
@@ -7022,6 +7082,15 @@
                 if (doc.exists) {
                     const data = doc.data();
                     registeredUsers[uKey] = data;
+                    if (currentUser) {
+                        if (data.username && data.username !== currentUser.username) {
+                            currentUser.username = data.username;
+                            document.getElementById('navUsername').innerText = data.username;
+                            const cmtU = document.getElementById('currentCommentUser');
+                            if (cmtU) cmtU.innerText = data.username;
+                        }
+                        if (data.unlockedDocId) currentUser.unlockedDocId = data.unlockedDocId;
+                    }
                     if (isValidAvatarSrc(data.avatar) && data.avatar !== currentUser?.avatar) {
                         if (currentUser) currentUser.avatar = data.avatar;
                         selectedAuthAvatar = data.avatar;
@@ -7059,12 +7128,12 @@
             if (window._unlockTimersUnsub) { window._unlockTimersUnsub(); window._unlockTimersUnsub = null; }
             if (window._unlockTimestampsUnsub) { window._unlockTimestampsUnsub(); window._unlockTimestampsUnsub = null; }
 
-            unlockedUnsub = db.collection("unlocked").doc(username).onSnapshot(doc => {
+            unlockedUnsub = db.collection("unlocked").doc(unlDocId).onSnapshot(doc => {
                 window._unlockedExactMap = doc.exists ? (doc.data().chars || {}) : {};
                 applyMergedUnlockedForUser();
             });
 
-            if (username !== uKey) {
+            if (unlDocId !== uKey) {
                 window._unlockedLowerUnsub = db.collection("unlocked").doc(uKey).onSnapshot(doc => {
                     window._unlockedLowerMap = doc.exists ? (doc.data().chars || {}) : {};
                     applyMergedUnlockedForUser();
@@ -7157,12 +7226,84 @@
             });
         }
 
+        let ownerUnreadActivitiesCount = 0;
+        let ownerAckActTs = Number(localStorage.getItem('palette_owner_ack_act_ts')) || 0;
+
+        function updateOwnerUnreadActivityBadge() {
+            const isOwner = checkIsOwnerAccount();
+            const actBadge = document.getElementById('ownerUnreadActivityBadge');
+            const navBadge = document.getElementById('navUnreadNotifyBadge');
+            if (actBadge) {
+                if (isOwner && ownerUnreadActivitiesCount > 0) {
+                    actBadge.innerText = `⚡${ownerUnreadActivitiesCount > 99 ? '99+' : ownerUnreadActivitiesCount}`;
+                    actBadge.classList.remove('hidden');
+                } else {
+                    actBadge.classList.add('hidden');
+                }
+            }
+            if (navBadge) {
+                if (isOwner && ownerUnreadActivitiesCount > 0) {
+                    navBadge.innerText = `🔔${ownerUnreadActivitiesCount > 99 ? '99+' : ownerUnreadActivitiesCount}`;
+                    navBadge.classList.remove('hidden');
+                } else {
+                    navBadge.classList.add('hidden');
+                }
+            }
+        }
+
+        function markOwnerActivitiesAsRead() {
+            if (!checkIsOwnerAccount()) return;
+            const newestTs = memberActivities.reduce((mx, a) => Math.max(mx, Number(a.createdAt) || 0), ownerAckActTs);
+            const nextAck = Math.max(Date.now(), newestTs);
+            ownerAckActTs = nextAck;
+            ownerUnreadActivitiesCount = 0;
+            localStorage.setItem('palette_owner_ack_act_ts', String(nextAck));
+            localStorage.setItem('palette_owner_last_seen_act_ts', String(nextAck));
+            db.collection("settings").doc("owner_notify_state").set({
+                lastAckActTs: nextAck,
+                lastSeenActTs: nextAck
+            }, { merge: true }).catch(() => {});
+            updateOwnerUnreadActivityBadge();
+        }
+
         // Chỉ Chủ Web (Bibi 0304) mới tải danh sách duyệt Ping và nhật ký hoạt động
         function initOwnerSpecificListeners() {
             if (!checkIsOwnerAccount() || isOwnerListenersActive) return;
             isOwnerListenersActive = true;
             const ownerSeenActTsKey = 'palette_owner_last_seen_act_ts';
+            const ownerSeenActIdsKey = 'palette_owner_seen_act_ids';
             const notifiedOwnerActivityIds = new Set();
+
+            const loadSeenIds = () => {
+                try {
+                    const arr = JSON.parse(localStorage.getItem(ownerSeenActIdsKey) || '[]');
+                    return new Set(Array.isArray(arr) ? arr : []);
+                } catch (_) { return new Set(); }
+            };
+            const saveSeenIds = (acts) => {
+                try {
+                    localStorage.setItem(ownerSeenActIdsKey, JSON.stringify(acts.slice(0, 150).map(a => a.id).filter(Boolean)));
+                } catch (_) {}
+            };
+
+            db.collection("settings").doc("owner_notify_state").onSnapshot((doc) => {
+                if (!doc.exists) return;
+                const d = doc.data() || {};
+                const remoteAck = Number(d.lastAckActTs) || 0;
+                const remoteSeen = Number(d.lastSeenActTs) || 0;
+                if (remoteAck > ownerAckActTs) {
+                    ownerAckActTs = remoteAck;
+                    localStorage.setItem('palette_owner_ack_act_ts', String(remoteAck));
+                }
+                const localSeen = Number(localStorage.getItem(ownerSeenActTsKey)) || 0;
+                if (remoteSeen > localSeen) {
+                    localStorage.setItem(ownerSeenActTsKey, String(remoteSeen));
+                }
+                if (memberActivities.length > 0) {
+                    ownerUnreadActivitiesCount = memberActivities.filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                    updateOwnerUnreadActivityBadge();
+                }
+            }, () => {});
 
             const notifyOwnerForActivity = (act) => {
                 const cat = getActivityCategory(act);
@@ -7186,7 +7327,7 @@
                     : cat === 'wheel' ? miniPrefix
                     : '✨ Hoạt động mới';
                 const toastTitle = `${prefixIcon}: ${act.username}`;
-                showInAppNotifyToast(toastTitle, `${act.title}${act.details ? ` · ${act.details}` : ''}`);
+                showInAppNotifyToast(toastTitle, `${act.title}${act.details ? ` · ${act.details}` : ''}`, () => openUsersListModal('activities'));
                 showBrowserNotificationSafe(toastTitle, act.details || act.title);
             };
 
@@ -7218,7 +7359,7 @@
                 snapshot.forEach(doc => { pendingCmtRewards.push({ id: doc.id, ...doc.data() }); });
                 pendingCmtRewards.sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
                 const currentIds = new Set(pendingCmtRewards.map(r => r.id));
-                if (previousIds) {
+                if (previousIds && checkIsOwnerAccount()) {
                     pendingCmtRewards.filter(r => !previousIds.has(r.id)).forEach(r => {
                         playPaletteTingSound();
                         showInAppNotifyToast("📸 Có ảnh cmt mới chờ duyệt!", `${r.username || "Một thành viên"} vừa gửi ảnh cho ${r.charName || "nhân vật"}. Mở Cửa Hàng Bút Chì để duyệt nhé!`);
@@ -7230,29 +7371,41 @@
                 if (reqModal && !reqModal.classList.contains('hidden')) renderAdminCmtRewards();
             }, () => {});
 
-            db.collection("activities").orderBy("createdAt", "desc").limit(150).onSnapshot((snapshot) => {
+            const handleActivitiesSnapshot = (snapshot) => {
                 const prevIds = knownOwnerActivityIds;
                 memberActivities = [];
                 snapshot.forEach(doc => { memberActivities.push({ id: doc.id, ...doc.data() }); });
                 memberActivities.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
                 const currIds = new Set(memberActivities.map(a => a.id));
                 const savedSeenTs = Number(localStorage.getItem(ownerSeenActTsKey)) || 0;
+                const savedSeenIds = loadSeenIds();
+
+                if (!ownerAckActTs) {
+                    const startOfToday = new Date();
+                    startOfToday.setHours(0, 0, 0, 0);
+                    ownerAckActTs = savedSeenTs > 0 ? savedSeenTs : startOfToday.getTime();
+                    localStorage.setItem('palette_owner_ack_act_ts', String(ownerAckActTs));
+                }
 
                 if (!prevIds) {
-                    if (savedSeenTs > 0) {
-                        const missedActs = memberActivities.filter(a => (Number(a.createdAt) || 0) > savedSeenTs && !notifiedOwnerActivityIds.has(a.id));
-                        missedActs.forEach(a => notifiedOwnerActivityIds.add(a.id));
-                        if (missedActs.length === 1) {
-                            notifyOwnerForActivity(missedActs[0]);
-                            playPaletteTingSound();
-                        } else if (missedActs.length > 1) {
-                            const latestAct = missedActs[0];
-                            const summaryTitle = `⚡ Có ${missedActs.length} hoạt động mới`;
-                            const summaryBody = `${latestAct.username}: ${latestAct.title}${latestAct.details ? ` · ${latestAct.details}` : ''}`;
-                            showInAppNotifyToast(summaryTitle, summaryBody);
-                            showBrowserNotificationSafe(summaryTitle, summaryBody);
-                            playPaletteTingSound();
-                        }
+                    const missedActs = memberActivities.filter(a => {
+                        if (notifiedOwnerActivityIds.has(a.id)) return false;
+                        const ts = Number(a.createdAt) || 0;
+                        if (savedSeenTs > 0 && ts > savedSeenTs) return true;
+                        if (savedSeenIds.size > 0 && !savedSeenIds.has(a.id) && ts > (savedSeenTs - 3600000)) return true;
+                        return false;
+                    });
+                    missedActs.forEach(a => notifiedOwnerActivityIds.add(a.id));
+                    if (missedActs.length === 1) {
+                        notifyOwnerForActivity(missedActs[0]);
+                        playPaletteTingSound();
+                    } else if (missedActs.length > 1) {
+                        const latestAct = missedActs[0];
+                        const summaryTitle = `⚡ Có ${missedActs.length} hoạt động mới`;
+                        const summaryBody = `${latestAct.username}: ${latestAct.title}${latestAct.details ? ` · ${latestAct.details}` : ''}`;
+                        showInAppNotifyToast(summaryTitle, summaryBody, () => openUsersListModal('activities'));
+                        showBrowserNotificationSafe(summaryTitle, summaryBody);
+                        playPaletteTingSound();
                     }
                     memberActivities.forEach(a => notifiedOwnerActivityIds.add(a.id));
                 } else {
@@ -7265,7 +7418,7 @@
                         const latestAct = newActs[0];
                         const summaryTitle = `⚡ Có ${newActs.length} hoạt động mới`;
                         const summaryBody = `${latestAct.username}: ${latestAct.title}${latestAct.details ? ` · ${latestAct.details}` : ''}`;
-                        showInAppNotifyToast(summaryTitle, summaryBody);
+                        showInAppNotifyToast(summaryTitle, summaryBody, () => openUsersListModal('activities'));
                         showBrowserNotificationSafe(summaryTitle, summaryBody);
                         playPaletteTingSound();
                     }
@@ -7273,10 +7426,23 @@
 
                 if (!snapshot.metadata.fromCache) {
                     const newestTs = memberActivities.reduce((mx, a) => Math.max(mx, Number(a.createdAt) || 0), savedSeenTs);
-                    if (newestTs > 0) localStorage.setItem(ownerSeenActTsKey, String(newestTs));
+                    if (newestTs > 0) {
+                        localStorage.setItem(ownerSeenActTsKey, String(newestTs));
+                        db.collection("settings").doc("owner_notify_state").set({ lastSeenActTs: newestTs }, { merge: true }).catch(() => {});
+                    }
+                    saveSeenIds(memberActivities);
                     knownOwnerActivityIds = currIds;
                 } else if (!knownOwnerActivityIds) {
                     knownOwnerActivityIds = currIds;
+                }
+
+                const isViewingActivitiesModal = !document.getElementById('registeredUsersModal')?.classList.contains('hidden') && activeUsersModalTab === 'activities';
+                const isViewingAccountActivities = !document.getElementById('userAccountModal')?.classList.contains('hidden') && ownerNotifyFilter === 'activities';
+                if (isViewingActivitiesModal || isViewingAccountActivities) {
+                    markOwnerActivitiesAsRead();
+                } else {
+                    ownerUnreadActivitiesCount = memberActivities.filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                    updateOwnerUnreadActivityBadge();
                 }
 
                 updateActivitiesBadgeUI();
@@ -7289,6 +7455,15 @@
                 if (reviewModal && !reviewModal.classList.contains('hidden')) {
                     renderAdminPendingLinkReviews();
                 }
+            };
+
+            db.collection("activities").orderBy("createdAt", "desc").limit(150).onSnapshot(handleActivitiesSnapshot, (err) => {
+                console.warn("Lỗi listener activities (thử fallback):", err);
+                if (err && err.code === 'resource-exhausted') {
+                    handleQuotaExceededError();
+                    return;
+                }
+                db.collection("activities").limit(150).onSnapshot(handleActivitiesSnapshot, () => {});
             });
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
@@ -7552,7 +7727,7 @@
             const waitLabel = waitMs >= 3600000 ? `${Math.round(waitMs / 3600000 * 10) / 10} tiếng` : `${Math.round(waitMs / 60000)} phút`;
 
             if (isNoEvent) {
-                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt tại Sắc Màu Nhanh Nhẹn (không cần feedback hay join Discord).<br>• <b>Cách lấy:</b> Thả tim và nộp ảnh Facebook hợp lệ, sau khi ảnh được duyệt là mở khóa link ngay.`; 
+                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt tại Sắc Màu Nhanh Nhẹn (không cần feedback hay join Discord).<br>• <b>Cách lấy:</b> Thả tim và nộp ảnh Facebook hợp lệ, sau khi ảnh được duyệt là mở khóa link ngay.-`; 
             } else {
                 descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt khi Palette up plot mới (không cần feedback hay join Discord).<br>• <b>Trong ${durationStr} đầu:</b> Nộp ảnh Facebook được duyệt thành công sẽ <b>mở khóa link ngay lập tức</b>.<br>• <b>Sau ${durationStr}:</b> Nhân vật sẽ tự động chuyển sang chế độ mở link sau khi duyệt ảnh Facebook.`;
             }
@@ -7560,9 +7735,17 @@
 
         function openUserAccountModal() {
             if (!currentUser) return;
+            const uKey = getCurrentUserKey();
             document.getElementById('accountModalUsername').innerText = currentUser.username;
-            const avatar = registeredUsers[currentUser.username.toLowerCase()]?.avatar || currentUser.avatar || PALETTE_DEFAULT_AVATARS[0];
+            const avatar = registeredUsers[uKey]?.avatar || currentUser.avatar || PALETTE_DEFAULT_AVATARS[0];
             updateAccountAvatarUI(avatar);
+
+            const renameSec = document.getElementById('changeUsernameSection');
+            const renameInp = document.getElementById('accountModalNewNameInput');
+            const renameErr = document.getElementById('accountModalNameErr');
+            if (renameSec) renameSec.classList.toggle('hidden', checkIsOwnerAccount());
+            if (renameInp) renameInp.value = currentUser.username || "";
+            if (renameErr) renameErr.classList.add('hidden');
 
             const pushBox = document.getElementById('ownerPhonePushBox');
             const topicInput = document.getElementById('ownerNtfyTopicInput');
@@ -7585,6 +7768,7 @@
 
         function setOwnerNotifyFilter(filterType) {
             ownerNotifyFilter = filterType;
+            if (filterType === 'activities') markOwnerActivitiesAsRead();
             renderUserNotifications();
             playCheerfulClickSound();
         }
@@ -7596,7 +7780,7 @@
             if (!listContainer || !countEl || !currentUser) return;
             listContainer.innerHTML = '';
 
-            const logs = userNotificationLogs[currentUser.username.toLowerCase()] || [];
+            const logs = userNotificationLogs[getCurrentUserKey()] || [];
             countEl.innerText = logs.length;
 
             const isFailLog = (item) => Boolean(item.isFail || (item.title || '').toLowerCase().includes('thất bại'));
@@ -7644,6 +7828,18 @@
                     listContainer.appendChild(el);
                 });
                 return;
+            }
+
+            if (currentUser.isOwner && ownerNotifyFilter === 'all' && ownerUnreadActivitiesCount > 0) {
+                const actAlertBanner = document.createElement('button');
+                actAlertBanner.type = 'button';
+                actAlertBanner.onclick = () => setOwnerNotifyFilter('activities');
+                actAlertBanner.className = "w-full mb-2 bg-gradient-to-r from-amber-500/20 to-pink-500/20 hover:brightness-110 border border-amber-300/60 p-2.5 rounded-xl text-left flex items-center justify-between gap-2 active:scale-98 transition";
+                actAlertBanner.innerHTML = `
+                    <span class="text-[11px] font-black text-amber-200">⚡ Có ${ownerUnreadActivitiesCount} hoạt động mới trên web!</span>
+                    <span class="text-[10px] font-extrabold text-pink-200 shrink-0">Xem ngay ➔</span>
+                `;
+                listContainer.appendChild(actAlertBanner);
             }
 
             const visibleLogs = (currentUser.isOwner && ownerNotifyFilter === 'fail')
@@ -7713,13 +7909,13 @@
         }
 
         // Duyệt mở khóa trực tiếp cho thành viên từ mục Thất Bại (mở bảng chọn có lý do / không lý do)
-        function ownerQuickApproveFromFail(targetUsername, charId, modeLabel = '') {
+        function ownerQuickApproveFromFail(targetUsername, charId, modeLabel = '', targetAccountKey = '', targetUnlockedDocId = '') {
             if (!checkIsOwnerAccount() || !targetUsername || !charId) return;
             const targetChar = characters.find(c => c.id === charId);
             const charName = targetChar ? targetChar.name : "Nhân vật";
             const matchedFail = memberActivities.find(a =>
                 getActivityCategory(a) === 'fail' &&
-                (a.username || '').toLowerCase() === targetUsername.toLowerCase() &&
+                ((targetAccountKey && a.accountKey === targetAccountKey) || (a.username || '').toLowerCase() === targetUsername.toLowerCase()) &&
                 a.charId === charId
             );
             const isFast = modeLabel.toLowerCase().includes('nhanh') || targetChar?.status === 'unlocked_24h';
@@ -7727,6 +7923,8 @@
             openApproveReasonModal({
                 reqId: null,
                 targetUsername: targetUsername,
+                targetAccountKey: targetAccountKey || matchedFail?.accountKey || '',
+                targetUnlockedDocId: targetUnlockedDocId || matchedFail?.unlockedDocId || '',
                 charId: charId,
                 charName: charName,
                 isFast: isFast,
@@ -7756,21 +7954,22 @@
             });
         }
 
-        // Hiện danh sách thông báo pastel xếp chồng gọn gàng (tối đa 4 thẻ, không đè mất tin cũ)
-        function showInAppNotifyToast(title, body) {
+        // Hiện thông báo pastel chỉ 1 thanh duy nhất (tin mới thay thế tin cũ, không dồn hàng)
+        function showInAppNotifyToast(title, body, onClickAction = null) {
             let container = document.getElementById('paletteToastContainer');
             if (!container) {
                 container = document.createElement('div');
                 container.id = 'paletteToastContainer';
-                container.className = "fixed top-14 left-1/2 -translate-x-1/2 z-[120] w-[92%] max-w-sm pointer-events-none flex flex-col gap-1.5";
+                container.className = "fixed top-14 left-1/2 -translate-x-1/2 z-[120] w-[92%] max-w-sm pointer-events-none";
                 document.body.appendChild(container);
             }
-            while (container.children.length >= 4) {
-                container.firstElementChild?.remove();
-            }
+            container.innerHTML = '';
             const toast = document.createElement('div');
             toast.className = "pointer-events-auto bg-[#121c38]/95 backdrop-blur-md border border-pink-300/80 px-3 py-2 rounded-2xl shadow-[0_0_20px_rgba(244,114,182,0.45)] text-left space-y-0.5 cursor-pointer transition";
-            toast.onclick = () => toast.remove();
+            toast.onclick = () => {
+                toast.remove();
+                if (typeof onClickAction === 'function') onClickAction();
+            };
             toast.innerHTML = `
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-black pastel-fast-wave truncate">${cmtEsc(title)}</span>
@@ -7779,7 +7978,66 @@
                 <p class="text-[11px] text-sky-100 leading-snug line-clamp-2">${cmtEsc(body)}</p>
             `;
             container.appendChild(toast);
-            window.setTimeout(() => { if (toast.parentNode) toast.remove(); }, 8000);
+
+            const scheduleHide = () => {
+                window.setTimeout(() => { if (toast.parentNode) toast.remove(); }, 8000);
+            };
+            if (document.hidden) {
+                const onVisible = () => {
+                    if (!document.hidden) {
+                        document.removeEventListener('visibilitychange', onVisible);
+                        scheduleHide();
+                    }
+                };
+                document.addEventListener('visibilitychange', onVisible);
+            } else {
+                scheduleHide();
+            }
+        }
+
+        // Chạy ngầm: Tự động thả tim & lưu char vào Bức tranh hoàn chỉnh cho user
+        async function autoHeartCharOnUnlock(username, charId) {
+            if (!username || !charId) return;
+            const uKey = getUserStorageKey(username) || String(username).trim().toLowerCase();
+            const canonical = getUserUnlockedDocId(uKey) || registeredUsers[uKey]?.username || username;
+            if (!charLikesData[charId]) charLikesData[charId] = [];
+            const likesArr = charLikesData[charId];
+            const alreadyLiked = likesArr.some(u => String(u || '').toLowerCase() === uKey);
+
+            if (!alreadyLiked) {
+                likesArr.push(canonical);
+            }
+            if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+            if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
+            if (!userPencilsData[uKey].savedLinks) userPencilsData[uKey].savedLinks = {};
+            userPencilsData[uKey].heartedChars[charId] = true;
+            userPencilsData[uKey].savedLinks[charId] = true;
+
+            if (activeChar && activeChar.id === charId && currentUser && currentUser.username.toLowerCase() === uKey) {
+                updateHeartUI();
+            }
+
+            try {
+                await Promise.all([
+                    !alreadyLiked
+                        ? db.collection("likes").doc(charId).set({ users: firebase.firestore.FieldValue.arrayUnion(canonical) }, { merge: true })
+                        : Promise.resolve(),
+                    db.collection("pencils").doc(uKey).set({
+                        heartedChars: { [charId]: true },
+                        savedLinks: { [charId]: true }
+                    }, { merge: true })
+                ]);
+            } catch (_) {}
+        }
+
+        // Mở link Google AI Studio & chạy ngầm tự động thả tim + lưu cho user
+        function openCharAiLinkAndSave(charId, fallbackUrl = '') {
+            const target = characters.find(c => c.id === charId);
+            const url = target?.aiStudioUrl || fallbackUrl;
+            if (currentUser?.username && charId) {
+                autoHeartCharOnUnlock(currentUser.username, charId);
+            }
+            if (url) window.open(url, '_blank');
         }
 
         // Tự động báo về mục Thất Bại của Chủ Web kèm ảnh chụp khi thành viên bị từ chối
@@ -7802,6 +8060,8 @@
                 `Nhân vật: ${charName} · Lý do: ${cleanReason}`,
                 "fail",
                 {
+                    accountKey: getCurrentUserKey(),
+                    unlockedDocId: getCurrentUserUnlockedDocId(),
                     charId: charId,
                     charName: charName,
                     failReason: cleanReason,
@@ -7945,7 +8205,9 @@
                 let imagesList = [];
                 if (mode === 'fast') {
                     if (pendingFastFbPromise) await pendingFastFbPromise;
+                    if (pendingFastCmtPromise) await pendingFastCmtPromise;
                     const fbFile = document.getElementById('fastProofFbImg')?.files?.[0];
+                    const cmtFile = document.getElementById('fastProofCmtImg')?.files?.[0];
                     if (!cachedFastFbDataUrl && !fbFile) {
                         alert("Vui lòng chọn ảnh chụp bài viết Facebook trước khi bấm gửi SOS nhé!");
                         return;
@@ -7957,7 +8219,13 @@
                         alert("Không đọc được tệp ảnh bạn vừa chọn (ảnh lỗi hoặc chưa tải từ iCloud). Bạn hãy chụp lại ảnh màn hình rồi chọn lại nhé!");
                         return;
                     }
-                    imagesList = [{ label: "Ảnh Facebook", src: fbThumb }];
+                    imagesList = [{ label: "Ảnh tim Facebook", src: fbThumb }];
+                    if (cachedFastCmtDataUrl || cmtFile) {
+                        const cmtThumb = cachedFastCmtDataUrl
+                            ? await shrinkDataUrlForFirestore(cachedFastCmtDataUrl, 600, 0.52)
+                            : await readFileAsSmallThumb(cmtFile);
+                        if (cmtThumb) imagesList.push({ label: "Ảnh cmt Facebook", src: cmtThumb });
+                    }
                 } else {
                     const fbFile = document.getElementById('proofFbImg')?.files?.[0];
                     const dcFile = document.getElementById('proofDcImg')?.files?.[0];
@@ -8017,23 +8285,104 @@
             }
         }
 
-        function buildHelpBoxHtml(btnId, charId) {
-            if (hasUserUsedHelpForChar(currentUser?.username, charId)) {
-                return `
-                    <div class="mt-2.5 pt-2.5 border-t border-red-300/30 space-y-1.5">
-                        <button type="button" disabled class="w-full bg-white/10 border border-white/20 text-sky-200/75 font-bold py-2 px-3 rounded-xl text-xs cursor-not-allowed">
-                            ✓ Bạn đã bấm SOS (Help) cho nhân vật này rồi (chỉ được bấm 1 lần)
-                        </button>
-                    </div>
-                `;
+        // NÚT SOS KHI DUYỆT THẤT BẠI: HỎI CHẮC CHẮN ĐÃ GỬI ĐÚNG HÌNH VẪN BỊ TỪ CHỐI
+        async function triggerSosWithConfirm(mode, charId) {
+            if (!currentUser) {
+                alert("Vui lòng đăng nhập để gửi SOS nhé!");
+                return;
             }
+            const targetChar = (mode === 'fast')
+                ? (fastTargetChar || characters.find(c => isFastCharActive(c)) || activeChar)
+                : activeChar;
+
+            if (!targetChar) {
+                alert("Không tìm thấy thông tin nhân vật để gửi SOS!");
+                return;
+            }
+
+            // Hộp thoại hỏi chắc chắn rằng gửi đúng hình vẫn bị từ chối
+            const isConfirmed = confirm(
+                `Bạn có chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối không?\n\n` +
+                `Bấm [OK] để hệ thống gửi toàn bộ ảnh, tên nhân vật "${targetChar.name}" và lý do từ chối sang mục "Duyệt Link & Ảnh Lỗi" cho Palette duyệt tay nhé!`
+            );
+            if (!isConfirmed) return;
+
+            const btnId = mode === 'fast' ? 'fastFailSosBtn' : 'normalFailSosBtn';
+            const btn = document.getElementById(btnId);
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = "⏳ Đang gửi sang mục Duyệt Link của Palette...";
+            }
+
+            try {
+                let imagesList = [];
+                if (lastFailedProofContext && Array.isArray(lastFailedProofContext.images) && lastFailedProofContext.images.length > 0) {
+                    imagesList = [...lastFailedProofContext.images];
+                } else {
+                    const fbFile = document.getElementById(mode === 'fast' ? 'fastProofFbImg' : 'proofFbImg')?.files?.[0];
+                    const cmtFile = document.getElementById(mode === 'fast' ? 'fastProofCmtImg' : 'proofDcImg')?.files?.[0];
+                    const fbThumb = cachedFastFbDataUrl
+                        ? await shrinkDataUrlForFirestore(cachedFastFbDataUrl, 600, 0.52)
+                        : await readFileAsSmallThumb(fbFile);
+                    const cmtThumb = cachedFastCmtDataUrl
+                        ? await shrinkDataUrlForFirestore(cachedFastCmtDataUrl, 600, 0.52)
+                        : await readFileAsSmallThumb(cmtFile);
+                    if (fbThumb) imagesList.push({ label: "Ảnh Facebook", src: fbThumb });
+                    if (cmtThumb) imagesList.push({ label: "Ảnh cmt", src: cmtThumb });
+                }
+
+                const now = new Date();
+                const timestampStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN');
+
+                // Gửi thẳng vào mục DUYỆT LINK (manual_proof_requests) của Chủ Web
+                await db.collection("manual_proof_requests").add({
+                    username: currentUser.username,
+                    accountKey: getCurrentUserKey(),
+                    unlockedDocId: getCurrentUserUnlockedDocId(),
+                    avatar: getUserAvatarOrDefault(currentUser.username),
+                    charId: targetChar.id,
+                    charName: targetChar.name,
+                    mode: mode,
+                    modeLabel: mode === 'fast' ? "Sắc Màu Nhanh Nhẹn (SOS)" : `Tô Màu: ${targetChar.name} (SOS)`,
+                    failReason: lastFailedProofContext?.failReason || "User chắc chắn gửi đúng hình nhưng máy từ chối",
+                    images: imagesList,
+                    createdAt: now.getTime(),
+                    timestamp: timestampStr
+                });
+
+                // Đẩy thông báo khẩn cấp thẳng ra điện thoại Chủ Web
+                sendPhonePushToOwner(
+                    `🆘 SOS DUYỆT LINK: ${currentUser.username}`,
+                    `User chắc chắn gửi đúng hình nhưng bị từ chối tại "${targetChar.name}". Vào mục Duyệt Link để xem ảnh nhé!`,
+                    5
+                );
+
+                playPaletteTingSound();
+
+                if (btn) {
+                    btn.disabled = true;
+                    btn.className = "w-full bg-emerald-500/25 border border-emerald-300/60 text-emerald-200 font-extrabold py-2.5 px-3 rounded-xl text-xs cursor-not-allowed";
+                    btn.innerText = "✓ Đã gửi sang Palette! Palette sẽ xét duyệt trong mục Duyệt Link nhé 💖";
+                }
+                alert("✓ Đã gửi sang Palette thành công! Palette sẽ duyệt trực tiếp trong mục Duyệt Link cho bạn nhé 💖");
+            } catch (err) {
+                console.error("Lỗi gửi SOS:", err);
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = "🆘 Thử gửi lại SOS";
+                }
+                alert("Chưa thể gửi SOS lúc này: " + (err?.message || "Vui lòng kiểm tra lại kết nối mạng nhé!"));
+            }
+        }
+
+        function buildHelpBoxHtml(btnId, charId) {
             return `
                 <div class="mt-2.5 pt-2.5 border-t border-red-300/30 space-y-2">
-                    <p class="text-[11px] text-amber-200 leading-relaxed">
-                        Nếu bạn chắc chắn mình chụp đúng rồi mà hệ thống vẫn báo lỗi, hãy ấn nút <b>Help</b> này để Palette xem xét duyệt link lại cho bạn nhé! <span class="text-pink-200 font-bold">(Mỗi nhân vật chỉ được bấm 1 lần)</span>
+                    <p class="text-[11px] text-amber-200 leading-relaxed font-medium">
+                        Nếu bạn chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối, hãy bấm nút <b>SOS</b> dưới đây để Palette xét duyệt cho bạn nhé!
                     </p>
-                    <button type="button" id="${btnId}" onclick="sendManualHelpRequest('${btnId}')" class="w-full bg-gradient-to-r from-amber-400 to-pink-500 hover:brightness-110 text-black font-black py-2 px-3 rounded-xl text-xs shadow active:scale-95 transition flex items-center justify-center gap-1.5">
-                        <span>🆘 Help - Nhờ Palette duyệt lại link</span>
+                    <button type="button" id="${btnId}" onclick="triggerSosWithConfirm('fast', '${cmtEsc(charId || '')}')" class="jelly-btn w-full bg-gradient-to-r from-amber-400 to-pink-500 hover:brightness-110 text-black font-black py-2.5 px-3 rounded-xl text-xs shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>🆘 SOS - Gửi Sang Palette Xét Duyệt</span>
                     </button>
                 </div>
             `;
@@ -8087,6 +8436,8 @@
 
                 await db.collection("manual_proof_requests").add({
                     username: currentUser.username,
+                    accountKey: getCurrentUserKey(),
+                    unlockedDocId: getCurrentUserUnlockedDocId(),
                     avatar: getUserAvatarOrDefault(currentUser.username),
                     charId: ctx.charId,
                     charName: ctx.charName,
@@ -8252,7 +8603,7 @@
         function renderAdminPendingLinkReviews() {
             const container = document.getElementById('adminPendingLinkList');
             const countEl = document.getElementById('adminPendingLinkCountInModal');
-            const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail' && Array.isArray(a.images) && a.images.length > 0);
+            const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail');
 
             if (countEl) countEl.innerText = `${pendingSosReports.length} SOS · ${pendingManualLinkRequests.length} Duyệt`;
             if (!container) return;
@@ -8338,12 +8689,17 @@
                 }
                 failedActs.forEach(act => {
                     const avt = act.avatar || PALETTE_DEFAULT_AVATARS[0];
-                    const imgsHtml = act.images.map(imgObj => `
+                    const imgsHtml = (Array.isArray(act.images) ? act.images : []).map(imgObj => `
                         <div class="flex flex-col items-center">
                             <img src="${imgObj.src}" onclick="openLightboxImage(this.src)" title="Chạm để phóng to xem rõ" class="w-24 h-28 object-cover rounded-xl border border-red-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
                             <span class="text-[10px] text-sky-200/75 mt-1 font-bold">${imgObj.label || 'Ảnh gửi'}</span>
                         </div>
                     `).join('');
+                    const encU = encodeURIComponent(act.username || '').replace(/'/g, '%27');
+                    const encC = encodeURIComponent(act.charId || '').replace(/'/g, '%27');
+                    const encM = encodeURIComponent(act.proofMode || '').replace(/'/g, '%27');
+                    const encK = encodeURIComponent(act.accountKey || '').replace(/'/g, '%27');
+                    const encUnl = encodeURIComponent(act.unlockedDocId || '').replace(/'/g, '%27');
 
                     const card = document.createElement('div');
                     card.className = "bg-red-500/10 border border-red-400/35 rounded-2xl p-3 space-y-2.5";
@@ -8352,18 +8708,18 @@
                             <div class="flex items-center gap-2 min-w-0">
                                 <img src="${avt}" alt="" class="w-7 h-7 rounded-full object-cover border border-pink-300/40 shrink-0">
                                 <div class="truncate">
-                                    <div class="font-extrabold text-pink-200 truncate">${act.username}</div>
-                                    <div class="text-[10px] text-sky-200/60">${act.charName || 'Nhân vật'} · ${formatCommentTime(act)}</div>
+                                    <div class="font-extrabold text-pink-200 truncate">${cmtEsc(act.username)}</div>
+                                    <div class="text-[10px] text-sky-200/60">${cmtEsc(act.charName || 'Nhân vật')} · ${formatCommentTime(act)}</div>
                                 </div>
                             </div>
                         </div>
                         <div class="text-[11px] text-red-200 bg-black/30 border border-red-400/25 p-2 rounded-xl">
-                            <b>Lý do:</b> ${act.failReason || act.details || 'Không rõ'}
+                            <b>Lý do:</b> ${cmtEsc(act.failReason || act.details || 'Không rõ')}
                         </div>
-                        <div class="flex flex-wrap gap-2.5 justify-center bg-black/30 p-2.5 rounded-xl border border-white/10">${imgsHtml}</div>
+                        ${imgsHtml ? `<div class="flex flex-wrap gap-2.5 justify-center bg-black/30 p-2.5 rounded-xl border border-white/10">${imgsHtml}</div>` : ''}
                         ${act.charId ? `
-                            <button type="button" onclick="ownerQuickApproveFromFail('${act.username}', '${act.charId}', '${act.proofMode || ''}')" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-2 rounded-xl text-xs active:scale-95 transition shadow">
-                                ✓ Duyệt & Mở Link Cho ${act.username}
+                            <button type="button" onclick="ownerQuickApproveFromFail(decodeURIComponent('${encU}'), decodeURIComponent('${encC}'), decodeURIComponent('${encM}'), decodeURIComponent('${encK}'), decodeURIComponent('${encUnl}'))" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-2 rounded-xl text-xs active:scale-95 transition shadow">
+                                ✓ Duyệt & Mở Link Cho ${cmtEsc(act.username)}
                             </button>
                         ` : ''}
                     `;
@@ -8637,18 +8993,18 @@
                 }
 
                 // CHẾ ĐỘ DUYỆT & MỞ LINK NGAY CHO USER
-                const canonicalTarget = registeredUsers[uKey]?.username || targetUsername;
+                const resolvedKey = ctx.targetAccountKey || getUserStorageKey(targetUsername) || uKey;
+                const canonicalTarget = ctx.targetUnlockedDocId || getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || targetUsername;
                 const unlockedRef = db.collection("unlocked").doc(canonicalTarget);
                 const snap = await unlockedRef.get();
                 const existingChars = snap.exists ? (snap.data().chars || {}) : {};
                 existingChars[charId] = true;
                 await unlockedRef.set({ chars: existingChars }, { merge: true });
-                db.collection("unlock_timestamps").doc(uKey).set({ [charId]: Date.now() }, { merge: true }).catch(() => {});
-                if (isCharHeartedByUser(charId, canonicalTarget)) {
-                    db.collection("pencils").doc(uKey).set({ savedLinks: { [charId]: true } }, { merge: true }).catch(() => {});
-                }
+                db.collection("unlock_timestamps").doc(resolvedKey).set({ [charId]: Date.now() }, { merge: true }).catch(() => {});
+                await autoHeartCharOnUnlock(canonicalTarget, charId);
 
-                await db.collection("unlock_timers").doc(uKey).set({
+                // Xóa timer đếm ngược nếu có để link mở ngay lập tức không bị kẹt
+                await db.collection("unlock_timers").doc(resolvedKey).set({
                     [charId]: firebase.firestore.FieldValue.delete()
                 }, { merge: true }).catch(() => {});
 
@@ -8709,6 +9065,8 @@
                 actionMode: 'approve',
                 reqId: reqId,
                 targetUsername: req.username,
+                targetAccountKey: req.accountKey || '',
+                targetUnlockedDocId: req.unlockedDocId || '',
                 charId: req.charId,
                 charName: req.charName || "Nhân vật",
                 isFast: req.mode === 'fast',
@@ -8724,6 +9082,8 @@
                 actionMode: 'reject',
                 reqId: reqId,
                 targetUsername: req.username,
+                targetAccountKey: req.accountKey || '',
+                targetUnlockedDocId: req.unlockedDocId || '',
                 charId: req.charId,
                 charName: req.charName || "Nhân vật",
                 isFast: req.mode === 'fast',
@@ -8767,7 +9127,7 @@
 
         async function deleteSingleUserNotification(ntfKey) {
             if (!currentUser || !ntfKey) return;
-            const uKey = currentUser.username.toLowerCase();
+            const uKey = getCurrentUserKey();
             const notifRef = db.collection("notifications").doc(uKey);
             const curLogs = userNotificationLogs[uKey] || [];
             const targetItem = curLogs.find(item => getNotifUniqueKey(item) === ntfKey);
@@ -8790,7 +9150,7 @@
 
         function clearUserNotifications() {
             if (!currentUser) return;
-            const uKey = currentUser.username.toLowerCase();
+            const uKey = getCurrentUserKey();
             const curLogs = userNotificationLogs[uKey] || [];
             const dismissKeys = new Set(window.userDismissedNotifyKeys?.[uKey] || []);
             curLogs.forEach(item => {
@@ -9246,6 +9606,7 @@
             if (clearBtn) {
                 clearBtn.classList.toggle('hidden', tabName !== 'activities');
             }
+            if (tabName === 'activities') markOwnerActivitiesAsRead();
 
             renderUsersModalContent();
         }
@@ -9733,12 +10094,13 @@
             }
         }
 
-        function openUsersListModal() {
+        function openUsersListModal(initialTab = null) {
             if (!currentUser?.isOwner) return;
-            if (activeUsersModalTab !== 'activities') activeUsersModalTab = 'registered';
+            if (initialTab) activeUsersModalTab = initialTab;
+            else if (activeUsersModalTab !== 'activities') activeUsersModalTab = 'registered';
             // Mở giao diện ngay lập tức trong 0.05s không chờ mạng
             document.getElementById('registeredUsersModal').classList.remove('hidden');
-            renderUsersModalContent();
+            switchUsersModalTab(activeUsersModalTab);
             playPaletteTingSound();
 
             // Đồng bộ ngầm trong nền, không làm đơ nút bấm
@@ -10308,23 +10670,25 @@
                 errEl.classList.remove('hidden');
                 return;
             }
+            if (username.includes('/')) {
+                errEl.innerText = "Tên tài khoản không được chứa ký tự '/'!";
+                errEl.classList.remove('hidden');
+                return;
+            }
 
             const userKey = username.toLowerCase();
 
             try {
             if (!isRegisterMode) {
                 const isOwnerLoggingIn = (userKey === OWNER_USER.toLowerCase() && pass === OWNER_PASS);
-                
-                let existAcc = registeredUsers[userKey];
-                if (!existAcc && !isOwnerLoggingIn) {
-                    const docSnap = await db.collection("users").doc(userKey).get();
-                    if (docSnap.exists) {
-                        existAcc = docSnap.data();
-                        registeredUsers[userKey] = existAcc;
-                    }
+
+                let existAcc = null;
+                if (!isOwnerLoggingIn) {
+                    const matchedAccs = await findAccountsByName(username);
+                    existAcc = matchedAccs.find(a => a.pass === pass) || null;
                 }
 
-                if (!isOwnerLoggingIn && (!existAcc || existAcc.pass !== pass)) {
+                if (!isOwnerLoggingIn && !existAcc) {
                     errEl.innerText = "Tên sử dụng hoặc mật khẩu không chính xác, hoặc tài khoản chưa từng tồn tại!";
                     errEl.classList.remove('hidden');
                     return;
@@ -10346,7 +10710,15 @@
                 }
 
                 if (isOwnerLoggingIn) {
-                    const ownerAcc = { username: OWNER_USER, pass: OWNER_PASS, isOwner: true, avatar: finalAvatar };
+                    const ownerAcc = {
+                        username: OWNER_USER,
+                        usernameLower: OWNER_USER.toLowerCase(),
+                        accountKey: OWNER_USER.toLowerCase(),
+                        unlockedDocId: OWNER_USER,
+                        pass: OWNER_PASS,
+                        isOwner: true,
+                        avatar: finalAvatar
+                    };
                     registeredUsers[OWNER_USER.toLowerCase()] = ownerAcc;
                     await db.collection("users").doc(OWNER_USER.toLowerCase()).set({ username: OWNER_USER, pass: OWNER_PASS, avatar: finalAvatar }, { merge: true });
                     localStorage.setItem('palette_persistent_user', JSON.stringify(ownerAcc));
@@ -10355,14 +10727,17 @@
                     return;
                 }
 
+                const accKey = existAcc.accountKey || userKey;
+                const unlDocId = existAcc.unlockedDocId || existAcc.username || accKey;
+
                 // Cập nhật tài khoản với avatar mới (nếu có thay đổi)
-                const updatedAcc = { ...existAcc, username: existAcc.username, avatar: finalAvatar };
-                registeredUsers[userKey] = updatedAcc;
+                const updatedAcc = { ...existAcc, accountKey: accKey, unlockedDocId: unlDocId, username: existAcc.username, avatar: finalAvatar };
+                registeredUsers[accKey] = updatedAcc;
 
                 // Đồng bộ lên Firestore để lưu vĩnh viễn và hiển thị cho toàn bộ website
-                await db.collection("users").doc(userKey).set({ username: existAcc.username, avatar: finalAvatar }, { merge: true });
+                await db.collection("users").doc(accKey).set({ username: existAcc.username, usernameLower: existAcc.username.toLowerCase(), accountKey: accKey, unlockedDocId: unlDocId, avatar: finalAvatar }, { merge: true });
 
-                const loginSession = { username: existAcc.username, pass: existAcc.pass, avatar: finalAvatar };
+                const loginSession = { username: existAcc.username, accountKey: accKey, unlockedDocId: unlDocId, pass: existAcc.pass, avatar: finalAvatar };
                 localStorage.setItem('palette_persistent_user', JSON.stringify(loginSession));
 
                 applyLogin(loginSession);
@@ -10383,17 +10758,31 @@
                     return;
                 }
 
-                const checkExistSnap = await db.collection("users").doc(userKey).get();
-                if (checkExistSnap.exists || registeredUsers[userKey]) {
-                    errEl.innerText = "Tên tài khoản này đã có người đăng ký rồi! Vui lòng chọn tên khác.";
-                    errEl.classList.remove('hidden');
-                    return;
+                const existingSameName = await findAccountsByName(username);
+                let targetAccountKey = userKey;
+                let targetUnlockedDocId = username;
+
+                if (existingSameName.length > 0) {
+                    if (existingSameName.some(a => a.pass === pass)) {
+                        errEl.innerText = `Tên "${username}" đã có người dùng với mật khẩu giống bạn! Vui lòng đặt mật khẩu khác để không bị nhầm tài khoản khi đăng nhập.`;
+                        errEl.classList.remove('hidden');
+                        return;
+                    }
+                    const okDup = confirm(`⚠️ Tên tài khoản "${username}" đã có người sử dụng!\n\nBạn có chắc chắn vẫn muốn đăng ký trùng tên này không?`);
+                    if (!okDup) return;
+
+                    const suffix = Date.now().toString(36);
+                    targetAccountKey = `${userKey}__${suffix}`;
+                    targetUnlockedDocId = `${username}__${suffix}`;
                 }
 
                 const finalAvatar = isValidAvatarSrc(selectedAuthAvatar) ? selectedAuthAvatar : PALETTE_DEFAULT_AVATARS[0];
 
                 const newUser = {
                     username: username,
+                    usernameLower: userKey,
+                    accountKey: targetAccountKey,
+                    unlockedDocId: targetUnlockedDocId,
                     pass: pass,
                     avatar: finalAvatar,
                     deviceUuid: deviceUuid,
@@ -10401,8 +10790,8 @@
                     registeredWithFbRule: true,
                     fbNameNoticeDone: true
                 };
-                registeredUsers[userKey] = newUser;
-                await db.collection("users").doc(userKey).set(newUser);
+                registeredUsers[targetAccountKey] = newUser;
+                await db.collection("users").doc(targetAccountKey).set(newUser);
                 await lockDeviceToRegisteredUser(username, deviceUuid);
 
                 updateRegisteredUsersCountUI();
@@ -10420,18 +10809,56 @@
             }
         }
 
+        async function findAccountsByName(username) {
+            const cleanName = String(username || '').trim();
+            const low = cleanName.toLowerCase();
+            if (!low) return [];
+            const map = new Map();
+
+            const addAcc = (docId, data) => {
+                if (!data) return;
+                const key = String(data.accountKey || docId || low).toLowerCase();
+                map.set(key, { ...data, accountKey: key, unlockedDocId: data.unlockedDocId || data.username || key });
+            };
+
+            Object.entries(registeredUsers).forEach(([k, u]) => {
+                if (u && (u.username || '').trim().toLowerCase() === low) addAcc(k, u);
+            });
+
+            try {
+                const directSnap = await db.collection("users").doc(low).get();
+                if (directSnap.exists) {
+                    const d = directSnap.data();
+                    if ((d?.username || '').trim().toLowerCase() === low || !d?.username) addAcc(directSnap.id, d);
+                }
+            } catch (_) {}
+
+            try {
+                const [qLow, qExact] = await Promise.all([
+                    db.collection("users").where("usernameLower", "==", low).get(),
+                    db.collection("users").where("username", "==", cleanName).get()
+                ]);
+                qLow.forEach(doc => addAcc(doc.id, doc.data()));
+                qExact.forEach(doc => addAcc(doc.id, doc.data()));
+            } catch (_) {}
+
+            return Array.from(map.values());
+        }
+
         function applyLogin(acc) {
-            const isOwner = Boolean(acc.isOwner === true || acc.username?.toLowerCase() === OWNER_USER.toLowerCase());
-            
+            const isOwner = Boolean(acc.isOwner === true || acc.username?.trim().toLowerCase() === OWNER_USER.toLowerCase());
+            const accKey = acc.accountKey || acc.username.toLowerCase();
+            const unlDocId = acc.unlockedDocId || acc.username;
+
             let userAvatar = acc.avatar;
             if (!isValidAvatarSrc(userAvatar)) {
-                userAvatar = registeredUsers[acc.username.toLowerCase()]?.avatar;
+                userAvatar = registeredUsers[accKey]?.avatar || registeredUsers[acc.username.toLowerCase()]?.avatar;
             }
             if (!isValidAvatarSrc(userAvatar)) {
                 userAvatar = PALETTE_DEFAULT_AVATARS[0];
             }
 
-            currentUser = { username: acc.username, isOwner: isOwner, avatar: userAvatar };
+            currentUser = { username: acc.username, accountKey: accKey, unlockedDocId: unlDocId, isOwner: isOwner, avatar: userAvatar };
             selectedAuthAvatar = userAvatar;
 
             document.getElementById('homeScreen').classList.remove('hidden');
@@ -10476,7 +10903,7 @@
 
         async function checkAndRequireFbNameUpdate(username) {
             if (!username || isOwnerUsername(username)) return;
-            const uKey = username.toLowerCase();
+            const uKey = getCurrentUserKey() || username.toLowerCase();
 
             if (localStorage.getItem(`palette_fb_notice_done_${uKey}`) === 'true') return;
 
@@ -10506,7 +10933,7 @@
 
         async function confirmCurrentNameMatchesFb() {
             if (!currentUser) return;
-            const uKey = currentUser.username.toLowerCase();
+            const uKey = getCurrentUserKey();
             localStorage.setItem(`palette_fb_notice_done_${uKey}`, 'true');
             if (registeredUsers[uKey]) registeredUsers[uKey].fbNameNoticeDone = true;
             document.getElementById('forceFbRenameModal')?.classList.add('hidden');
@@ -10515,122 +10942,95 @@
         }
 
         let isSubmittingForceRename = false;
-        async function submitForceFbRename() {
-            if (isSubmittingForceRename || !currentUser) return;
-            const newInp = document.getElementById('forceRenameNewInput');
-            const errEl = document.getElementById('forceRenameErr');
-            const btn = document.getElementById('forceRenameSubmitBtn');
-            const newName = (newInp ? newInp.value : '').trim();
 
-            if (!newName || newName.length < 2) {
-                if (errEl) {
-                    errEl.innerText = "Vui lòng nhập đầy đủ tên tài khoản Facebook của bạn!";
-                    errEl.classList.remove('hidden');
-                }
-                return;
-            }
-            if (isOwnerUsername(newName)) {
-                if (errEl) {
-                    errEl.innerText = "Tên này thuộc về quyền quản trị của Chủ Web!";
-                    errEl.classList.remove('hidden');
-                }
-                return;
-            }
+        async function renameCurrentUserDisplayName(rawNewName) {
+            if (!currentUser) throw new Error("Vui lòng đăng nhập!");
+            if (currentUser.isOwner) throw new Error("Tài khoản Chủ Web không đổi tên!");
+            const newName = String(rawNewName || "").trim();
+            if (!newName) throw new Error("Vui lòng nhập tên mới bạn muốn đổi!");
+            if (newName.includes('/')) throw new Error("Tên tài khoản không được chứa ký tự '/'!");
+            if (isOwnerUsername(newName)) throw new Error("Tên này thuộc về quyền quản trị của Chủ Web!");
+            if (newName === currentUser.username) throw new Error("Tên mới đang giống với tên hiện tại của bạn!");
 
             const oldName = currentUser.username;
-            const oldKey = oldName.toLowerCase();
+            const accKey = getCurrentUserKey();
+            const unlDocId = getCurrentUserUnlockedDocId();
             const newKey = newName.toLowerCase();
 
-            isSubmittingForceRename = true;
+            const savedSession = safeParseLocalJson('palette_persistent_user', {});
+            const myPass = savedSession.pass || registeredUsers[accKey]?.pass || "";
+
+            if (newKey !== oldName.toLowerCase()) {
+                const matches = await findAccountsByName(newName);
+                const otherMatches = matches.filter(m => (m.accountKey || '').toLowerCase() !== accKey);
+                if (otherMatches.length > 0) {
+                    if (myPass && otherMatches.some(m => m.pass === myPass)) {
+                        throw new Error(`Có tài khoản khác tên "${newName}" đang dùng trùng mật khẩu với bạn! Hãy chọn tên khác để không bị nhầm khi đăng nhập nhé.`);
+                    }
+                    const okDup = confirm(`⚠️ Tên tài khoản "${newName}" đã có người sử dụng!\n\nBạn có chắc chắn vẫn muốn đổi sang tên trùng này không? (Toàn bộ Bút Chì, Tim và Link của bạn vẫn được giữ nguyên)`);
+                    if (!okDup) return false;
+                }
+            }
+
+            const oldUserDoc = (await db.collection("users").doc(accKey).get()).data() || registeredUsers[accKey] || {};
+            const nextUserObj = {
+                ...oldUserDoc,
+                username: newName,
+                usernameLower: newKey,
+                accountKey: accKey,
+                unlockedDocId: oldUserDoc.unlockedDocId || unlDocId,
+                fbNameNoticeDone: true,
+                fbNameUpdatedAt: Date.now(),
+                previousUsername: oldName
+            };
+
+            await db.collection("users").doc(accKey).set(nextUserObj, { merge: true });
+
+            if (oldUserDoc.deviceUuid) {
+                await lockDeviceToRegisteredUser(newName, oldUserDoc.deviceUuid);
+            }
+
+            localStorage.setItem(`palette_fb_notice_done_${accKey}`, 'true');
+            localStorage.setItem(`palette_fb_notice_done_${newKey}`, 'true');
+            registeredUsers[accKey] = nextUserObj;
+            currentUser.username = newName;
+            currentUser.accountKey = accKey;
+            currentUser.unlockedDocId = nextUserObj.unlockedDocId;
+
+            localStorage.setItem('palette_persistent_user', JSON.stringify({
+                ...savedSession,
+                username: newName,
+                accountKey: accKey,
+                unlockedDocId: nextUserObj.unlockedDocId,
+                fbNameNoticeDone: true
+            }));
+
+            document.getElementById('navUsername').innerText = newName;
+            const accTitle = document.getElementById('accountModalUsername');
+            if (accTitle) accTitle.innerText = newName;
+            const cmtUserEl = document.getElementById('currentCommentUser');
+            if (cmtUserEl) cmtUserEl.innerText = newName;
+
+            startOnlineHeartbeat(newName);
+            renderComments();
+            playPaletteTingSound();
+            return true;
+        }
+
+        async function submitChangeUsernameInModal() {
+            if (isSubmittingForceRename || !currentUser) return;
+            const inp = document.getElementById('accountModalNewNameInput');
+            const errEl = document.getElementById('accountModalNameErr');
+            const btn = document.getElementById('accountModalSaveNameBtn');
             if (errEl) errEl.classList.add('hidden');
-            if (btn) { btn.disabled = true; btn.innerText = "⏳ Đang đồng bộ tài khoản..."; }
 
+            isSubmittingForceRename = true;
+            if (btn) { btn.disabled = true; btn.innerText = "⏳ Đang lưu..."; }
             try {
-                if (newKey !== oldKey) {
-                    const existSnap = await db.collection("users").doc(newKey).get();
-                    if (existSnap.exists) {
-                        throw new Error("Tên này đã có tài khoản khác sử dụng! Vui lòng thêm ký tự phân biệt hoặc kiểm tra lại nhé.");
-                    }
+                const changed = await renameCurrentUserDisplayName(inp ? inp.value : '');
+                if (changed) {
+                    alert(`✓ Đã đổi tên thành "${currentUser.username}" thành công! Toàn bộ dữ liệu được giữ nguyên.`);
                 }
-
-                const oldUserDoc = (await db.collection("users").doc(oldKey).get()).data() || registeredUsers[oldKey] || {};
-                const nextUserObj = {
-                    ...oldUserDoc,
-                    username: newName,
-                    fbNameNoticeDone: true,
-                    fbNameUpdatedAt: Date.now(),
-                    previousUsername: oldName
-                };
-
-                await db.collection("users").doc(newKey).set(nextUserObj, { merge: true });
-
-                if (newName !== oldName) {
-                    // Di chuyển dữ liệu Chì Màu, Link đã mở, Timers, Timestamps, Notifications sang tên mới không mất 1 món
-                    if (newKey !== oldKey) {
-                        const copyDoc = async (colName) => {
-                            const s = await db.collection(colName).doc(oldKey).get();
-                            if (s.exists) {
-                                await db.collection(colName).doc(newKey).set(s.data(), { merge: true });
-                                await db.collection(colName).doc(oldKey).delete().catch(() => {});
-                            }
-                        };
-                        await Promise.all([
-                            copyDoc("pencils"),
-                            copyDoc("unlock_timers"),
-                            copyDoc("unlock_timestamps"),
-                            copyDoc("notifications")
-                        ]);
-                        await db.collection("users").doc(oldKey).delete().catch(() => {});
-                        delete registeredUsers[oldKey];
-                    }
-
-                    // Gộp và chuyển kho unlocked
-                    const [uExact, uLow] = await Promise.all([
-                        db.collection("unlocked").doc(oldName).get(),
-                        oldName !== oldKey ? db.collection("unlocked").doc(oldKey).get() : Promise.resolve({ exists: false })
-                    ]);
-                    const mergedChars = {
-                        ...(uExact.exists ? (uExact.data()?.chars || {}) : {}),
-                        ...(uLow.exists ? (uLow.data()?.chars || {}) : {}),
-                        ...(userUnlockedState[oldName] || {})
-                    };
-                    if (Object.keys(mergedChars).length > 0) {
-                        await db.collection("unlocked").doc(newName).set({ chars: mergedChars }, { merge: true });
-                    }
-                    await db.collection("unlocked").doc(oldName).delete().catch(() => {});
-                    if (oldName !== oldKey) await db.collection("unlocked").doc(oldKey).delete().catch(() => {});
-
-                    // Cập nhật tên trong danh sách thả tim nhân vật
-                    for (const cid of Object.keys(charLikesData)) {
-                        const arr = charLikesData[cid] || [];
-                        if (arr.some(u => String(u).toLowerCase() === oldKey)) {
-                            const nextArr = arr.filter(u => String(u).toLowerCase() !== oldKey);
-                            if (!nextArr.includes(newName)) nextArr.push(newName);
-                            charLikesData[cid] = nextArr;
-                            await db.collection("likes").doc(cid).set({ users: nextArr }).catch(() => {});
-                        }
-                    }
-
-                    if (oldUserDoc.deviceUuid) {
-                        await lockDeviceToRegisteredUser(newName, oldUserDoc.deviceUuid);
-                    }
-                }
-
-                localStorage.setItem(`palette_fb_notice_done_${newKey}`, 'true');
-                registeredUsers[newKey] = nextUserObj;
-                currentUser.username = newName;
-                const savedSession = safeParseLocalJson('palette_persistent_user', {});
-                localStorage.setItem('palette_persistent_user', JSON.stringify({ ...savedSession, username: newName, fbNameNoticeDone: true }));
-
-                document.getElementById('navUsername').innerText = newName;
-                const cmtUserEl = document.getElementById('currentCommentUser');
-                if (cmtUserEl) cmtUserEl.innerText = newName;
-
-                initUserSpecificListeners(newName);
-                startOnlineHeartbeat(newName);
-                document.getElementById('forceFbRenameModal')?.classList.add('hidden');
-                playPaletteTingSound();
-                alert(`✓ Đã cập nhật tên thành "${newName}" thành công! Toàn bộ dữ liệu của bạn được giữ nguyên.`);
             } catch (err) {
                 if (errEl) {
                     errEl.innerText = err?.message || "Chưa thể đổi tên, vui lòng thử lại!";
@@ -10638,7 +11038,33 @@
                 }
             } finally {
                 isSubmittingForceRename = false;
-                if (btn) { btn.disabled = false; btn.innerText = "✓ Xác Nhận Lưu Tên Mới"; }
+                if (btn) { btn.disabled = false; btn.innerText = "Lưu tên"; }
+            }
+        }
+
+        async function submitForceFbRename() {
+            if (isSubmittingForceRename || !currentUser) return;
+            const newInp = document.getElementById('forceRenameNewInput');
+            const errEl = document.getElementById('forceRenameErr');
+            const btn = document.getElementById('forceRenameSubmitBtn');
+            if (errEl) errEl.classList.add('hidden');
+
+            isSubmittingForceRename = true;
+            if (btn) { btn.disabled = true; btn.innerText = "⏳ Đang đồng bộ tài khoản..."; }
+            try {
+                const changed = await renameCurrentUserDisplayName(newInp ? newInp.value : '');
+                if (changed) {
+                    document.getElementById('forceFbRenameModal')?.classList.add('hidden');
+                    alert(`✓ Đã cập nhật tên thành "${currentUser.username}" thành công! Toàn bộ dữ liệu của bạn được giữ nguyên.`);
+                }
+            } catch (err) {
+                if (errEl) {
+                    errEl.innerText = err?.message || "Chưa thể đổi tên, vui lòng thử lại!";
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                isSubmittingForceRename = false;
+                if (btn) { btn.disabled = false; btn.innerText = "✓ Lưu Tên Facebook Này"; }
             }
         }
 
@@ -10854,7 +11280,7 @@
             let actionButtonHtml = '';
             if (isUnlocked) {
                 actionButtonHtml = `
-                    <button onclick="window.open('${c.aiStudioUrl}', '_blank')" class="jelly-btn w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 font-black text-xs py-3 px-4 rounded-xl text-white shadow-lg active:scale-95 transition animate-bounce">
+                    <button onclick="openCharAiLinkAndSave('${c.id}', '${cmtEsc(c.aiStudioUrl)}')" class="jelly-btn w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 font-black text-xs py-3 px-4 rounded-xl text-white shadow-lg active:scale-95 transition animate-bounce">
                         🔓 ĐÃ MỞ KHÓA - Mở Link ${c.name} Ngay!
                     </button>
                 `;
@@ -10866,9 +11292,6 @@
                             <span>⏳ Đang đếm ngược:</span>
                             <span id="fastUserTimer-${c.id}" class="font-mono font-black text-sm text-amber-300">--:--:--</span>
                             <span>mở link</span>
-                        </button>
-                        <button type="button" onclick="skipCountdownBySafeId('${safeCharId}')" class="${hasSixPencils ? 'jelly-btn bg-gradient-to-r from-pink-500 via-amber-400 to-purple-500 hover:brightness-110 text-white font-black text-xs py-2.5 px-4 shadow-[0_0_16px_rgba(244,114,182,0.45)]' : 'bg-pink-500/15 hover:bg-pink-500/25 border border-pink-300/35 text-pink-200 font-bold text-[11px] py-2 px-3'} w-full rounded-xl active:scale-95 transition">
-                            ${hasSixPencils ? '⚡ Dùng 6 Bút Chì Màu để mở link ngay (Không cần đợi)' : `✏️ Dùng 6 Bút Chì Màu để mở link ngay (Bạn có ${curPencilsFast}/6 chì)`}
                         </button>
                         ${isOwner ? `<button onclick="ownerForceUnlockForUser('${currentUser.username}', '${c.id}')" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-[11px] py-1.5 rounded-xl shadow active:scale-95 transition">⚡ Chủ Web: Mở Link Ngay Lập Tức</button>` : ''}
                     </div>
@@ -10890,7 +11313,7 @@
             const noteHtml = opensImmediately
                 ? "✨ Đang trong đợt mở nhanh: Duyệt ảnh Facebook thành công là mở khóa link NGAY LẬP TỨC không cần chờ!"
                 : (inInstantWindow
-                    ? `⏳ Đang trong đợt sự kiện: Sau khi duyệt ảnh Facebook, hệ thống sẽ đếm ngược ${wLabel} để mở link (hoặc dùng 6 Chì Màu mở ngay sau khi đã duyệt).`
+                    ? `⏳ Đang trong đợt sự kiện: Sau khi duyệt ảnh Facebook, hệ thống sẽ đếm ngược ${wLabel} để mở link.`
                     : '');
 
             const imageBlockHtml = customImageBlockHtml || buildFastImageStackHtml([c], 0);
@@ -11658,7 +12081,8 @@
             sessionStorage.setItem(sessionKey, 'done');
 
             try {
-                const uKey = username.toLowerCase();
+                const uKey = getCurrentUserKey() || username.toLowerCase();
+                const unlDocId = getCurrentUserUnlockedDocId() || username;
                 const restoredIds = new Set();
 
                 // 0. Từ kho savedLinks bền vững trong pencils
@@ -11746,7 +12170,7 @@
                     window._unlockedExactMap = { ...(window._unlockedExactMap || {}), ...patchChars };
                     userUnlockedState[username] = curUnlocked;
                     userUnlockedState[uKey] = curUnlocked;
-                    await db.collection("unlocked").doc(username).set({ chars: patchChars }, { merge: true });
+                    await db.collection("unlocked").doc(unlDocId).set({ chars: patchChars }, { merge: true });
                     updateAIStudioButton();
                     renderUnlockedCharListInModal();
                     renderFastColorCenter();
@@ -12293,24 +12717,12 @@
                 targetBtn.onclick = () => { openColorGuide(false); };
             }
 
-            const curPencilsDetail = currentUser ? getUserPencilCount(currentUser.username) : 0;
             const timerEnd = userUnlockTimers[currentUser?.username]?.[activeChar.id] || userUnlockTimers[currentUser?.username?.toLowerCase()]?.[activeChar.id];
             const now = Date.now();
             if (!isUnlocked && timerEnd && now < timerEnd) {
                 const remainSec = Math.floor((timerEnd - now) / 1000);
                 btn.className = "w-full inline-flex items-center justify-center gap-2 bg-amber-500/25 text-amber-200 border border-amber-300/40 font-bold text-xs py-3 px-4 rounded-xl";
                 text.innerText = `Link Google AI Studio (Đếm ngược ${pad(Math.floor(remainSec / 3600))}:${pad(Math.floor((remainSec % 3600) / 60))}:${pad(remainSec % 60)} mở khóa)`;
-                if (skipBtn) {
-                    const hasSix = curPencilsDetail >= 6;
-                    const nextCls = hasSix
-                        ? "jelly-btn mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-gradient-to-r from-pink-500 via-amber-400 to-purple-500 hover:brightness-110 text-white font-black text-xs py-2.5 px-4 rounded-xl shadow-[0_0_16px_rgba(244,114,182,0.45)] transition active:scale-95"
-                        : "mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-pink-500/15 hover:bg-pink-500/25 border border-pink-300/35 text-pink-200 font-bold text-[11px] py-2 px-3 rounded-xl transition active:scale-95";
-                    const nextTxt = hasSix
-                        ? "⚡ Dùng 6 Bút Chì Màu để mở link ngay (Không cần đợi)"
-                        : `✏️ Dùng 6 Bút Chì Màu để mở link ngay (Hiện có ${curPencilsDetail}/6 chì)`;
-                    if (skipBtn.className !== nextCls) skipBtn.className = nextCls;
-                    if (skipBtn.innerText !== nextTxt) skipBtn.innerText = nextTxt;
-                }
                 return;
             }
 
@@ -12349,13 +12761,14 @@
             }
 
             const uName = currentUser.username;
-            const uKey = uName.toLowerCase();
+            const uKey = getCurrentUserKey() || uName.toLowerCase();
+            const unlDocId = getCurrentUserUnlockedDocId() || uName;
             if (userUnlockedState[uName]?.[charId] === true) {
                 alert("Nhân vật này đã được mở khóa rồi!");
                 return;
             }
 
-            const timerEnd = userUnlockTimers[uName]?.[charId] || userUnlockTimers[uKey]?.[charId];
+            const timerEnd = userUnlockTimers[uName]?.[charId] || userUnlockTimers[uName.toLowerCase()]?.[charId];
             if (!timerEnd || Date.now() >= timerEnd) {
                 alert("Bạn cần hoàn thành duyệt ảnh cho nhân vật này trước khi dùng 6 Bút Chì Màu bỏ qua đếm ngược nhé!");
                 return;
@@ -12373,7 +12786,7 @@
 
             isSkippingCountdownWithPencils = true;
             const pencilRef = db.collection("pencils").doc(uKey);
-            const unlockedRef = db.collection("unlocked").doc(uName);
+            const unlockedRef = db.collection("unlocked").doc(unlDocId);
             const timerRef = db.collection("unlock_timers").doc(uKey);
 
             try {
@@ -12413,6 +12826,7 @@
                 userUnlockedState[uName] = nextUnlocked;
 
                 recordUserUnlockTimestamp(uName, targetChar.id);
+                await autoHeartCharOnUnlock(uName, targetChar.id);
 
                 updatePencilUI();
                 renderRedeemSelectOptions();
@@ -12461,21 +12875,24 @@
                     const charId = timerKeys[i];
                     const endTime = userTimers[charId];
                     if (endTime && now >= endTime) {
+                        const cUserKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+                        const cUnlDocId = getCurrentUserUnlockedDocId() || currentUser.username;
                         delete userTimers[charId];
                         localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
 
-                        db.collection("unlock_timers").doc(currentUser.username.toLowerCase()).set({
+                        db.collection("unlock_timers").doc(cUserKey).set({
                             [charId]: firebase.firestore.FieldValue.delete()
                         }, { merge: true }).catch(() => {});
 
                         if (!userUnlockedState[currentUser.username]) userUnlockedState[currentUser.username] = {};
                         userUnlockedState[currentUser.username][charId] = true;
-                        db.collection("unlocked").doc(currentUser.username).set({
+                        db.collection("unlocked").doc(cUnlDocId).set({
                             chars: { [charId]: true }
                         }, { merge: true });
 
                         renderFastColorCenter();
                         recordUserUnlockTimestamp(currentUser.username, charId);
+                        autoHeartCharOnUnlock(currentUser.username, charId);
 
                         const targetC = characters.find(c => c.id === charId);
                         logMemberActivity("Mở khóa link thành công 🔓", `Nhân vật: ${targetC?.name || 'Nhân vật'} (Hết giờ đếm ngược)`, "link", {
@@ -12507,12 +12924,7 @@
                     return;
                 }
             }
-            const curPencils = getUserPencilCount(currentUser.username);
-            if (curPencils >= 6) {
-                skipCountdownWithSixPencils(charId);
-                return;
-            }
-            alert(`Hệ thống đang đếm ngược thời gian mở khóa, bạn vui lòng đợi nhé! (Hoặc dùng 6 Bút Chì Màu để mở link ngay, hiện bạn có ${curPencils}/6 chì).`);
+            alert("Hệ thống đang đếm ngược thời gian mở khóa, bạn vui lòng đợi nhé!");
         }
 
         // Hàm Chủ Web mở khóa link ngay lập tức cho bất kỳ ai (hoặc cho chính mình)
@@ -12529,24 +12941,23 @@
             if (!confirm(confirmMsg)) return;
 
             const uKey = targetUsername.toLowerCase();
+            const resolvedKey = getUserStorageKey(targetUsername) || uKey;
 
             try {
                 // 1. Xóa timer trên Firebase unlock_timers
-                await db.collection("unlock_timers").doc(uKey).set({
+                await db.collection("unlock_timers").doc(resolvedKey).set({
                     [charId]: firebase.firestore.FieldValue.delete()
                 }, { merge: true });
 
                 // 2. Mở khóa trên Firebase collection unlocked + đồng bộ timestamp & savedLinks nếu đã tim
-                const canonicalTarget = registeredUsers[uKey]?.username || targetUsername;
+                const canonicalTarget = getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || targetUsername;
                 const unlockedRef = db.collection("unlocked").doc(canonicalTarget);
                 const snap = await unlockedRef.get();
                 const existingChars = snap.exists ? (snap.data().chars || {}) : {};
                 existingChars[charId] = true;
                 await unlockedRef.set({ chars: existingChars }, { merge: true });
-                db.collection("unlock_timestamps").doc(uKey).set({ [charId]: Date.now() }, { merge: true }).catch(() => {});
-                if (isCharHeartedByUser(charId, canonicalTarget)) {
-                    db.collection("pencils").doc(uKey).set({ savedLinks: { [charId]: true } }, { merge: true }).catch(() => {});
-                }
+                db.collection("unlock_timestamps").doc(resolvedKey).set({ [charId]: Date.now() }, { merge: true }).catch(() => {});
+                await autoHeartCharOnUnlock(targetUsername, charId);
 
                 // 3. Báo thông báo mở khóa link cho người đó
                 triggerNotification("Link Đã Mở Khóa!", `Chủ Web đã mở khóa link "${charName}" cho bạn rồi nhé!`, targetUsername);
@@ -12688,7 +13099,7 @@
             const isFreeOpenNow = Boolean(window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed');
             const isUnlockedNow = isFreeOpenNow || (userUnlockedState[currentUser?.username]?.[activeChar.id] === true);
             if (isUnlockedNow) {
-                window.open(activeChar.aiStudioUrl, '_blank');
+                openCharAiLinkAndSave(activeChar.id, activeChar.aiStudioUrl);
                 return;
             }
 
@@ -12700,12 +13111,7 @@
                         return;
                     }
                 }
-                const curPencils = getUserPencilCount(currentUser.username);
-                if (curPencils >= 6) {
-                    skipCountdownWithSixPencils(activeChar.id);
-                    return;
-                }
-                alert(`Hệ thống đang đếm ngược thời gian mở khóa, bạn vui lòng đợi nhé! (Hoặc dùng 6 Bút Chì Màu để mở link ngay, hiện bạn có ${curPencils}/6 chì).`);
+                alert("Hệ thống đang đếm ngược thời gian mở khóa, bạn vui lòng đợi nhé!");
                 return;
             }
 
@@ -12745,21 +13151,33 @@
             return (txt || "").toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
         }
 
+        function isAnyFacebookScreenshotText(rawText) {
+            const norm = normalizeFuzzyOcr(rawText);
+            if (!norm) return false;
+            const compact = norm.replace(/\s+/g, '');
+            const fbCues = [
+                'facebook', 'palette', 'thich', 'like', 'yeuthich', 'thuongthuong',
+                'binhluan', 'comment', 'chiase', 'share', 'theodoi', 'follow',
+                'traloi', 'reply', 'vietbinhluan', 'xemthem', 'seemore', 'banbe'
+            ];
+            return fbCues.some(k => compact.includes(k));
+        }
+
         async function checkFacebookReact(dataUrl, ocrData) {
             return new Promise(resolve => {
                 if (!dataUrl) return resolve(false);
 
-                // 1. Quét từ khóa biểu thị trạng thái đã thả cảm xúc
+                // 1. Quét thoáng các từ khóa Facebook / cảm xúc
                 try {
                     const words = getOcrWordsList(ocrData);
                     const allWords = words.map(w => normalizeOcrToken(w.text)).join(" ");
-                    const reactedKeywords = ["dathich", "liked", "yeuthich", "thuongthuong"];
+                    const reactedKeywords = ["dathich", "thich", "like", "liked", "yeuthich", "thuongthuong", "haha", "wow", "binhluan", "chiase"];
                     if (reactedKeywords.some(k => allWords.includes(k))) {
                         return resolve(true);
                     }
                 } catch (_) {}
 
-                // 2. Quét màu đặc trưng icon ở vùng nửa dưới ảnh (thanh Like/Tim Facebook)
+                // 2. Quét màu rộng (cả sáng & tối) ở phần lớn khung ảnh để không gắt
                 const img = new Image();
                 img.onload = () => {
                     try {
@@ -12771,34 +13189,29 @@
                         const ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, imgW, imgH);
 
-                        const startY = Math.round(imgH * 0.45);
-                        const scanH = Math.round(imgH * 0.50);
+                        const startY = Math.round(imgH * 0.15);
+                        const scanH = Math.round(imgH * 0.82);
                         const imgData = ctx.getImageData(0, startY, imgW, scanH).data;
 
-                        let redPixels = 0;    // Tim đỏ/hồng (Love)
-                        let bluePixels = 0;   // Like xanh dương
-                        let yellowPixels = 0; // Thương thương/Haha vàng cam
+                        let redPixels = 0;
+                        let bluePixels = 0;
+                        let yellowPixels = 0;
 
                         for (let i = 0; i < imgData.length; i += 4) {
                             const r = imgData[i];
                             const g = imgData[i + 1];
                             const b = imgData[i + 2];
 
-                            // Tim đỏ / hồng
-                            if (r >= 170 && g <= 120 && b <= 135 && (r - g) >= 50 && (r - b) >= 35) {
+                            if (r >= 150 && g <= 135 && b <= 150 && (r - g) >= 35) {
                                 redPixels++;
-                            }
-                            // Like xanh dương Facebook
-                            else if (b >= 160 && (b - r) >= 50 && (b - g) >= 20) {
+                            } else if (b >= 145 && (b - r) >= 35 && (b - g) >= 15) {
                                 bluePixels++;
-                            }
-                            // Thương thương / Haha vàng cam
-                            else if (r >= 180 && g >= 120 && b <= 110 && (r - b) >= 65 && (g - b) >= 25) {
+                            } else if (r >= 165 && g >= 110 && b <= 125 && (r - b) >= 45) {
                                 yellowPixels++;
                             }
                         }
 
-                        const minThreshold = Math.max(18, Math.round(imgW * 0.018));
+                        const minThreshold = Math.max(8, Math.round(imgW * 0.008));
                         if (redPixels >= minThreshold || bluePixels >= minThreshold || yellowPixels >= minThreshold) {
                             return resolve(true);
                         }
@@ -12999,6 +13412,8 @@
 
                 await db.collection("manual_proof_requests").add({
                     username: currentUser.username,
+                    accountKey: getCurrentUserKey(),
+                    unlockedDocId: getCurrentUserUnlockedDocId(),
                     avatar: getUserAvatarOrDefault(currentUser.username),
                     charId: activeChar.id,
                     charName: activeChar.name,
@@ -13126,51 +13541,41 @@
 
                 await ensureTesseractLoaded();
 
-                // 1. QUÉT ẢNH THẢ TIM FACEBOOK
-                setFastProgressUI(30, "Đang quét ảnh thả tim Facebook...");
+                // 1. QUÉT ẢNH BƯỚC 1 (DUYỆT THOÁNG NGẦM: CHỈ CẦN LÀ ẢNH TRÊN FACEBOOK BẤT KÌ)
+                setFastProgressUI(30, "Đang kiểm tra ảnh Facebook...");
                 let fastFbDataUrl = cachedFastFbDataUrl;
                 if (!fastFbDataUrl && fbFileInput?.files?.[0]) {
                     fastFbDataUrl = await processImageForFastOCR(fbFileInput.files[0]);
                 }
-                if (!fastFbDataUrl) throw new Error("Không đọc được ảnh tim Facebook!");
+                if (!fastFbDataUrl) throw new Error("Không đọc được tệp ảnh bạn gửi ở bước 1 (ảnh lỗi hoặc chưa tải về máy).");
 
                 const { data: fbOcrRes } = await runTesseractOCR(fastFbDataUrl, (ratio) => {
-                    setFastProgressUI(Math.round(30 + ratio * 25), "Đang đọc nội dung bài viết FB...");
+                    setFastProgressUI(Math.round(30 + ratio * 25), "Đang quét ảnh Facebook...");
                 });
-                const cleanFbText = fbOcrRes.text.toLowerCase().replace(/\s+/g, ' ');
 
-                // 1.1 Kiểm tra Page Palette Số Hóa
-                const hasPage = cleanFbText.includes("palette") || fuzzyMatchText(fbOcrRes.text, "palette", 1);
-                if (!hasPage) throw new Error("Ảnh Facebook chưa nhìn thấy rõ tên Page 'Palette Số Hóa'!");
+                const isFbImg = isAnyFacebookScreenshotText(fbOcrRes.text) || await checkFacebookReact(fastFbDataUrl, fbOcrRes);
+                if (!isFbImg) {
+                    throw new Error("Ảnh bước 1 chưa nhận diện được giao diện bài viết trên Facebook (thiếu chữ Thích/Bình luận/Chia sẻ hoặc nút cảm xúc Facebook).");
+                }
 
-                // 1.2 Bắt buộc đúng Tag nhân vật
-                const targetTag = (fastTargetChar.firstTagSubtitle || fastTargetChar.firstTag || fastTargetChar.firstTagKeyword || "").trim();
-                if (!targetTag) throw new Error("Nhân vật này chưa được điền tag trong Bổ Sung Sắc Màu!");
-                const hasTag = checkExactTagMatch(fbOcrRes.text, targetTag);
-                if (!hasTag) throw new Error("Ảnh Facebook bị thiếu hoặc sai tag nhân vật!");
-
-                // 1.3 Kiểm tra nút Tim / Thích
-                const hasReact = await checkFacebookReact(fastFbDataUrl, fbOcrRes);
-                if (!hasReact) throw new Error("Ảnh chưa nhận diện được nút đã thả cảm xúc (Tim / Thích). Vui lòng chụp rõ nút đã thả tim nhé!");
-
-                // 2. QUÉT ẢNH CMT FACEBOOK ĐỂ ĐỐI SOÁT CÂU TỎ TÌNH (CHỐNG GIAN LẬN 100%)
+                // 2. QUÉT ẢNH CMT FACEBOOK ĐỂ ĐỐI SOÁT CÂU TỎ TÌNH
                 setFastProgressUI(65, "Đang đối soát cmt tỏ tình trên Facebook...");
                 let fastCmtDataUrl = cachedFastCmtDataUrl;
                 if (!fastCmtDataUrl && cmtFileInput?.files?.[0]) {
                     fastCmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
                 }
-                if (!fastCmtDataUrl) throw new Error("Không đọc được ảnh cmt Facebook!");
+                if (!fastCmtDataUrl) throw new Error("Không đọc được ảnh bình luận Facebook ở bước 3!");
 
                 const { data: cmtOcrRes } = await runTesseractOCR(fastCmtDataUrl, (ratio) => {
                     setFastProgressUI(Math.round(65 + ratio * 30), "Đang tìm câu tỏ tình của bạn trong ảnh...");
                 });
 
-                // 2.1 BẮT BUỘC LÀ GIAO DIỆN BÌNH LUẬN FACEBOOK (KHÔNG CHẤP NHẬN APP KHÁC NHƯ GHI CHÚ / ZALO / MESSENGER / DISCORD)
+                // 2.1 BẮT BUỘC LÀ GIAO DIỆN BÌNH LUẬN FACEBOOK
                 if (!isFacebookCommentScreenshot(cmtOcrRes.text)) {
-                    throw new Error("Ảnh bước 3 không phải giao diện bình luận của Facebook (thiếu nút Thích / Trả lời / Viết bình luận của Facebook). Hãy chụp đúng màn hình cmt trên bài viết Facebook nhé!");
+                    throw new Error("Ảnh bước 3 chưa giống màn hình bình luận trên Facebook (thiếu nút Thích / Trả lời / Viết bình luận của Facebook).");
                 }
 
-                // 2.2 KIỂM TRA TÊN NGƯỜI BÌNH LUẬN PHẢI TRÙNG TÊN TÀI KHOẢN ĐANG ĐĂNG NHẬP (CHỐNG LẤY CMT NGƯỜI KHÁC)
+                // 2.2 KIỂM TRA TÊN NGƯỜI BÌNH LUẬN TRÙNG TÊN TÀI KHOẢN
                 if (!currentUser.isOwner) {
                     const myName = (currentUser.username || '').trim();
                     const myNorm = normalizeFuzzyOcr(myName);
@@ -13179,18 +13584,18 @@
                     const cmtCompact = cmtNorm.replace(/\s+/g, '');
                     const nameMatched = Boolean(
                         (myNorm && cmtNorm.includes(myNorm)) ||
-                        (myCompact.length >= 4 && cmtCompact.includes(myCompact)) ||
-                        fuzzyMatchText(cmtOcrRes.text, myName, 0.8)
+                        (myCompact.length >= 3 && cmtCompact.includes(myCompact)) ||
+                        fuzzyMatchText(cmtOcrRes.text, myName, 0.7)
                     );
                     if (!nameMatched) {
-                        throw new Error(`Không thấy tên "${myName}" trong ảnh bình luận Facebook! Tên tài khoản web phải trùng với tên Facebook để chống lấy ảnh của người khác nhé.`);
+                        throw new Error(`Không tìm thấy tên "${myName}" trong ảnh bình luận Facebook! Tên tài khoản web cần trùng tên Facebook để tránh lấy nhầm ảnh người khác.`);
                     }
                 }
 
-                // 2.3 ĐỐI CHIẾU ĐÚNG CÂU TỎ TÌNH USER ĐÃ GÕ
-                const matchConfess = fuzzyMatchText(cmtOcrRes.text, loveConfessText, 0.65);
+                // 2.3 ĐỐI CHIẾU CÂU TỎ TÌNH (DUYỆT THOÁNG 55%)
+                const matchConfess = fuzzyMatchText(cmtOcrRes.text, loveConfessText, 0.55);
                 if (!matchConfess) {
-                    throw new Error(`Ảnh bình luận Facebook không tìm thấy câu tỏ tình: "${loveConfessText}". Bạn hãy đảm bảo đã dán cmt lên bài viết Facebook rồi chụp nộp lại nhé!`);
+                    throw new Error(`Ảnh bình luận Facebook chưa khớp câu tỏ tình "${loveConfessText}". Hãy kiểm tra lại ảnh chụp cmt nhé!`);
                 }
 
                 setFastProgressUI(98, "Hoàn tất kiểm duyệt!");
@@ -13199,6 +13604,8 @@
 
                 const uName = currentUser.username;
                 const uKey = uName.toLowerCase();
+                const resolvedKey = getCurrentUserKey() || uKey;
+                const unlDocId = getCurrentUserUnlockedDocId() || uName;
 
                 let waitMs = 0;
                 if (!isFastCharOpensImmediately(fastTargetChar)) {
@@ -13212,8 +13619,9 @@
                     userUnlockedState[uName][fastTargetChar.id] = true;
 
                     recordUserUnlockTimestamp(uName, fastTargetChar.id);
+                    await autoHeartCharOnUnlock(uName, fastTargetChar.id);
 
-                    await db.collection("unlocked").doc(uName).set({
+                    await db.collection("unlocked").doc(unlDocId).set({
                         chars: { [fastTargetChar.id]: true }
                     }, { merge: true });
 
@@ -13247,7 +13655,7 @@
                     userUnlockTimers[uKey][fastTargetChar.id] = unlockEndTime;
                     localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
 
-                    await db.collection("unlock_timers").doc(uKey).set({
+                    await db.collection("unlock_timers").doc(resolvedKey).set({
                         [fastTargetChar.id]: unlockEndTime
                     }, { merge: true });
 
@@ -13260,7 +13668,7 @@
                     feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-emerald-500/25 text-emerald-100 border-emerald-400/50";
                     feedbackBox.innerHTML = `
                         <div class="font-extrabold text-sm mb-1 text-emerald-300">🎉 Duyệt tỏ tình thành công!</div>
-                        <div>Hệ thống đang đếm ngược ${waitHoursText} để mở link của "${fastTargetChar.name}". Nếu không muốn chờ, bạn có thể dùng <b>6 Bút Chì Màu</b> để mở link ngay lập tức!</div>
+                        <div>Hệ thống đang đếm ngược ${waitHoursText} để mở link của "${fastTargetChar.name}".</div>
                     `;
                 }
 
@@ -13276,8 +13684,44 @@
             } catch (err) {
                 submitBtn.disabled = false;
                 submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
-                feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40";
-                feedbackBox.innerHTML = `<div>❌ <b>Kiểm duyệt thất bại:</b> ${err?.message || "Ảnh không rõ hoặc chưa đúng câu tỏ tình. Vui lòng thử lại!"}</div>`;
+                const reasonMsg = err?.message || "Ảnh không rõ hoặc chưa khớp thông tin. Vui lòng kiểm tra lại!";
+
+                let fbThumb = cachedFastFbDataUrl ? await shrinkDataUrlForFirestore(cachedFastFbDataUrl, 600, 0.52) : "";
+                if (!fbThumb && fbFileInput?.files?.[0]) fbThumb = await readFileAsSmallThumb(fbFileInput.files[0]);
+
+                let cmtThumb = cachedFastCmtDataUrl ? await shrinkDataUrlForFirestore(cachedFastCmtDataUrl, 600, 0.52) : "";
+                if (!cmtThumb && cmtFileInput?.files?.[0]) cmtThumb = await readFileAsSmallThumb(cmtFileInput.files[0]);
+
+                const failImgs = [];
+                if (fbThumb) failImgs.push({ label: "Ảnh tim Facebook", src: fbThumb });
+                if (cmtThumb) failImgs.push({ label: "Ảnh cmt Facebook", src: cmtThumb });
+
+                lastFailedProofContext = {
+                    mode: 'fast',
+                    modeLabel: 'Sắc Màu Nhanh Nhẹn',
+                    charId: fastTargetChar?.id || '',
+                    charName: fastTargetChar?.name || 'Nhân vật',
+                    failReason: reasonMsg,
+                    images: failImgs
+                };
+
+                // Tự động gửi thông báo và ảnh, lý do bị từ chối qua mục thất bại (chỉ riêng mục đó của Chủ Web)
+                await logFailedProofForOwner("Sắc Màu Nhanh Nhẹn", fastTargetChar, reasonMsg, failImgs);
+
+                feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40 space-y-2.5";
+                feedbackBox.innerHTML = `
+                    <div class="font-extrabold text-red-200 text-xs">
+                        ❌ <b>Kiểm duyệt thất bại:</b> ${cmtEsc(reasonMsg)}
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-black/40 border border-amber-300/35 space-y-2">
+                        <p class="text-[11px] text-amber-200 leading-relaxed font-medium">
+                            Nếu bạn chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối, hãy bấm nút <b>SOS</b> dưới đây để gửi toàn bộ ảnh sang cho Palette duyệt tay trong mục Duyệt Link nhé!
+                        </p>
+                        <button type="button" id="fastFailSosBtn" onclick="triggerSosWithConfirm('fast', '${cmtEsc(fastTargetChar?.id || '')}')" class="jelly-btn w-full bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 hover:brightness-110 text-black font-black py-2.5 px-3 rounded-xl text-xs shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>🆘 SOS - Gửi Sang Palette Xét Duyệt</span>
+                        </button>
+                    </div>
+                `;
             }
         }
 
@@ -13909,6 +14353,8 @@
             const imgStr = String(c.image || '');
             document.getElementById('editCharId').value = c.id;
             document.getElementById('formCharName').value = c.name || '';
+            const charFileInput = document.getElementById('formCharFile');
+            if (charFileInput) charFileInput.value = '';
             document.getElementById('formCharImgUrl').value = imgStr.startsWith('data:') ? '' : imgStr;
             document.getElementById('formCharFileName').innerText = imgStr.startsWith('data:') ? 'Ảnh đã lưu' : 'Chưa có file';
             document.getElementById('formCharFirstTag').value = c.firstTagSubtitle || c.firstTag || c.firstTagKeyword || '';
@@ -14031,7 +14477,8 @@
             const charName = activeChar.name;
 
             const commentRef = db.collection("comments").doc(charId);
-            const pencilRef = db.collection("pencils").doc(username.toLowerCase());
+            const uKey = getCurrentUserKey() || username.toLowerCase();
+            const pencilRef = db.collection("pencils").doc(uKey);
             const requestRef = isPinged ? db.collection("pencil_requests").doc() : null;
             const ownerNotificationRef = isPinged ? db.collection("notifications").doc(OWNER_USER.toLowerCase()) : null;
             isSubmittingMainComment = true;
@@ -14111,7 +14558,7 @@
                         prependLogToUserNotifications(OWNER_USER, newOwnerLog, 200)
                     ]);
 
-                    userPencilsData[username.toLowerCase()] = { ...pencilData, lastPingDate: todayStr };
+                    userPencilsData[uKey] = { ...pencilData, lastPingDate: todayStr };
                     alert("Đã gửi bài Feedback kèm Ping đến Cửa Hàng Bút Chì! Chủ web sẽ xem xét cấp 5 Bút Chì Màu nhé.");
                 }
 
@@ -14124,8 +14571,8 @@
                 updatePencilUI();
             } catch (error) {
                 if (error.message === "PING_ALREADY_SENT") {
-                    userPencilsData[username.toLowerCase()] = {
-                        ...(userPencilsData[username.toLowerCase()] || {}),
+                    userPencilsData[uKey] = {
+                        ...(userPencilsData[uKey] || {}),
                         lastPingDate: todayStr
                     };
                     updatePencilUI();
@@ -14840,18 +15287,6 @@
                 return;
             }
 
-            if (window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed') {
-                alert(`✨ Link "${activeChar.name}" hiện đang được mở sẵn cho tất cả mọi người! Bạn bấm vào nút Mở Link Google AI Studio ngay nhé.`);
-                closeColorGuide();
-                return;
-            }
-
-            if (window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed') {
-                alert(`✨ Link "${activeChar.name}" hiện đang được mở sẵn cho tất cả mọi người! Bạn bấm vào nút Mở Link Google AI Studio ngay nhé.`);
-                closeColorGuide();
-                return;
-            }
-
             // CHẶN: Nhân vật đang ở Sắc Màu Nhanh Nhẹn không được dùng Tô Màu thường để lấy
             if (isFastCharActive(activeChar)) {
                 alert(`Nhân vật "${activeChar.name}" đang mở đợt tại Sắc Màu Nhanh Nhẹn, không thể làm thủ tục Tô Màu thông thường!\nVui lòng vào mục Sắc Màu Nhanh Nhẹn để lấy link nhé.`);
@@ -15493,11 +15928,12 @@
 
         function triggerNotification(title, body, targetUsername = null) {
             logNotificationForUser(title, body, targetUsername);
-            if (!targetUsername || (currentUser && targetUsername.toLowerCase() === currentUser.username.toLowerCase())) {
+            const isForCurrentUser = !targetUsername || (currentUser && targetUsername.toLowerCase() === currentUser.username.toLowerCase());
+            if (isForCurrentUser) {
                 playPaletteTingSound();
             }
 
-            if (notificationsEnabled && "Notification" in window && Notification.permission === "granted") {
+            if (isForCurrentUser && notificationsEnabled && "Notification" in window && Notification.permission === "granted") {
                 try {
                     new Notification(title, {
                         body: body,
@@ -16576,7 +17012,11 @@
             playPaletteTingSound();
         }
 
-        function closeXoGameModal(skipReturnHub = false) {
+        async function closeXoGameModal(skipReturnHub = false) {
+            if (currentGameRoomId && currentGameRoomData?.gameType === 'xo') {
+                const left = await leaveCurrentGameRoom();
+                if (!left) return;
+            }
             if (xoBotTimer) {
                 clearTimeout(xoBotTimer);
                 xoBotTimer = null;
@@ -16608,6 +17048,11 @@
                     board: Array(XO_TOTAL_CELLS).fill(''),
                     status: 'playing',
                     winnerResult: null,
+                    winner: null,
+                    endReason: null,
+                    consecutiveSkips: {},
+                    _isSkippingTurn: false,
+                    _isKickingPlayer: false,
                     turn: nextHostFirst,
                     turnStartedAt: Date.now(),
                     roundNumber: (Number(currentGameRoomData.roundNumber) || 1) + 1
@@ -16994,7 +17439,7 @@
             if (!currentUser) return;
 
             // NẾU ĐANG TRONG PHÒNG GHÉP ĐÔI REALTIME
-            if (currentGameRoomId && currentGameRoomData) {
+            if (currentGameRoomId && currentGameRoomData?.gameType === 'xo') {
                 if (currentGameRoomData.turn !== currentUser.username) {
                     alert("Chưa tới lượt của bạn! Vui lòng đợi đối thủ đánh nhé.");
                     return;
@@ -17014,6 +17459,7 @@
                     turn: nextUser,
                     turnStartedAt: Date.now(),
                     _isSkippingTurn: false,
+                    consecutiveSkips: { ...(currentGameRoomData.consecutiveSkips || {}), [currentUser.username]: 0 },
                     ...(checkWin ? { status: 'ended', winnerResult: checkWin } : {})
                 }, { merge: true });
                 return;
@@ -17076,7 +17522,7 @@
             const isOwnerAcc = isOwnerUsername(username);
 
             // Nếu đang trong phòng ghép đôi 2 người online -> xử lý riêng & không rơi xuống nhánh đấu Bot
-            if (currentGameRoomId && currentGameRoomData) {
+            if (currentGameRoomId && currentGameRoomData?.gameType === 'xo') {
                 const isHost = (currentGameRoomData.hostUser === username);
                 const opponent = currentGameRoomData.players.find(p => p !== username) || "Đối thủ";
                 const mySymbol = isHost ? 'X' : 'O';
@@ -18304,15 +18750,33 @@
             } else if (xdGameActive && (xdPlayerHand.length > 0 || xdBotHand.length > 0)) {
                 updateXiDachUI(false);
                 setXdBotThought("");
-                setXiDachBanner("Tiếp tục ván bài đang chơi dở nhé!", "text-pink-100", "bg-black/35 border-pink-200/25", XD_SVG.card);
+                if (xdPlayerHand.length > xdBotHand.length && xdBotHand.length < 2 && xdDeck.length > 0) {
+                    xdBotHand.push(xdDeck.pop());
+                    updateXiDachUI(false);
+                    setXiDachBanner("Tiếp tục ván bài đang chơi dở nhé!", "text-pink-100", "bg-black/35 border-pink-200/25", XD_SVG.card);
+                } else if (xdPlayerHasStood && !xdBotHasStood) {
+                    setXiDachBanner("Tiếp tục lượt của Bot cute kawaii...", "text-sky-200", "bg-black/35 border-sky-300/30", XD_SVG.clock);
+                    handleNextBotTurnStep();
+                } else {
+                    setXiDachBanner("Tiếp tục ván bài đang chơi dở nhé!", "text-pink-100", "bg-black/35 border-pink-200/25", XD_SVG.card);
+                }
             } else {
                 startNewXiDachRound();
             }
             playPaletteTingSound();
         }
 
-        function closeXiDachModal(skipReturnHub = false) {
-            if (xdIsResolving || xdIsAnimatingCard) return;
+        async function closeXiDachModal(skipReturnHub = false) {
+            if (xdIsAnimatingCard) return;
+            if (currentGameRoomId && currentGameRoomData?.gameType === 'xidach') {
+                const left = await leaveCurrentGameRoom();
+                if (!left) return;
+            }
+            if (xdBotRevealTimer) {
+                clearTimeout(xdBotRevealTimer);
+                xdBotRevealTimer = null;
+            }
+            xdIsResolving = false;
             closeXiDachRulesModal();
             document.getElementById('xiDachModal')?.classList.add('hidden');
             if (skipReturnHub) returnToLuckyHubOnGameClose = false;
@@ -18343,6 +18807,11 @@
                     status: 'waiting',
                     playerStates: resetStates,
                     deck: buildShuffledXdDeck(),
+                    winner: null,
+                    endReason: null,
+                    consecutiveSkips: {},
+                    _isSkippingTurn: false,
+                    _isKickingPlayer: false,
                     turn: players[0],
                     turnStartedAt: Date.now(),
                     roundNumber: (Number(currentGameRoomData.roundNumber) || 1) + 1
@@ -18439,6 +18908,7 @@
                 await db.collection("game_rooms").doc(currentGameRoomId).set({
                     deck: deckCopy,
                     playerStates: pStates,
+                    consecutiveSkips: { ...(currentGameRoomData.consecutiveSkips || {}), [myName]: 0 },
                     ...(nextTurnUser ? {
                         turn: nextTurnUser,
                         turnStartedAt: Date.now(),
@@ -18561,6 +19031,7 @@
                 const nextTurnUser = findNextActiveMultiPlayer(players, pStates, myName);
                 await db.collection("game_rooms").doc(currentGameRoomId).set({
                     playerStates: pStates,
+                    consecutiveSkips: { ...(currentGameRoomData.consecutiveSkips || {}), [myName]: 0 },
                     ...(nextTurnUser ? {
                         turn: nextTurnUser,
                         turnStartedAt: Date.now(),
@@ -19444,6 +19915,7 @@
         let currentReceivedInvite = null;
         function showIncomingGameInvite(inviteId, data) {
             if (!isMatchInviteBellEnabled || currentGameRoomId) return; // Tắt chuông hoặc đã vào phòng thì bỏ qua
+            if (currentReceivedInvite?.inviteId === inviteId) return;
             currentReceivedInvite = { inviteId, ...data };
             const toast = document.getElementById('gameInviteToast');
             const titleEl = document.getElementById('gameInviteTitle');
@@ -19552,7 +20024,7 @@
         // Vào phòng chơi chung Realtime + khóa nhận lời mời mới ngay lập tức + kích hoạt đếm giờ 30s / 60s
         function joinGameRoom(roomId, gameType) {
             currentGameRoomId = roomId;
-            currentGameRoomData = null;
+            currentGameRoomData = { gameType, status: 'loading' };
             if (gameRoomUnsub) gameRoomUnsub();
             setBgVisualEffectsPaused(true);
             xoBoard = Array(XO_TOTAL_CELLS).fill('');
@@ -19629,12 +20101,36 @@
             roomData._isSkippingTurn = true;
             try {
                 const players = roomData.players || [];
-                const currentIdx = players.indexOf(roomData.turn);
-                const nextUser = players[(currentIdx + 1) % players.length];
+                const afkUser = roomData.turn;
+                const prevSkips = roomData.consecutiveSkips || {};
+                const nextSkipCount = (Number(prevSkips[afkUser]) || 0) + 1;
+
+                // Nếu đã bị tự động bỏ lượt 2 lần liên tiếp (tổng 60s treo máy) -> xử thua / kick luôn
+                if (nextSkipCount >= 2) {
+                    await handleInactivityKickOrLoss(roomData, afkUser);
+                    return;
+                }
+
+                let nextUser = null;
+                if (roomData.gameType === 'xidach') {
+                    nextUser = findNextActiveMultiPlayer(players, roomData.playerStates || {}, afkUser);
+                    if (!nextUser || nextUser === afkUser) {
+                        await db.collection("game_rooms").doc(currentGameRoomId).set({
+                            status: 'ended',
+                            _isSkippingTurn: false
+                        }, { merge: true });
+                        return;
+                    }
+                } else {
+                    const currentIdx = players.indexOf(afkUser);
+                    nextUser = players[(currentIdx + 1) % players.length];
+                }
+
                 await db.collection("game_rooms").doc(currentGameRoomId).set({
                     turn: nextUser,
                     turnStartedAt: Date.now(),
-                    _isSkippingTurn: false
+                    _isSkippingTurn: false,
+                    consecutiveSkips: { ...prevSkips, [afkUser]: nextSkipCount }
                 }, { merge: true });
                 showInAppNotifyToast("⏰ Quá 30s chưa đánh", "Đã tự động chuyển lượt cho đối thủ!");
             } catch (_) {}
@@ -19646,6 +20142,12 @@
             const players = roomData.players || [];
             const rId = currentGameRoomId;
             try {
+                // Chỉ đúng 1 người (hoặc chính người AFK nếu bị skip 2 lần) được quyền trừ/cộng chì để không bị xử lý trùng
+                const handlerUser = (currentUser?.username === afkUsername)
+                    ? afkUsername
+                    : (players.find(p => p !== afkUsername) || currentUser?.username);
+                if (currentUser?.username !== handlerUser) return;
+
                 if (players.length <= 2) {
                     const winner = players.find(p => p !== afkUsername) || currentUser.username;
                     await db.collection("game_rooms").doc(rId).set({
@@ -19654,11 +20156,12 @@
                         endReason: `${afkUsername} treo máy quá 1 phút`
                     }, { merge: true });
                     await addPencilToUser(winner, 2, `Thắng do ${afkUsername} treo máy`);
-                    const afkKey = afkUsername.toLowerCase();
-                    const snap = await db.collection("pencils").doc(afkKey).get();
-                    const curP = snap.exists ? (Number(snap.data().count) || 0) : 0;
-                    await db.collection("pencils").doc(afkKey).set({ count: Math.max(0, curP - 2) }, { merge: true });
-                    alert(`⏰ ${afkUsername} không hoạt động quá 1 phút! Bạn được xử thắng và nhận +2 Bút Chì Màu!`);
+                    await adjustUserPencilsSafely(afkUsername, -2);
+                    if (currentUser?.username === winner) {
+                        alert(`⏰ ${afkUsername} không hoạt động quá 1 phút! Bạn được xử thắng và nhận +2 Bút Chì Màu!`);
+                    } else if (currentUser?.username === afkUsername) {
+                        alert(`⏰ Bạn đã bị xử thua (-2 Bút Chì Màu) do không thao tác quá 1 phút!`);
+                    }
                 } else {
                     const nextPlayers = players.filter(p => p !== afkUsername);
                     const currentIdx = players.indexOf(afkUsername);
@@ -19669,11 +20172,12 @@
                         turnStartedAt: Date.now(),
                         _isKickingPlayer: false
                     }, { merge: true });
-                    const afkKey = afkUsername.toLowerCase();
-                    const snap = await db.collection("pencils").doc(afkKey).get();
-                    const curP = snap.exists ? (Number(snap.data().count) || 0) : 0;
-                    await db.collection("pencils").doc(afkKey).set({ count: Math.max(0, curP - 2) }, { merge: true });
-                    alert(`⚠️ ${afkUsername} đã bị kick ra khỏi phòng do không hoạt động quá 1 phút (trừ 2 Bút Chì Màu).`);
+                    await adjustUserPencilsSafely(afkUsername, -2);
+                    if (currentUser?.username !== afkUsername) {
+                        alert(`⚠️ ${afkUsername} đã bị kick ra khỏi phòng do không hoạt động quá 1 phút (trừ 2 Bút Chì Màu).`);
+                    } else {
+                        alert(`⚠️ Bạn đã bị mời ra khỏi phòng và trừ 2 Bút Chì Màu do treo máy quá 1 phút!`);
+                    }
                 }
             } catch (_) {}
         }
@@ -19897,8 +20401,8 @@
 
         // Rời phòng / Nghỉ phòng (Tự động xóa sạch lịch sử chat của phòng đó)
         async function leaveCurrentGameRoom() {
-            if (!currentGameRoomId) return;
-            if (!confirm("Bạn có chắc chắn muốn nghỉ phòng không? (Phòng chơi và tin nhắn chat sẽ kết thúc)")) return;
+            if (!currentGameRoomId) return true;
+            if (!confirm("Bạn có chắc chắn muốn nghỉ phòng không? (Phòng chơi và tin nhắn chat sẽ kết thúc)")) return false;
 
             const rId = currentGameRoomId;
             currentGameRoomId = null;
@@ -19933,6 +20437,7 @@
 
             closeRoomChatModal();
             showInAppNotifyToast("Đã nghỉ phòng", "Đã rời phòng chơi và dọn sạch phòng.");
+            return true;
         }
 
         function handleRoomClosedByOther() {
@@ -20691,13 +21196,14 @@
                     sendPhonePushToOwner(`🃏 Bốc bài: ${username}`, `Lật trúng thẻ SECRET x2 (${curPencils} ➔ ${nextCount} chì)`, 4);
                 } else if (actType === 'reward') {
                     const addAmt = Math.max(1, numAmt || 1);
-                    await addPencilToUser(username, addAmt, "Thẻ Màu May Mắn", false);
+                    const updatedTotal = await addPencilToUser(username, addAmt, "Thẻ Màu May Mắn", false);
+                    const displayTotal = Number.isFinite(updatedTotal) ? updatedTotal : (curPencils + addAmt);
                     playJoyfulWinSound();
                     statusText = "Chúc mừng bạn đã bốc trúng Thẻ Vàng!";
                     statusClass = "text-xs sm:text-sm font-black light-green-pastel-wave leading-relaxed";
                     deltaText = isOwnerAccCard
                         ? `Túi Chủ Web cố định 10 Chì (không tăng giảm).`
-                        : `Đã được cộng ${addAmt} Bút Chì Màu - Túi còn ${curPencils + addAmt} Chì.`;
+                        : `Đã được cộng ${addAmt} Bút Chì Màu - Túi còn ${displayTotal} Chì.`;
                     deltaClass = "text-xs font-extrabold text-amber-300";
                     logMemberActivity("Thẻ Màu May Mắn", `Lật trúng Thẻ Vàng (+${addAmt} Chì)`, "wheel");
                     sendPhonePushToOwner(`🃏 Bốc bài: ${username}`, `Lật trúng Thẻ Vàng (+${addAmt} Chì)`, 3);
@@ -21559,5 +22065,27 @@
         <div id="ytAudioPlayer"></div>
     </div>
     <script src="https://www.youtube.com/iframe_api" async defer></script>
+    <!-- POPUP CHỌN AVATAR TỪ THƯ VIỆN -->
+    <div id="avatarSelectModal" class="hidden fixed inset-0 z-[9999] bg-black/70 flex items-center justify-center p-4">
+        <div class="bg-[#0f1a3a] border border-pink-300/40 rounded-2xl p-4 w-full max-w-sm space-y-3 text-sky-100">
+            <div class="flex justify-between items-center">
+                <h3 class="font-black text-amber-200">🖼 Chọn avatar</h3>
+                <button type="button" onclick="closeAvatarSelectModal()" class="w-7 h-7 rounded-full bg-black/60 hover:bg-red-500 text-white font-black">✕</button>
+            </div>
+            <img id="modalAvatarPreview" src="" alt="Avatar hiện tại" class="w-24 h-24 rounded-full object-cover mx-auto" style="display:none">
+            <select id="modalAvatarDropdown" onchange="selectAvatarFromModal(this.value)" class="w-full rounded-lg bg-black/40 border border-white/20 p-2 text-sm"></select>
+            <button type="button" onclick="randomizeModalAvatar()" class="w-full bg-purple-500/20 hover:bg-purple-500/30 border border-purple-300/40 text-purple-100 font-bold py-1.5 rounded-xl text-xs active:scale-95 transition">🎲 Random avatar</button>
+            <div id="ownerUploadAvatarArea" class="hidden space-y-2 border-t border-white/10 pt-3">
+                <p class="text-[11px] font-bold text-pink-200">Chủ web: thêm ảnh vào thư viện</p>
+                <input type="file" id="ownerGalleryFilesInput" accept="image/*" multiple class="hidden" onchange="handleOwnerGalleryFilesSelected(this)">
+                <button type="button" onclick="triggerFileInput('ownerGalleryFilesInput')" class="w-full bg-black/40 border border-white/20 py-1.5 rounded-xl text-xs font-bold">📁 Chọn ảnh từ bộ nhớ máy</button>
+                <div id="ownerGallerySelectedText" class="text-[11px] text-sky-200/70 text-center italic">Chưa chọn ảnh nào</div>
+                <button type="button" id="ownerUploadBtn" onclick="ownerUploadToGallery()" class="w-full bg-emerald-500/30 border border-emerald-300/40 py-1.5 rounded-xl text-xs font-bold">⬆ Tải lên thư viện</button>
+                <input type="file" id="ownerMultipleAvatarFiles" accept="image/*" multiple class="hidden">
+                <button type="button" onclick="triggerFileInput('ownerMultipleAvatarFiles')" class="w-full bg-black/40 border border-white/20 py-1.5 rounded-xl text-xs font-bold">🗂 Chọn nhiều ảnh</button>
+                <button type="button" onclick="ownerUploadMultipleAvatars()" class="w-full bg-emerald-500/30 border border-emerald-300/40 py-1.5 rounded-xl text-xs font-bold">⬆ Tải nhiều ảnh lên</button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
