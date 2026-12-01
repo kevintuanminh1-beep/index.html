@@ -1204,53 +1204,35 @@
         </div>
     </div>
 
-    <!-- MODAL CẬP NHẬT TÊN TRÙNG FACEBOOK (CHỈ DÀNH CHO TÀI KHOẢN ĐĂNG KÝ TRƯỚC NGÀY 1/12) -->
+    <!-- MODAL NHẮC CÁC TÀI KHOẢN CŨ ĐỔI TÊN TRÙNG FACEBOOK (NHẮC ĐÚNG 1 LẦN) -->
     <div id="forceFbRenameModal" class="fixed inset-0 bg-[#050814]/92 backdrop-blur-md z-[95] hidden flex items-center justify-center p-4">
         <div class="bg-[#121c38] border-2 border-amber-300/70 p-5 rounded-3xl max-w-sm w-full text-left shadow-[0_0_40px_rgba(251,191,36,0.35)] space-y-3">
             <div class="border-b border-white/10 pb-2.5">
-                <span class="text-[10px] bg-amber-400/20 text-amber-200 border border-amber-300/40 px-2.5 py-0.5 rounded-full font-bold uppercase">Cập nhật bắt buộc</span>
-                <h3 class="text-base font-black text-pink-200 mt-1.5">Đổi Tên Trùng Với Facebook</h3>
-                <p class="text-[11px] text-sky-100/80 mt-0.5 leading-relaxed">
-                    Để tránh gian lận khi duyệt ảnh, tài khoản của bạn cần đổi tên trùng khớp với <b>tên tài khoản Facebook</b> mà bạn dùng để cmt lấy link.
+                <span class="text-[10px] bg-amber-400/20 text-amber-200 border border-amber-300/40 px-2.5 py-0.5 rounded-full font-bold uppercase">Thông báo cập nhật</span>
+                <h3 class="text-base font-black text-pink-200 mt-1.5">Nhắc Nhở Đổi Tên Trùng Facebook</h3>
+                <p class="text-[11px] text-sky-100/85 mt-1 leading-relaxed">
+                    Hệ thống vừa cập nhật quy định mới: Tên tài khoản web cần <b>trùng với tên Facebook</b> bạn dùng để bình luận mới có thể tự động duyệt lấy link.
                 </p>
             </div>
-            <div class="space-y-1.5 text-xs">
-                <div class="text-[11px] text-sky-200/75">Tên hiện tại: <b id="forceRenameOldName" class="text-pink-300"></b></div>
-                <label class="block font-bold text-amber-200">Nhập đúng tên Facebook của bạn:</label>
-                <input id="forceRenameNewInput" type="text" placeholder="Ví dụ: Nguyễn Ngọc Lan..." class="w-full bg-black/50 border border-white/25 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-300">
-                <p class="text-[10px] text-emerald-300/90 leading-snug">
-                    ✓ Toàn bộ Bút Chì Màu, link đã mở, tim và thông báo cũ sẽ được giữ nguyên 100%!
-                </p>
-                <p id="forceRenameErr" class="hidden text-[11px] text-red-300 bg-red-500/20 p-2 rounded-xl border border-red-400/40"></p>
-            </div>
-            <button type="button" id="forceRenameSubmitBtn" onclick="submitForceFbRename()" class="jelly-btn w-full bg-gradient-to-r from-amber-400 to-pink-500 text-black font-black py-2.5 rounded-xl text-xs shadow-lg active:scale-95 transition">
-                ✓ Xác Nhận Lưu Tên Mới
-            </button>
-        </div>
-    </div>
 
-    <!-- MODAL CẬP NHẬT TÊN TRÙNG FACEBOOK (CHỈ DÀNH CHO TÀI KHOẢN ĐĂNG KÝ TRƯỚC NGÀY 1/12) -->
-    <div id="forceFbRenameModal" class="fixed inset-0 bg-[#050814]/92 backdrop-blur-md z-[95] hidden flex items-center justify-center p-4">
-        <div class="bg-[#121c38] border-2 border-amber-300/70 p-5 rounded-3xl max-w-sm w-full text-left shadow-[0_0_40px_rgba(251,191,36,0.35)] space-y-3">
-            <div class="border-b border-white/10 pb-2.5">
-                <span class="text-[10px] bg-amber-400/20 text-amber-200 border border-amber-300/40 px-2.5 py-0.5 rounded-full font-bold uppercase">Cập nhật bắt buộc</span>
-                <h3 class="text-base font-black text-pink-200 mt-1.5">Đổi Tên Trùng Với Facebook</h3>
-                <p class="text-[11px] text-sky-100/80 mt-0.5 leading-relaxed">
-                    Để tránh gian lận khi duyệt ảnh, tài khoản của bạn cần đổi tên trùng khớp với <b>tên tài khoản Facebook</b> mà bạn dùng để cmt lấy link.
-                </p>
-            </div>
             <div class="space-y-1.5 text-xs">
-                <div class="text-[11px] text-sky-200/75">Tên hiện tại: <b id="forceRenameOldName" class="text-pink-300"></b></div>
-                <label class="block font-bold text-amber-200">Nhập đúng tên Facebook của bạn:</label>
-                <input id="forceRenameNewInput" type="text" placeholder="Ví dụ: Nguyễn Ngọc Lan..." class="w-full bg-black/50 border border-white/25 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-300">
+                <div class="text-[11px] text-sky-200/75">Tên hiện tại của bạn: <b id="forceRenameOldName" class="text-pink-300"></b></div>
+                <label class="block font-bold text-amber-200">Nhập tên Facebook của bạn (nếu cần đổi):</label>
+                <input id="forceRenameNewInput" type="text" placeholder="Nhập đúng tên Facebook..." class="w-full bg-black/50 border border-white/25 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-300">
                 <p class="text-[10px] text-emerald-300/90 leading-snug">
-                    ✓ Toàn bộ Bút Chì Màu, link đã mở, tim và thông báo cũ sẽ được giữ nguyên 100%!
+                    ✓ Mọi Bút Chì Màu, link đã mở, tim và thông báo cũ đều được giữ nguyên 100%!
                 </p>
                 <p id="forceRenameErr" class="hidden text-[11px] text-red-300 bg-red-500/20 p-2 rounded-xl border border-red-400/40"></p>
             </div>
-            <button type="button" id="forceRenameSubmitBtn" onclick="submitForceFbRename()" class="jelly-btn w-full bg-gradient-to-r from-amber-400 to-pink-500 text-black font-black py-2.5 rounded-xl text-xs shadow-lg active:scale-95 transition">
-                ✓ Xác Nhận Lưu Tên Mới
-            </button>
+
+            <div class="space-y-2 pt-1">
+                <button type="button" id="forceRenameSubmitBtn" onclick="submitForceFbRename()" class="jelly-btn w-full bg-gradient-to-r from-amber-400 to-pink-500 text-black font-black py-2.5 rounded-xl text-xs shadow-lg active:scale-95 transition">
+                    ✓ Lưu Tên Facebook Này
+                </button>
+                <button type="button" onclick="confirmCurrentNameMatchesFb()" class="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-sky-100 font-bold py-2 rounded-xl text-xs active:scale-95 transition">
+                    Tên hiện tại đã trùng Facebook (Giữ nguyên)
+                </button>
+            </div>
         </div>
     </div>
 
@@ -2195,17 +2177,6 @@
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-black text-fuchsia-200 uppercase tracking-wide">⚡ Cài đặt Sắc Màu Nhanh Nhẹn:</span>
                         <span class="text-[10px] bg-fuchsia-500/30 text-fuchsia-200 px-2 py-0.5 rounded-full font-bold">Chọn 1 trong 2</span>
-                    </div>
-
-                    <!-- NÚT TẠO LINK RIÊNG CHO CHAR NHANH NHẸN ĐỂ DÁN LÊN DISCORD -->
-                    <div id="adminFastLinkGenBox" class="hidden bg-black/50 border border-pink-300/45 rounded-xl p-2.5 space-y-1.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[11px] font-extrabold text-pink-200">🔗 Link Nhanh Nhẹn riêng (dán Discord):</span>
-                            <button type="button" onclick="copyFastCharShareLink(document.getElementById('editCharId').value)" class="bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 text-white font-black px-2.5 py-1 rounded-lg text-[10.5px] active:scale-95 transition shrink-0">
-                                📋 Tạo & Copy Link
-                            </button>
-                        </div>
-                        <input id="adminFastLinkPreviewInput" type="text" readonly onclick="this.select()" class="w-full bg-black/60 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-amber-200 font-mono">
                     </div>
 
                     <!-- NÚT TẠO LINK RIÊNG CHO CHAR NHANH NHẸN ĐỂ DÁN LÊN DISCORD -->
@@ -6954,41 +6925,26 @@
                 }
             }, () => {});
 
-            window.freeOpenNormalLinks = (localStorage.getItem('palette_free_open_normal_links') === 'true');
-            db.collection("settings").doc("free_open_config").onSnapshot((doc) => {
-                if (doc.exists && typeof doc.data()?.freeOpenNormalLinks === 'boolean') {
-                    window.freeOpenNormalLinks = doc.data().freeOpenNormalLinks;
-                    try { localStorage.setItem('palette_free_open_normal_links', String(window.freeOpenNormalLinks)); } catch (_) {}
-                    updateFreeOpenToggleUI();
-                    updateAIStudioButton();
+            db.collection("cmt_reward_requests").onSnapshot((snapshot) => {
+                const previousIds = knownCmtRewardIds;
+                pendingCmtRewards = [];
+                snapshot.forEach(doc => { pendingCmtRewards.push({ id: doc.id, ...doc.data() }); });
+                pendingCmtRewards.sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+                const currentIds = new Set(pendingCmtRewards.map(r => r.id));
+                if (previousIds) {
+                    pendingCmtRewards.filter(r => !previousIds.has(r.id)).forEach(r => {
+                        playPaletteTingSound();
+                        showInAppNotifyToast("📸 Có ảnh cmt mới chờ duyệt!", `${r.username || "Một thành viên"} vừa gửi ảnh cho ${r.charName || "nhân vật"}. Mở Cửa Hàng Bút Chì để duyệt nhé!`);
+                    });
                 }
+                knownCmtRewardIds = currentIds;
+                updateAdminPencilNotificationBadge();
+                const reqModal = document.getElementById('adminPencilRequestsModal');
+                if (reqModal && !reqModal.classList.contains('hidden')) renderAdminCmtRewards();
             }, () => {});
-
-            window.freeOpenNormalLinks = (localStorage.getItem('palette_free_open_normal_links') === 'true');
-            db.collection("settings").doc("free_open_config").onSnapshot((doc) => {
-                if (doc.exists && typeof doc.data()?.freeOpenNormalLinks === 'boolean') {
-                    window.freeOpenNormalLinks = doc.data().freeOpenNormalLinks;
-                    try { localStorage.setItem('palette_free_open_normal_links', String(window.freeOpenNormalLinks)); } catch (_) {}
-                    updateFreeOpenToggleUI();
-                    updateAIStudioButton();
-                }
-            }, () => {});
-
             db.collection("settings").doc("main").onSnapshot((doc) => {
                 if (!doc.exists) return;
                 const data = doc.data() || {};
-                if (typeof data.freeOpenNormalLinks === 'boolean') {
-                    window.freeOpenNormalLinks = data.freeOpenNormalLinks;
-                    try { localStorage.setItem('palette_free_open_normal_links', String(window.freeOpenNormalLinks)); } catch (_) {}
-                    updateFreeOpenToggleUI();
-                    updateAIStudioButton();
-                }
-                if (typeof data.freeOpenNormalLinks === 'boolean') {
-                    window.freeOpenNormalLinks = data.freeOpenNormalLinks;
-                    try { localStorage.setItem('palette_free_open_normal_links', String(window.freeOpenNormalLinks)); } catch (_) {}
-                    updateFreeOpenToggleUI();
-                    updateAIStudioButton();
-                }
                 if (data.availableCategories) availableCategories = data.availableCategories;
                 if (data.customMenuIcons && !window._menuIconsDocUpdatedAt) {
                     customMenuIcons = { ...customMenuIcons, ...data.customMenuIcons };
@@ -7394,29 +7350,6 @@
                 snapshot.forEach(doc => { allMembersUnlockTimers[doc.id] = doc.data() || {}; });
                 if (isUsersModalOpen()) renderUsersModalContent();
             });
-
-            // Lắng nghe danh sách SOS Báo Lỗi Web & Cảnh báo tự động mất Link/Tim
-            db.collection("sos_bug_reports").onSnapshot((snapshot) => {
-                const prevIds = knownSosReportIds;
-                pendingSosReports = [];
-                snapshot.forEach(doc => { pendingSosReports.push({ id: doc.id, ...doc.data() }); });
-                pendingSosReports.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-                const currIds = new Set(pendingSosReports.map(r => r.id));
-
-                if (prevIds) {
-                    const newReports = pendingSosReports.filter(r => !prevIds.has(r.id));
-                    if (newReports.length > 0) {
-                        playPaletteTingSound();
-                        showInAppNotifyToast("🆘 Có thông báo SOS mới!", `${newReports[0].username}: ${newReports[0].message || 'Vừa gửi báo lỗi'}`);
-                    }
-                }
-                knownSosReportIds = currIds;
-                updateAdminLinkReviewBadge();
-                const reviewModal = document.getElementById('adminLinkReviewModal');
-                if (reviewModal && !reviewModal.classList.contains('hidden')) {
-                    renderAdminPendingLinkReviews();
-                }
-            }, () => {});
 
             // Lắng nghe danh sách SOS Báo Lỗi Web & Cảnh báo tự động mất Link/Tim
             db.collection("sos_bug_reports").onSnapshot((snapshot) => {
@@ -10469,7 +10402,7 @@
                     deviceUuid: deviceUuid,
                     createdAt: Date.now(),
                     registeredWithFbRule: true,
-                    fbNameUpdated: true
+                    fbNameNoticeDone: true
                 };
                 registeredUsers[userKey] = newUser;
                 await db.collection("users").doc(userKey).set(newUser);
@@ -10537,7 +10470,6 @@
             startOnlineHeartbeat(acc.username);
             if (isOwner) initOwnerSpecificListeners();
             tryHandlePendingFastLink();
-            tryHandlePendingFastLink();
 
             renderComments();
             renderProofSampleBoxes();
@@ -10548,26 +10480,23 @@
         async function checkAndRequireFbNameUpdate(username) {
             if (!username || isOwnerUsername(username)) return;
             const uKey = username.toLowerCase();
+
+            if (localStorage.getItem(`palette_fb_notice_done_${uKey}`) === 'true') return;
+
             let acc = registeredUsers[uKey];
-            if (!acc) {
-                try {
-                    const snap = await db.collection("users").doc(uKey).get();
-                    if (snap.exists) {
-                        acc = snap.data();
-                        registeredUsers[uKey] = acc;
-                    }
-                } catch (_) {}
-            }
+            try {
+                const snap = await db.collection("users").doc(uKey).get();
+                if (snap.exists) {
+                    acc = snap.data();
+                    registeredUsers[uKey] = acc;
+                }
+            } catch (_) {}
+
             if (!acc) return;
-
-            const nowDt = new Date();
-            const DEC_1_CUTOFF_MS = (nowDt.getMonth() >= 11)
-                ? new Date(nowDt.getFullYear(), 11, 1, 0, 0, 0).getTime()
-                : new Date(nowDt.getFullYear() - 1, 11, 1, 0, 0, 0).getTime();
-
-            const alreadyUpdated = Boolean(acc.fbNameUpdated || acc.registeredWithFbRule);
-            const isBeforeDec1 = !acc.createdAt || (Number(acc.createdAt) < DEC_1_CUTOFF_MS);
-            if (alreadyUpdated || !isBeforeDec1) return;
+            if (acc.registeredWithFbRule === true || acc.fbNameNoticeDone === true) {
+                localStorage.setItem(`palette_fb_notice_done_${uKey}`, 'true');
+                return;
+            }
 
             const oldEl = document.getElementById('forceRenameOldName');
             const newInp = document.getElementById('forceRenameNewInput');
@@ -10576,6 +10505,16 @@
             if (newInp) newInp.value = acc.username || username;
             if (errEl) errEl.classList.add('hidden');
             document.getElementById('forceFbRenameModal')?.classList.remove('hidden');
+        }
+
+        async function confirmCurrentNameMatchesFb() {
+            if (!currentUser) return;
+            const uKey = currentUser.username.toLowerCase();
+            localStorage.setItem(`palette_fb_notice_done_${uKey}`, 'true');
+            if (registeredUsers[uKey]) registeredUsers[uKey].fbNameNoticeDone = true;
+            document.getElementById('forceFbRenameModal')?.classList.add('hidden');
+            playPaletteTingSound();
+            await db.collection("users").doc(uKey).set({ fbNameNoticeDone: true }, { merge: true }).catch(() => {});
         }
 
         let isSubmittingForceRename = false;
@@ -10621,7 +10560,7 @@
                 const nextUserObj = {
                     ...oldUserDoc,
                     username: newName,
-                    fbNameUpdated: true,
+                    fbNameNoticeDone: true,
                     fbNameUpdatedAt: Date.now(),
                     previousUsername: oldName
                 };
@@ -10680,10 +10619,11 @@
                     }
                 }
 
+                localStorage.setItem(`palette_fb_notice_done_${newKey}`, 'true');
                 registeredUsers[newKey] = nextUserObj;
                 currentUser.username = newName;
                 const savedSession = safeParseLocalJson('palette_persistent_user', {});
-                localStorage.setItem('palette_persistent_user', JSON.stringify({ ...savedSession, username: newName, fbNameUpdated: true }));
+                localStorage.setItem('palette_persistent_user', JSON.stringify({ ...savedSession, username: newName, fbNameNoticeDone: true }));
 
                 document.getElementById('navUsername').innerText = newName;
                 const cmtUserEl = document.getElementById('currentCommentUser');
@@ -10957,6 +10897,25 @@
                     : `⏳ Đã hết đợt mở nhanh: Sau khi duyệt ảnh Facebook, hệ thống sẽ đếm ngược ${wLabel} để mở link (hoặc dùng 6 Chì Màu mở ngay sau khi đã duyệt).`);
 
             const imageBlockHtml = customImageBlockHtml || buildFastImageStackHtml([c], 0);
+            const ownerCopyLinkBtnHtml = checkIsOwnerAccount() ? `
+                <button type="button" onclick="copyFastCharShareLink('${c.id}')" class="w-full mb-2.5 bg-gradient-to-r from-sky-500/30 to-indigo-500/30 hover:brightness-110 border border-sky-300/60 text-sky-100 font-black text-xs py-2 px-3 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5">
+                    <span>🔗 Tạo & Copy Link Nhanh Nhẹn (Dán lên Discord)</span>
+                </button>
+            ` : '';
+
+            const fbPlotBtnHtml = c.fbLink ? `
+                <a href="${c.fbLink}" target="_blank" rel="noopener noreferrer" class="w-full mb-2.5 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-white font-bold text-xs py-2.5 px-4 rounded-xl shadow-md active:scale-95 transition">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
+                    <span>Đọc & Tim bài viết trên Facebook ➔</span>
+                </a>
+            ` : '';
+
+            const isHeartedNow = currentUser ? isCharHeartedByUser(c.id, currentUser.username) : false;
+            const soloHeartBtnHtml = isUnlocked ? `
+                <button type="button" onclick="activeChar = characters.find(x => x.id === '${c.id}') || activeChar; togglePouringHeart().then(() => renderFastColorCenter());" class="w-full mt-2 bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/60 text-pink-100 font-extrabold text-xs py-2 px-3 rounded-xl active:scale-95 transition">
+                    ${isHeartedNow ? '💖 Đã thả tim lưu giữ vĩnh viễn' : '🤍 Bấm thả tim để lưu giữ link vĩnh viễn'}
+                </button>
+            ` : '';
 
             return `
                 <div class="w-full text-center mb-3">
@@ -10970,9 +10929,11 @@
                     <p class="text-xs text-sky-100/90 mt-1 line-clamp-2">${c.subtitle}</p>
                 </div>
                 ${imageBlockHtml}
+                ${ownerCopyLinkBtnHtml}
+                ${fbPlotBtnHtml}
                 <p class="text-[10px] text-amber-200/90 text-center mb-3 italic leading-relaxed bg-amber-500/10 p-2.5 rounded-2xl border border-amber-300/25 max-w-[280px]">${noteHtml}</p>
                 ${actionButtonHtml}
-                ${getCmtRewardSectionHtml(c)}
+                ${soloHeartBtnHtml}
             `;
         }
 
@@ -11520,23 +11481,27 @@
         function updateHeartUI() {
             if (!activeChar) return;
             const likesArr = charLikesData[activeChar.id] || [];
-            const isLiked = currentUser ? likesArr.includes(currentUser.username) : false;
+            const uKey = currentUser ? currentUser.username.toLowerCase() : '';
+            const isLikedByLikes = currentUser ? likesArr.some(u => String(u || '').toLowerCase() === uKey) : false;
+            const isLikedByBackup = Boolean(uKey && userPencilsData[uKey]?.heartedChars?.[activeChar.id] === true);
+            const isLiked = isLikedByLikes || isLikedByBackup;
             const liquid = document.getElementById('heartLiquidRect');
             const heartText = document.getElementById('heartBtnText');
             const countEl = document.getElementById('realHeartCount');
 
-            countEl.innerText = likesArr.length;
+            const displayCount = (isLiked && !isLikedByLikes) ? (likesArr.length + 1) : likesArr.length;
+            if (countEl) countEl.innerText = displayCount;
 
             if (isLiked) {
-                liquid.setAttribute('y', '0');
-                heartText.innerText = `Đã lưu giữ ${activeChar.name}`;
+                liquid?.setAttribute('y', '0');
+                if (heartText) heartText.innerText = `Đã lưu giữ ${activeChar.name}`;
             } else {
-                liquid.setAttribute('y', '32');
-                heartText.innerText = "Lưu giữ người thương";
+                liquid?.setAttribute('y', '32');
+                if (heartText) heartText.innerText = "Lưu giữ người thương";
             }
         }
 
-        function togglePouringHeart() {
+        async function togglePouringHeart() {
             if (!currentUser || !activeChar) {
                 alert("Vui lòng đăng nhập để bấm lưu giữ người thương nhé!");
                 return;
@@ -11544,44 +11509,68 @@
 
             playPaletteTingSound();
 
-            if (!charLikesData[activeChar.id]) charLikesData[activeChar.id] = [];
-            const likesArr = charLikesData[activeChar.id];
-            const index = likesArr.indexOf(currentUser.username);
-            const likeRef = db.collection("likes").doc(activeChar.id);
+            const charId = activeChar.id;
+            const charName = activeChar.name;
+            const uName = currentUser.username;
+            const uKey = uName.toLowerCase();
 
-            // Dùng arrayUnion & arrayRemove nguyên tử: Tuyệt đối không bao giờ ghi đè làm mất tim của người khác
-            if (index > -1) {
-                likesArr.splice(index, 1);
-                likeRef.update({
-                    users: firebase.firestore.FieldValue.arrayRemove(currentUser.username)
-                }).catch(() => {});
-                logMemberActivity("Bỏ tim người thương", `Nhân vật: ${activeChar.name}`);
+            if (!charLikesData[charId]) charLikesData[charId] = [];
+            const likesArr = charLikesData[charId];
+            const index = likesArr.findIndex(u => String(u || '').toLowerCase() === uKey);
+            const isCurrentlyLiked = (index > -1) || (userPencilsData[uKey]?.heartedChars?.[charId] === true);
+            const likeRef = db.collection("likes").doc(charId);
+            const pencilRef = db.collection("pencils").doc(uKey);
+
+            if (isCurrentlyLiked) {
+                const removedName = index > -1 ? likesArr[index] : uName;
+                if (index > -1) likesArr.splice(index, 1);
+                if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+                if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
+                delete userPencilsData[uKey].heartedChars[charId];
+                updateHeartUI();
+                updateRegisteredUsersCountUI();
+
+                await Promise.all([
+                    likeRef.update({ users: firebase.firestore.FieldValue.arrayRemove(removedName, uName) }).catch(() => {}),
+                    pencilRef.set({ heartedChars: { [charId]: firebase.firestore.FieldValue.delete() } }, { merge: true }).catch(() => {})
+                ]);
+                logMemberActivity("Bỏ tim người thương", `Nhân vật: ${charName}`);
             } else {
-                likesArr.push(currentUser.username);
-                likeRef.set({
-                    users: firebase.firestore.FieldValue.arrayUnion(currentUser.username)
-                }, { merge: true });
+                if (index === -1) likesArr.push(uName);
+                if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+                if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
+                userPencilsData[uKey].heartedChars[charId] = true;
 
-                // Nếu nhân vật đã mở khóa -> khóa chặt vĩnh viễn vào cả savedLinks trong pencils & unlocked
-                const uName = currentUser.username;
-                const uKey = uName.toLowerCase();
-                if (userUnlockedState[uName]?.[activeChar.id] === true || userUnlockedState[uKey]?.[activeChar.id] === true) {
-                    if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+                const isUnlockedNow = Boolean(
+                    userUnlockedState[uName]?.[charId] === true ||
+                    userUnlockedState[uKey]?.[charId] === true ||
+                    window._unlockedExactMap?.[charId] === true
+                );
+                if (isUnlockedNow) {
                     if (!userPencilsData[uKey].savedLinks) userPencilsData[uKey].savedLinks = {};
-                    userPencilsData[uKey].savedLinks[activeChar.id] = true;
-                    db.collection("pencils").doc(uKey).set({ savedLinks: { [activeChar.id]: true } }, { merge: true }).catch(() => {});
-                    db.collection("unlocked").doc(uName).set({ chars: { [activeChar.id]: true } }, { merge: true }).catch(() => {});
+                    userPencilsData[uKey].savedLinks[charId] = true;
                 }
+                updateHeartUI();
+                updateRegisteredUsersCountUI();
 
-                logMemberActivity("Đã thả tim lưu giữ người thương ❤️", `Nhân vật: ${activeChar.name}`, "general", {
-                    charId: activeChar.id,
-                    charName: activeChar.name
+                const writes = [
+                    likeRef.set({ users: firebase.firestore.FieldValue.arrayUnion(uName) }, { merge: true }),
+                    pencilRef.set({
+                        heartedChars: { [charId]: true },
+                        ...(isUnlockedNow ? { savedLinks: { [charId]: true } } : {})
+                    }, { merge: true })
+                ];
+                if (isUnlockedNow) {
+                    writes.push(db.collection("unlocked").doc(uName).set({ chars: { [charId]: true } }, { merge: true }));
+                }
+                await Promise.all(writes).catch(() => {});
+
+                logMemberActivity("Đã thả tim lưu giữ người thương ❤️", `Nhân vật: ${charName}`, "general", {
+                    charId: charId,
+                    charName: charName
                 });
-                sendPhonePushToOwner(`❤️ Thả tim: ${currentUser.username}`, `Đã lưu giữ nhân vật: ${activeChar.name}`, 3);
+                sendPhonePushToOwner(`❤️ Thả tim: ${uName}`, `Đã lưu giữ nhân vật: ${charName}`, 3);
             }
-
-            updateHeartUI();
-            updateRegisteredUsersCountUI();
         }
 
         function recordUserUnlockTimestamp(username, charId) {
@@ -11654,48 +11643,8 @@
         }
 
         // Ngầm giữ toàn bộ link đã mở vĩnh viễn mãi mãi dù user không bấm tim (chữ nhắc tim trên UI vẫn giữ nguyên)
-        async function checkAndLockExpiredUnheartedLinks(username) {
+        async function checkAndLockExpiredUnheartedLinks() {
             return;
-            const uKey = username.toLowerCase();
-            const unlockedMap = userUnlockedState[username] || {};
-            const savedMap = userPencilsData[uKey]?.savedLinks || {};
-            const tsMap = userUnlockTimestamps[username] || {};
-            const now = Date.now();
-            const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-            const expiredIds = [];
-
-            Object.keys(unlockedMap).forEach(charId => {
-                if (unlockedMap[charId] !== true) return;
-                if (savedMap[charId] === true || isCharHeartedByUser(charId, username)) return; // Đã bấm tim/lưu -> giữ vĩnh viễn!
-                const unlockedAt = Number(tsMap[charId]) || 0;
-                if (unlockedAt > 0 && (now - unlockedAt) >= ONE_DAY_MS) {
-                    expiredIds.push(charId);
-                }
-            });
-
-            if (expiredIds.length === 0) return;
-
-            const patchUnlocked = {};
-            const patchTs = {};
-            expiredIds.forEach(cid => {
-                delete unlockedMap[cid];
-                delete tsMap[cid];
-                patchUnlocked[cid] = firebase.firestore.FieldValue.delete();
-                patchTs[cid] = firebase.firestore.FieldValue.delete();
-            });
-            localStorage.setItem('palette_user_unlock_timestamps', JSON.stringify(userUnlockTimestamps));
-
-            try {
-                await db.collection("unlocked").doc(username).set({ chars: patchUnlocked }, { merge: true });
-                if (username !== uKey) {
-                    await db.collection("unlocked").doc(uKey).set({ chars: patchUnlocked }, { merge: true }).catch(() => {});
-                }
-                await db.collection("unlock_timestamps").doc(uKey).set(patchTs, { merge: true }).catch(() => {});
-            } catch (_) {}
-
-            updateAIStudioButton();
-            renderUnlockedCharListInModal();
-            renderFastColorCenter();
         }
 
         // Tự động đối soát và trả lại vĩnh viễn mọi link user đã mở & bấm tim khi đăng nhập
@@ -13335,6 +13284,30 @@
             }
         }
 
+        function isFacebookCommentScreenshot(rawText) {
+            const norm = normalizeFuzzyOcr(rawText);
+            if (!norm) return false;
+            const compact = norm.replace(/\s+/g, '');
+
+            const forbiddenApps = [
+                'discord', 'gui tin nhan toi', 'zalo', 'messenger', 'tiktok',
+                'instagram', 'telegram', 'ghi chu', 'apple notes', 'samsung notes'
+            ];
+            if (forbiddenApps.some(bad => norm.includes(bad))) {
+                return false;
+            }
+
+            const hasLike = /\b(thich|like|da thich|liked)\b/.test(norm) || compact.includes('thich');
+            const hasReply = /\b(tra loi|phan hoi|reply)\b/.test(norm) || compact.includes('traloi') || compact.includes('phanhoi');
+            const hasFbCommentBox = norm.includes('viet binh luan') || norm.includes('write a comment')
+                || norm.includes('tat ca binh luan') || norm.includes('all comments')
+                || norm.includes('phu hop nhat') || norm.includes('most relevant')
+                || norm.includes('binh luan duoi ten') || norm.includes('commenting as')
+                || norm.includes('top fan') || norm.includes('fan cung');
+
+            return (hasLike && hasReply) || hasFbCommentBox;
+        }
+
         // ================= ADMIN: FORM & QUẢN TRỊ =================
         function toggleAfterFastMode(mode) {
             const status = document.getElementById('formCharStatus')?.value;
@@ -14864,6 +14837,24 @@
                 return;
             }
 
+            if (window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed') {
+                alert(`✨ Link "${activeChar.name}" hiện đang được mở sẵn cho tất cả mọi người! Bạn bấm vào nút Mở Link Google AI Studio ngay nhé.`);
+                closeColorGuide();
+                return;
+            }
+
+            if (window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed') {
+                alert(`✨ Link "${activeChar.name}" hiện đang được mở sẵn cho tất cả mọi người! Bạn bấm vào nút Mở Link Google AI Studio ngay nhé.`);
+                closeColorGuide();
+                return;
+            }
+
+            if (window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed') {
+                alert(`✨ Link "${activeChar.name}" hiện đang được mở sẵn cho tất cả mọi người! Bạn bấm vào nút Mở Link Google AI Studio ngay nhé.`);
+                closeColorGuide();
+                return;
+            }
+
             // CHẶN: Nhân vật đang ở Sắc Màu Nhanh Nhẹn không được dùng Tô Màu thường để lấy
             if (isFastCharActive(activeChar)) {
                 alert(`Nhân vật "${activeChar.name}" đang mở đợt tại Sắc Màu Nhanh Nhẹn, không thể làm thủ tục Tô Màu thông thường!\nVui lòng vào mục Sắc Màu Nhanh Nhẹn để lấy link nhé.`);
@@ -14929,7 +14920,7 @@
             const submitBtn = document.getElementById('submitProofBtn');
             const submitText = document.getElementById('submitProofBtnText');
             if (submitBtn) submitBtn.disabled = false;
-            if (submitText) submitText.innerText = "Vẽ Đường Cho Tình Yêu Chạy";
+            if (submitText) submitText.innerText = "Gửi Cho Palette Duyệt";
         }
 
         // ================= QUẢN LÝ & HIỂN THỊ ẢNH MẪU NỘP PROOF =================
