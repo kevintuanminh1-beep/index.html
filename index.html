@@ -6517,6 +6517,15 @@
                 return;
             }
 
+            const approveAllPingBar = document.createElement('div');
+            approveAllPingBar.className = "mb-2";
+            approveAllPingBar.innerHTML = `
+                <button type="button" onclick="approveAllPingRequests()" class="jelly-btn w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-xs py-2 px-3 rounded-xl shadow active:scale-95 transition flex items-center justify-center gap-1.5">
+                    <span>⚡ Duyệt tất cả Ping (${pendingPencilRequests.length} yêu cầu · +5 Chì)</span>
+                </button>
+            `;
+            container.appendChild(approveAllPingBar);
+
             pendingPencilRequests.forEach(req => {
                 const item = document.createElement('div');
                 item.className = "bg-white/5 border border-pink-300/30 hover:border-pink-300/60 rounded-2xl p-3 space-y-2 transition";
@@ -8628,6 +8637,15 @@
                     return;
                 }
 
+                const sosAllBar = document.createElement('div');
+                sosAllBar.className = "mb-2";
+                sosAllBar.innerHTML = `
+                    <button type="button" onclick="markAllSosReportsRead()" class="jelly-btn w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-xs py-2 px-3 rounded-xl shadow active:scale-95 transition flex items-center justify-center gap-1.5">
+                        <span>⚡ Đã xem & Duyệt tất cả SOS (${pendingSosReports.length})</span>
+                    </button>
+                `;
+                container.appendChild(sosAllBar);
+
                 pendingSosReports.forEach(rep => {
                     const isAuto = (rep.type === 'integrity_alert');
                     const imgsHtml = (Array.isArray(rep.images) ? rep.images : []).map(src => `
@@ -8661,6 +8679,16 @@
                     container.innerHTML += `<div class="text-[11px] text-sky-200/50 italic py-6 text-center">Chưa có ảnh nào bị từ chối kèm hình chụp.</div>`;
                     return;
                 }
+
+                const failAllBar = document.createElement('div');
+                failAllBar.className = "mb-2";
+                failAllBar.innerHTML = `
+                    <button type="button" onclick="approveAllFailedProofLinks()" class="jelly-btn w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-xs py-2 px-3 rounded-xl shadow active:scale-95 transition flex items-center justify-center gap-1.5">
+                        <span>⚡ Duyệt mở tất cả link lỗi (${failedActs.length} mục)</span>
+                    </button>
+                `;
+                container.appendChild(failAllBar);
+
                 failedActs.forEach(act => {
                     const avt = act.avatar || PALETTE_DEFAULT_AVATARS[0];
                     const imgsHtml = (Array.isArray(act.images) ? act.images : []).map(imgObj => `
@@ -16261,7 +16289,7 @@
 
                     const [reqSnap, pencilSnap] = await Promise.all([
                         reqRef.get().catch(() => null),
-                        pencilSnap ? pencilRef.get().catch(() => null) : null
+                        pencilRef.get().catch(() => null)
                     ]);
                     if (!reqSnap || !reqSnap.exists) continue;
 
@@ -16357,6 +16385,200 @@
             } catch (err) {
                 console.error("Lỗi duyệt tất cả link:", err);
                 alert("Có lỗi khi duyệt: " + (err?.message || ""));
+            }
+        }
+
+        // 4. ĐÁNH DẤU ĐÃ XEM / DUYỆT TẤT CẢ SOS BÁO LỖI
+        async function markAllSosReportsRead() {
+            if (!checkIsOwnerAccount()) return;
+            if (!pendingSosReports || pendingSosReports.length === 0) {
+                alert("Hiện không có thông báo SOS nào đang chờ!");
+                return;
+            }
+            const count = pendingSosReports.length;
+            if (!confirm(`Xác nhận đánh dấu Đã xem / Duyệt xong tất cả ${count} mục SOS?`)) return;
+
+            try {
+                for (let i = 0; i < pendingSosReports.length; i += 400) {
+                    const batch = db.batch();
+                    pendingSosReports.slice(i, i + 400).forEach(rep => {
+                        batch.delete(db.collection("sos_bug_reports").doc(rep.id));
+                    });
+                    await batch.commit();
+                }
+                pendingSosReports = [];
+                updateAdminLinkReviewBadge();
+                renderAdminPendingLinkReviews();
+                playPaletteTingSound();
+                alert(`✓ Đã xử lý xong tất cả ${count} mục SOS!`);
+            } catch (err) {
+                console.error("Lỗi xử lý tất cả SOS:", err);
+                alert("Có lỗi khi xử lý hàng loạt: " + (err?.message || "Vui lòng thử lại"));
+            }
+        }
+
+        // 5. DUYỆT MỞ KHÓA TẤT CẢ LINK TRONG TAB LỖI
+        async function approveAllFailedProofLinks() {
+            if (!checkIsOwnerAccount()) return;
+            const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail' && a.username && a.charId);
+            if (failedActs.length === 0) {
+                alert("Hiện không có mục lỗi nào có thông tin nhân vật để duyệt!");
+                return;
+            }
+
+            const uniquePairs = new Map();
+            failedActs.forEach(act => {
+                const uName = act.username;
+                const resolvedKey = act.accountKey || getUserStorageKey(uName) || uName.toLowerCase();
+                const pairKey = `${resolvedKey}|${act.charId}`;
+                if (!uniquePairs.has(pairKey)) {
+                    uniquePairs.set(pairKey, {
+                        username: uName,
+                        resolvedKey,
+                        unlockedDocId: act.unlockedDocId || getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || uName,
+                        charId: act.charId,
+                        charName: act.charName || (characters.find(c => c.id === act.charId)?.name) || "Nhân vật"
+                    });
+                }
+            });
+
+            const list = Array.from(uniquePairs.values());
+            if (!confirm(`Xác nhận duyệt mở khóa link cho tất cả ${list.length} lượt bị lỗi trong danh sách và dọn sạch tab Lỗi?`)) return;
+
+            try {
+                for (const item of list) {
+                    const unlockedRef = db.collection("unlocked").doc(item.unlockedDocId);
+                    const snap = await unlockedRef.get().catch(() => null);
+                    const existingChars = snap && snap.exists ? (snap.data().chars || {}) : {};
+                    existingChars[item.charId] = true;
+
+                    await Promise.all([
+                        unlockedRef.set({ chars: existingChars }, { merge: true }),
+                        db.collection("unlock_timestamps").doc(item.resolvedKey).set({ [item.charId]: Date.now() }, { merge: true }).catch(() => {}),
+                        db.collection("unlock_timers").doc(item.resolvedKey).set({ [item.charId]: firebase.firestore.FieldValue.delete() }, { merge: true }).catch(() => {}),
+                        autoHeartCharOnUnlock(item.unlockedDocId, item.charId)
+                    ]);
+
+                    triggerNotification("Palette Đã Duyệt Mở Link! 🎉", `Link "${item.charName}" đã được mở khóa cho bạn rồi nhé!`, item.username);
+                }
+
+                const allFailDocs = memberActivities.filter(a => getActivityCategory(a) === 'fail');
+                for (let i = 0; i < allFailDocs.length; i += 400) {
+                    const batch = db.batch();
+                    allFailDocs.slice(i, i + 400).forEach(act => {
+                        batch.delete(db.collection("activities").doc(act.id));
+                    });
+                    await batch.commit();
+                }
+                memberActivities = memberActivities.filter(a => getActivityCategory(a) !== 'fail');
+
+                updateActivitiesBadgeUI();
+                renderAdminPendingLinkReviews();
+                updateAIStudioButton();
+                renderCharacters();
+                renderFastColorCenter();
+                playPaletteTingSound();
+                alert(`✓ Đã duyệt mở khóa link thành công cho tất cả ${list.length} yêu cầu lỗi!`);
+            } catch (err) {
+                console.error("Lỗi duyệt tất cả link lỗi:", err);
+                alert("Có lỗi khi duyệt hàng loạt: " + (err?.message || "Vui lòng thử lại"));
+            }
+        }
+
+        // 4. ĐÁNH DẤU ĐÃ XEM / DUYỆT TẤT CẢ SOS BÁO LỖI
+        async function markAllSosReportsRead() {
+            if (!checkIsOwnerAccount()) return;
+            if (!pendingSosReports || pendingSosReports.length === 0) {
+                alert("Hiện không có thông báo SOS nào đang chờ!");
+                return;
+            }
+            const count = pendingSosReports.length;
+            if (!confirm(`Xác nhận đánh dấu Đã xem / Duyệt xong tất cả ${count} mục SOS?`)) return;
+
+            try {
+                for (let i = 0; i < pendingSosReports.length; i += 400) {
+                    const batch = db.batch();
+                    pendingSosReports.slice(i, i + 400).forEach(rep => {
+                        batch.delete(db.collection("sos_bug_reports").doc(rep.id));
+                    });
+                    await batch.commit();
+                }
+                pendingSosReports = [];
+                updateAdminLinkReviewBadge();
+                renderAdminPendingLinkReviews();
+                playPaletteTingSound();
+                alert(`✓ Đã xử lý xong tất cả ${count} mục SOS!`);
+            } catch (err) {
+                console.error("Lỗi xử lý tất cả SOS:", err);
+                alert("Có lỗi khi xử lý hàng loạt: " + (err?.message || "Vui lòng thử lại"));
+            }
+        }
+
+        // 5. DUYỆT MỞ KHÓA TẤT CẢ LINK TRONG TAB LỖI
+        async function approveAllFailedProofLinks() {
+            if (!checkIsOwnerAccount()) return;
+            const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail' && a.username && a.charId);
+            if (failedActs.length === 0) {
+                alert("Hiện không có mục lỗi nào có thông tin nhân vật để duyệt!");
+                return;
+            }
+
+            const uniquePairs = new Map();
+            failedActs.forEach(act => {
+                const uName = act.username;
+                const resolvedKey = act.accountKey || getUserStorageKey(uName) || uName.toLowerCase();
+                const pairKey = `${resolvedKey}|${act.charId}`;
+                if (!uniquePairs.has(pairKey)) {
+                    uniquePairs.set(pairKey, {
+                        username: uName,
+                        resolvedKey,
+                        unlockedDocId: act.unlockedDocId || getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || uName,
+                        charId: act.charId,
+                        charName: act.charName || (characters.find(c => c.id === act.charId)?.name) || "Nhân vật"
+                    });
+                }
+            });
+
+            const list = Array.from(uniquePairs.values());
+            if (!confirm(`Xác nhận duyệt mở khóa link cho tất cả ${list.length} lượt bị lỗi trong danh sách và dọn sạch tab Lỗi?`)) return;
+
+            try {
+                for (const item of list) {
+                    const unlockedRef = db.collection("unlocked").doc(item.unlockedDocId);
+                    const snap = await unlockedRef.get().catch(() => null);
+                    const existingChars = snap && snap.exists ? (snap.data().chars || {}) : {};
+                    existingChars[item.charId] = true;
+
+                    await Promise.all([
+                        unlockedRef.set({ chars: existingChars }, { merge: true }),
+                        db.collection("unlock_timestamps").doc(item.resolvedKey).set({ [item.charId]: Date.now() }, { merge: true }).catch(() => {}),
+                        db.collection("unlock_timers").doc(item.resolvedKey).set({ [item.charId]: firebase.firestore.FieldValue.delete() }, { merge: true }).catch(() => {}),
+                        autoHeartCharOnUnlock(item.unlockedDocId, item.charId)
+                    ]);
+
+                    triggerNotification("Palette Đã Duyệt Mở Link! 🎉", `Link "${item.charName}" đã được mở khóa cho bạn rồi nhé!`, item.username);
+                }
+
+                const allFailDocs = memberActivities.filter(a => getActivityCategory(a) === 'fail');
+                for (let i = 0; i < allFailDocs.length; i += 400) {
+                    const batch = db.batch();
+                    allFailDocs.slice(i, i + 400).forEach(act => {
+                        batch.delete(db.collection("activities").doc(act.id));
+                    });
+                    await batch.commit();
+                }
+                memberActivities = memberActivities.filter(a => getActivityCategory(a) !== 'fail');
+
+                updateActivitiesBadgeUI();
+                renderAdminPendingLinkReviews();
+                updateAIStudioButton();
+                renderCharacters();
+                renderFastColorCenter();
+                playPaletteTingSound();
+                alert(`✓ Đã duyệt mở khóa link thành công cho tất cả ${list.length} yêu cầu lỗi!`);
+            } catch (err) {
+                console.error("Lỗi duyệt tất cả link lỗi:", err);
+                alert("Có lỗi khi duyệt hàng loạt: " + (err?.message || "Vui lòng thử lại"));
             }
         }
 
@@ -16721,6 +16943,16 @@
                 container.innerHTML = `<div class="text-[11px] text-sky-200/50 italic py-4 text-center">Hiện chưa có ảnh cmt nào đang chờ duyệt.</div>`;
                 return;
             }
+
+            const approveAllCmtBar = document.createElement('div');
+            approveAllCmtBar.className = "mb-2";
+            approveAllCmtBar.innerHTML = `
+                <button type="button" onclick="approveAllCmtRewards()" class="jelly-btn w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-xs py-2 px-3 rounded-xl shadow active:scale-95 transition flex items-center justify-center gap-1.5">
+                    <span>⚡ Duyệt tất cả ảnh cmt (${pendingCmtRewards.length} yêu cầu)</span>
+                </button>
+            `;
+            container.appendChild(approveAllCmtBar);
+
             pendingCmtRewards.forEach(req => {
                 const info = CMT_REWARD_TYPES[req.kind] || CMT_REWARD_TYPES.noti;
                 const item = document.createElement('div');
