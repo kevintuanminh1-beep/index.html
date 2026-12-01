@@ -2067,9 +2067,6 @@
                         </label>
                         <span id="fastProofCmtImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
                     </div>
-                    <p class="text-[10px] text-sky-200/60 mt-1.5 italic">
-                        * AI sẽ quét đối chiếu đúng câu tỏ tình của bạn trong ảnh để chống gian lận nhé.
-                    </p>
                 </div>
             </div>
 
@@ -10894,7 +10891,7 @@
                 ? "✨ Đang trong đợt mở nhanh: Duyệt ảnh Facebook thành công là mở khóa link NGAY LẬP TỨC không cần chờ!"
                 : (inInstantWindow
                     ? `⏳ Đang trong đợt sự kiện: Sau khi duyệt ảnh Facebook, hệ thống sẽ đếm ngược ${wLabel} để mở link (hoặc dùng 6 Chì Màu mở ngay sau khi đã duyệt).`
-                    : `⏳ Đã hết đợt mở nhanh: Sau khi duyệt ảnh Facebook, hệ thống sẽ đếm ngược ${wLabel} để mở link (hoặc dùng 6 Chì Màu mở ngay sau khi đã duyệt).`);
+                    : '');
 
             const imageBlockHtml = customImageBlockHtml || buildFastImageStackHtml([c], 0);
             const ownerCopyLinkBtnHtml = checkIsOwnerAccount() ? `
@@ -10931,7 +10928,7 @@
                 ${imageBlockHtml}
                 ${ownerCopyLinkBtnHtml}
                 ${fbPlotBtnHtml}
-                <p class="text-[10px] text-amber-200/90 text-center mb-3 italic leading-relaxed bg-amber-500/10 p-2.5 rounded-2xl border border-amber-300/25 max-w-[280px]">${noteHtml}</p>
+                ${noteHtml ? `<p class="text-[10px] text-amber-200/90 text-center mb-3 italic leading-relaxed bg-amber-500/10 p-2.5 rounded-2xl border border-amber-300/25 max-w-[280px]">${noteHtml}</p>` : ''}
                 ${actionButtonHtml}
                 ${soloHeartBtnHtml}
             `;
