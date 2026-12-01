@@ -1207,6 +1207,55 @@
                     Đăng ký mới
                 </button>
             </div>
+
+            <div class="mt-2.5">
+                <button type="button" onclick="openAuthChangePassSection()" class="text-[11px] text-amber-200/90 hover:text-amber-200 underline font-bold">
+                    🔑 Bị trùng tên/MK hoặc muốn đổi mật khẩu?
+                </button>
+            </div>
+        </div>
+
+        <!-- BẢNG 3: ĐỔI MẬT KHẨU TỪ MÀN HÌNH ĐĂNG NHẬP (BẮT BUỘC NHẬP MẬT KHẨU CŨ) -->
+        <div id="authChangePassSection" class="hidden bg-[#121c38] border-2 border-amber-300/60 p-5 sm:p-6 rounded-3xl max-w-xs w-full text-center shadow-[0_0_40px_rgba(251,191,36,0.35)] my-auto space-y-3">
+            <h3 class="text-lg font-extrabold text-amber-200">🔑 Đổi Mật Khẩu</h3>
+            <p class="text-[11px] text-sky-200/80 leading-relaxed">
+                Dùng khi bị trùng tên & mật khẩu hoặc muốn đổi mật khẩu riêng. Cần nhập đúng <b>mật khẩu cũ</b> để xác nhận.
+            </p>
+
+            <div class="space-y-2.5 text-left">
+                <div>
+                    <label class="block text-[11px] font-bold text-pink-300 mb-0.5">Tên tài khoản:</label>
+                    <input id="chgPassUsername" type="text" placeholder="Nhập tên tài khoản của bạn..." class="w-full bg-black/40 border border-white/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-300">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-amber-200 mb-0.5">Mật khẩu cũ:</label>
+                    <input id="chgPassOld" type="password" placeholder="Nhập mật khẩu cũ..." class="w-full bg-black/40 border border-white/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-300">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-pink-300 mb-0.5">Mật khẩu mới:</label>
+                    <input id="chgPassNew" type="password" placeholder="Nhập mật khẩu mới..." class="w-full bg-black/40 border border-white/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-pink-400">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-pink-300 mb-0.5">Nhập lại mật khẩu mới:</label>
+                    <input id="chgPassConfirm" type="password" placeholder="Nhập lại mật khẩu mới..." class="w-full bg-black/40 border border-white/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-pink-400">
+                </div>
+
+                <!-- Khi có nhiều tài khoản trùng cả tên & MK cũ -> Hiện danh sách để chọn đúng nick -->
+                <div id="chgPassAccountPickerBox" class="hidden bg-black/35 border border-pink-300/40 rounded-xl p-2.5 space-y-1.5">
+                    <div class="text-[10.5px] font-bold text-amber-200">⚠️ Tìm thấy nhiều tài khoản trùng tên & MK cũ, hãy chọn đúng nick của bạn:</div>
+                    <div id="chgPassAccountPickerList" class="space-y-1.5 max-h-36 overflow-y-auto custom-scroll"></div>
+                </div>
+            </div>
+
+            <p id="chgPassErrMsg" class="hidden text-[11px] text-red-300 bg-red-500/20 py-1.5 px-2 rounded-xl border border-red-400/30 leading-tight text-left"></p>
+
+            <button type="button" id="chgPassSubmitBtn" onclick="submitAuthChangePassword()" class="jelly-btn w-full bg-gradient-to-r from-amber-400 to-pink-500 text-black font-black text-xs py-2.5 rounded-xl shadow-lg active:scale-95 transition">
+                ✓ Xác Nhận Đổi Mật Khẩu & Vào Web
+            </button>
+
+            <button type="button" onclick="closeAuthChangePassSection()" class="w-full bg-white/10 hover:bg-white/20 text-sky-200 font-bold py-2 rounded-xl text-xs transition">
+                ← Quay lại Đăng nhập
+            </button>
         </div>
     </div>
 
@@ -1287,6 +1336,23 @@
                     </button>
                 </div>
                 <p id="accountModalNameErr" class="hidden text-[10.5px] text-red-300 bg-red-500/20 px-2 py-1 rounded-lg border border-red-400/30"></p>
+            </div>
+
+            <!-- ĐỔI MẬT KHẨU (PHẢI NHẬP MẬT KHẨU CŨ) -->
+            <div id="changePasswordSection" class="bg-black/30 border border-amber-300/30 rounded-2xl p-3 mb-4 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="block text-[11px] font-bold text-amber-200">🔑 Đổi mật khẩu:</label>
+                    <span class="text-[9.5px] text-sky-200/70">Nhập MK cũ để xác nhận</span>
+                </div>
+                <div class="space-y-1.5">
+                    <input id="accountModalOldPassInput" type="password" placeholder="Nhập mật khẩu cũ..." class="w-full bg-black/50 border border-white/20 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-300">
+                    <input id="accountModalNewPassInput" type="password" placeholder="Nhập mật khẩu mới..." class="w-full bg-black/50 border border-white/20 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-pink-300">
+                    <input id="accountModalConfirmPassInput" type="password" placeholder="Nhập lại mật khẩu mới..." class="w-full bg-black/50 border border-white/20 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-pink-300">
+                    <button type="button" id="accountModalSavePassBtn" onclick="submitChangePasswordInModal()" class="w-full bg-gradient-to-r from-amber-400 to-pink-500 hover:brightness-110 text-black font-black px-3 py-2 rounded-xl text-[11px] active:scale-95 transition shadow">
+                        ✓ Đổi Mật Khẩu Mới
+                    </button>
+                </div>
+                <p id="accountModalPassErr" class="hidden text-[10.5px] text-red-300 bg-red-500/20 px-2 py-1 rounded-lg border border-red-400/30"></p>
             </div>
 
             <!-- ĐỔI AVATAR NGAY TRONG TÀI KHOẢN -->
@@ -7749,6 +7815,17 @@
             if (renameInp) renameInp.value = currentUser.username || "";
             if (renameErr) renameErr.classList.add('hidden');
 
+            const passSec = document.getElementById('changePasswordSection');
+            const oldPassInp = document.getElementById('accountModalOldPassInput');
+            const newPassInp = document.getElementById('accountModalNewPassInput');
+            const confirmPassInp = document.getElementById('accountModalConfirmPassInput');
+            const passErr = document.getElementById('accountModalPassErr');
+            if (passSec) passSec.classList.toggle('hidden', checkIsOwnerAccount());
+            if (oldPassInp) oldPassInp.value = "";
+            if (newPassInp) newPassInp.value = "";
+            if (confirmPassInp) confirmPassInp.value = "";
+            if (passErr) passErr.classList.add('hidden');
+
             const pushBox = document.getElementById('ownerPhonePushBox');
             const topicInput = document.getElementById('ownerNtfyTopicInput');
             if (pushBox) {
@@ -10552,6 +10629,8 @@
             const hasConfirmed = (sessionStorage.getItem('palette_rules_confirmed') === 'true');
             const termsSec = document.getElementById('authTermsSection');
             const formSec = document.getElementById('authFormSection');
+            const chgPassSec = document.getElementById('authChangePassSection');
+            if (chgPassSec) chgPassSec.classList.add('hidden');
             if (hasConfirmed) {
                 if (termsSec) termsSec.classList.add('hidden');
                 if (formSec) formSec.classList.remove('hidden');
@@ -10786,7 +10865,22 @@
                     let existAcc = null;
                     if (!isOwnerLoggingIn) {
                         const matchedAccs = await findAccountsByName(username);
-                        existAcc = matchedAccs.find(a => a.pass === pass) || null;
+                        const exactMatches = matchedAccs.filter(a => a.pass === pass);
+                        if (exactMatches.length === 1) {
+                            existAcc = exactMatches[0];
+                        } else if (exactMatches.length > 1) {
+                            const { deviceUuid } = await getRegisteredOwnerOnThisDevice();
+                            const myDevAcc = exactMatches.find(a => a.deviceUuid && a.deviceUuid === deviceUuid);
+                            if (myDevAcc) {
+                                existAcc = myDevAcc;
+                            } else {
+                                if (errEl) {
+                                    errEl.innerHTML = `Có nhiều tài khoản bị trùng cả Tên & Mật khẩu giống bạn! Hãy bấm <b>"🔑 Bị trùng tên/MK hoặc muốn đổi mật khẩu?"</b> bên dưới để chọn đúng nick của bạn và đổi sang mật khẩu riêng nhé.`;
+                                    errEl.classList.remove('hidden');
+                                }
+                                return;
+                            }
+                        }
                     }
 
                     if (!isOwnerLoggingIn && !existAcc) {
@@ -11149,6 +11243,269 @@
             renderComments();
             playPaletteTingSound();
             return true;
+        }
+
+        let isSubmittingPassChange = false;
+        let selectedChgPassAccountKey = "";
+        let isSubmittingAuthChgPass = false;
+
+        async function submitChangePasswordInModal() {
+            if (isSubmittingPassChange || !currentUser) return;
+            if (currentUser.isOwner) {
+                alert("Tài khoản Chủ Web dùng mật khẩu cố định của hệ thống!");
+                return;
+            }
+            const oldInp = document.getElementById('accountModalOldPassInput');
+            const newInp = document.getElementById('accountModalNewPassInput');
+            const confInp = document.getElementById('accountModalConfirmPassInput');
+            const errEl = document.getElementById('accountModalPassErr');
+            const btn = document.getElementById('accountModalSavePassBtn');
+            if (errEl) errEl.classList.add('hidden');
+
+            const oldPass = (oldInp?.value || "").trim();
+            const newPass = (newInp?.value || "").trim();
+            const confPass = (confInp?.value || "").trim();
+
+            const showErr = (msg) => {
+                if (errEl) {
+                    errEl.innerText = msg;
+                    errEl.classList.remove('hidden');
+                }
+            };
+
+            if (!oldPass || !newPass || !confPass) {
+                showErr("Vui lòng nhập đầy đủ mật khẩu cũ và mật khẩu mới!");
+                return;
+            }
+            if (newPass.length < 3) {
+                showErr("Mật khẩu mới cần có ít nhất 3 ký tự!");
+                return;
+            }
+            if (newPass !== confPass) {
+                showErr("Mật khẩu mới nhập lại không khớp!");
+                return;
+            }
+            if (newPass === oldPass) {
+                showErr("Mật khẩu mới phải khác mật khẩu cũ!");
+                return;
+            }
+
+            const accKey = getCurrentUserKey();
+            const savedSession = safeParseLocalJson('palette_persistent_user', {});
+            let realOldPass = registeredUsers[accKey]?.pass || savedSession.pass || "";
+
+            isSubmittingPassChange = true;
+            if (btn) { btn.disabled = true; btn.innerText = "⏳ Đang kiểm tra..."; }
+
+            try {
+                const accSnap = await withAuthTimeout(db.collection("users").doc(accKey).get(), 4500, null);
+                if (accSnap && accSnap.exists && accSnap.data()?.pass) {
+                    realOldPass = accSnap.data().pass;
+                }
+
+                if (oldPass !== realOldPass) {
+                    showErr("Mật khẩu cũ không chính xác!");
+                    return;
+                }
+
+                const sameNameAccs = await findAccountsByName(currentUser.username);
+                const clashAcc = sameNameAccs.find(a => (a.accountKey || '').toLowerCase() !== accKey && a.pass === newPass);
+                if (clashAcc) {
+                    showErr("Đã có tài khoản trùng tên dùng mật khẩu mới này! Hãy đặt mật khẩu khác nhé.");
+                    return;
+                }
+
+                await withAuthTimeout(
+                    db.collection("users").doc(accKey).set({ pass: newPass, passUpdatedAt: Date.now() }, { merge: true }),
+                    5000,
+                    null
+                );
+
+                if (registeredUsers[accKey]) registeredUsers[accKey].pass = newPass;
+                if (savedSession && savedSession.username) {
+                    localStorage.setItem('palette_persistent_user', JSON.stringify({ ...savedSession, pass: newPass }));
+                }
+
+                if (oldInp) oldInp.value = "";
+                if (newInp) newInp.value = "";
+                if (confInp) confInp.value = "";
+                playPaletteTingSound();
+                alert("✓ Đã đổi mật khẩu thành công! Từ lần sau bạn đăng nhập bằng mật khẩu mới nhé.");
+            } catch (err) {
+                showErr(err?.message || "Không thể đổi mật khẩu lúc này, vui lòng thử lại!");
+            } finally {
+                isSubmittingPassChange = false;
+                if (btn) { btn.disabled = false; btn.innerText = "✓ Đổi Mật Khẩu Mới"; }
+            }
+        }
+
+        function openAuthChangePassSection() {
+            selectedChgPassAccountKey = "";
+            const formSec = document.getElementById('authFormSection');
+            const chgSec = document.getElementById('authChangePassSection');
+            const errEl = document.getElementById('chgPassErrMsg');
+            const pickerBox = document.getElementById('chgPassAccountPickerBox');
+            const authUser = (document.getElementById('authUsername')?.value || "").trim();
+
+            if (formSec) formSec.classList.add('hidden');
+            if (chgSec) chgSec.classList.remove('hidden');
+            if (errEl) errEl.classList.add('hidden');
+            if (pickerBox) pickerBox.classList.add('hidden');
+
+            const uInp = document.getElementById('chgPassUsername');
+            const oInp = document.getElementById('chgPassOld');
+            const nInp = document.getElementById('chgPassNew');
+            const cInp = document.getElementById('chgPassConfirm');
+            if (uInp) uInp.value = authUser;
+            if (oInp) oInp.value = "";
+            if (nInp) nInp.value = "";
+            if (cInp) cInp.value = "";
+            playCheerfulClickSound();
+        }
+
+        function closeAuthChangePassSection() {
+            selectedChgPassAccountKey = "";
+            document.getElementById('authChangePassSection')?.classList.add('hidden');
+            document.getElementById('authFormSection')?.classList.remove('hidden');
+            playCheerfulClickSound();
+        }
+
+        function selectChgPassAccount(accKey) {
+            selectedChgPassAccountKey = accKey;
+            document.querySelectorAll('.chg-pass-pick-btn').forEach(btn => {
+                const isSel = btn.getAttribute('data-acc-key') === accKey;
+                btn.className = isSel
+                    ? "chg-pass-pick-btn w-full flex items-center gap-2 p-2 rounded-xl border-2 border-amber-300 bg-amber-500/20 text-left transition"
+                    : "chg-pass-pick-btn w-full flex items-center gap-2 p-2 rounded-xl border border-white/15 bg-black/40 hover:bg-white/10 text-left transition";
+            });
+            playCheerfulClickSound();
+        }
+
+        async function submitAuthChangePassword() {
+            if (isSubmittingAuthChgPass) return;
+            const username = (document.getElementById('chgPassUsername')?.value || "").trim();
+            const oldPass = (document.getElementById('chgPassOld')?.value || "").trim();
+            const newPass = (document.getElementById('chgPassNew')?.value || "").trim();
+            const confPass = (document.getElementById('chgPassConfirm')?.value || "").trim();
+            const errEl = document.getElementById('chgPassErrMsg');
+            const btn = document.getElementById('chgPassSubmitBtn');
+            const pickerBox = document.getElementById('chgPassAccountPickerBox');
+            const pickerList = document.getElementById('chgPassAccountPickerList');
+
+            const showErr = (msg) => {
+                if (errEl) {
+                    errEl.innerText = msg;
+                    errEl.classList.remove('hidden');
+                }
+            };
+            if (errEl) errEl.classList.add('hidden');
+
+            if (!username || !oldPass || !newPass || !confPass) {
+                showErr("Vui lòng nhập đầy đủ tên tài khoản, mật khẩu cũ và mật khẩu mới!");
+                return;
+            }
+            if (isOwnerUsername(username)) {
+                showErr("Tài khoản Chủ Web không đổi mật khẩu tại đây!");
+                return;
+            }
+            if (newPass.length < 3) {
+                showErr("Mật khẩu mới cần có ít nhất 3 ký tự!");
+                return;
+            }
+            if (newPass !== confPass) {
+                showErr("Mật khẩu mới nhập lại không khớp!");
+                return;
+            }
+            if (newPass === oldPass) {
+                showErr("Mật khẩu mới phải khác mật khẩu cũ!");
+                return;
+            }
+
+            isSubmittingAuthChgPass = true;
+            if (btn) { btn.disabled = true; btn.innerText = "⏳ Đang kiểm tra..."; }
+
+            try {
+                const matchedAccs = await findAccountsByName(username);
+                const exactMatches = matchedAccs.filter(a => a.pass === oldPass);
+
+                if (exactMatches.length === 0) {
+                    showErr("Tên tài khoản hoặc mật khẩu cũ không chính xác!");
+                    return;
+                }
+
+                let targetAcc = null;
+                if (exactMatches.length === 1) {
+                    targetAcc = exactMatches[0];
+                } else {
+                    const { deviceUuid } = await getRegisteredOwnerOnThisDevice();
+                    if (selectedChgPassAccountKey) {
+                        targetAcc = exactMatches.find(a => (a.accountKey || '').toLowerCase() === selectedChgPassAccountKey) || null;
+                    }
+                    if (!targetAcc && pickerBox && pickerList) {
+                        const devAcc = exactMatches.find(a => a.deviceUuid && a.deviceUuid === deviceUuid);
+                        if (devAcc) selectedChgPassAccountKey = (devAcc.accountKey || '').toLowerCase();
+
+                        pickerBox.classList.remove('hidden');
+                        pickerList.innerHTML = exactMatches.map(acc => {
+                            const k = (acc.accountKey || '').toLowerCase();
+                            const isThisDev = Boolean(acc.deviceUuid && acc.deviceUuid === deviceUuid);
+                            const isSel = (k === selectedChgPassAccountKey);
+                            const dateTxt = acc.createdAt ? new Date(acc.createdAt).toLocaleDateString('vi-VN') : 'Nick cũ';
+                            const avt = isValidAvatarSrc(acc.avatar) ? acc.avatar : PALETTE_DEFAULT_AVATARS[0];
+                            return `
+                                <button type="button" data-acc-key="${cmtEsc(k)}" onclick="selectChgPassAccount('${cmtEsc(k)}')" class="chg-pass-pick-btn w-full flex items-center gap-2 p-2 rounded-xl border ${isSel ? 'border-2 border-amber-300 bg-amber-500/20' : 'border-white/15 bg-black/40 hover:bg-white/10'} text-left transition">
+                                    <img src="${avt}" class="w-7 h-7 rounded-full object-cover border border-pink-300/50 shrink-0">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-xs font-extrabold text-pink-200 truncate">${cmtEsc(acc.username)} ${isThisDev ? '<span class="text-[9px] bg-emerald-500/30 text-emerald-200 px-1.5 rounded-full">Thiết bị này</span>' : ''}</div>
+                                        <div class="text-[10px] text-sky-200/70">Tạo ngày: ${dateTxt}</div>
+                                    </div>
+                                </button>
+                            `;
+                        }).join('');
+
+                        showErr("Tìm thấy nhiều tài khoản trùng tên & MK cũ! Hãy chạm chọn đúng tài khoản của bạn ở khung trên rồi bấm Xác Nhận lại nhé.");
+                        return;
+                    }
+                }
+
+                if (!targetAcc) {
+                    showErr("Vui lòng chọn đúng tài khoản của bạn để đổi mật khẩu!");
+                    return;
+                }
+
+                const targetKey = (targetAcc.accountKey || username.toLowerCase()).toLowerCase();
+                const clashAcc = matchedAccs.find(a => (a.accountKey || '').toLowerCase() !== targetKey && a.pass === newPass);
+                if (clashAcc) {
+                    showErr("Mật khẩu mới này đang trùng với một tài khoản khác cùng tên! Hãy chọn mật khẩu khác biệt hơn nhé.");
+                    return;
+                }
+
+                await withAuthTimeout(
+                    db.collection("users").doc(targetKey).set({ pass: newPass, passUpdatedAt: Date.now() }, { merge: true }),
+                    5000,
+                    null
+                );
+
+                const unlDocId = targetAcc.unlockedDocId || targetAcc.username || targetKey;
+                const finalAvatar = isValidAvatarSrc(targetAcc.avatar) ? targetAcc.avatar : PALETTE_DEFAULT_AVATARS[0];
+                const updatedAcc = { ...targetAcc, pass: newPass, accountKey: targetKey, unlockedDocId: unlDocId, avatar: finalAvatar };
+                registeredUsers[targetKey] = updatedAcc;
+
+                const loginSession = { username: targetAcc.username, accountKey: targetKey, unlockedDocId: unlDocId, pass: newPass, avatar: finalAvatar };
+                try { localStorage.setItem('palette_persistent_user', JSON.stringify(loginSession)); } catch (_) {}
+
+                document.getElementById('authChangePassSection')?.classList.add('hidden');
+                document.getElementById('authModal').classList.add('hidden');
+                document.body.classList.remove('overflow-hidden');
+                applyLogin(loginSession);
+                playPaletteTingSound();
+                alert("✓ Đã đổi mật khẩu thành công và đăng nhập vào tài khoản của bạn!");
+            } catch (err) {
+                showErr(err?.message || "Chưa thể đổi mật khẩu lúc này, vui lòng thử lại!");
+            } finally {
+                isSubmittingAuthChgPass = false;
+                if (btn) { btn.disabled = false; btn.innerText = "✓ Xác Nhận Đổi Mật Khẩu & Vào Web"; }
+            }
         }
 
         async function submitChangeUsernameInModal() {
