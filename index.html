@@ -1196,7 +1196,7 @@
 
             <p id="authErrorMsg" class="hidden text-[11px] text-red-300 mb-2.5 bg-red-500/20 py-1.5 px-2 rounded-xl border border-red-400/30 leading-tight text-left"></p>
 
-            <button id="authSubmitBtn" onclick="handleAuthSubmit()" class="jelly-btn w-full bg-gradient-to-r from-pink-500 to-purple-600 text-white font-extrabold text-xs py-2.5 rounded-xl shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5">
+            <button type="button" id="authSubmitBtn" onclick="handleAuthSubmit()" class="jelly-btn w-full bg-gradient-to-r from-pink-500 to-purple-600 text-white font-extrabold text-xs py-2.5 rounded-xl shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
                 <span id="authSubmitBtnText">Đăng Nhập Ngay</span>
             </button>
@@ -10612,31 +10612,48 @@
             } catch (_) {}
         }
 
+        let isAuthSubmitting = false;
+
+        function withAuthTimeout(promise, ms = 5000, fallbackVal = null) {
+            return Promise.race([
+                Promise.resolve(promise).catch(() => fallbackVal),
+                new Promise(resolve => setTimeout(() => resolve(fallbackVal), ms))
+            ]);
+        }
+
         function readDeviceIndexedDb(key) {
             return new Promise((resolve) => {
                 if (!window.indexedDB) return resolve('');
+                let settled = false;
+                const done = (val) => { if (!settled) { settled = true; resolve(val || ''); } };
+                const timer = setTimeout(() => done(''), 1200);
                 try {
                     const req = indexedDB.open('palette_device_lock_db', 1);
                     req.onupgradeneeded = () => {
-                        const dbObj = req.result;
-                        if (!dbObj.objectStoreNames.contains('meta')) {
-                            dbObj.createObjectStore('meta');
-                        }
+                        try {
+                            const dbObj = req.result;
+                            if (!dbObj.objectStoreNames.contains('meta')) {
+                                dbObj.createObjectStore('meta');
+                            }
+                        } catch (_) {}
                     };
                     req.onsuccess = () => {
                         try {
                             const dbObj = req.result;
                             const tx = dbObj.transaction('meta', 'readonly');
                             const getReq = tx.objectStore('meta').get(key);
-                            getReq.onsuccess = () => resolve(getReq.result || '');
-                            getReq.onerror = () => resolve('');
+                            getReq.onsuccess = () => { clearTimeout(timer); done(getReq.result || ''); };
+                            getReq.onerror = () => { clearTimeout(timer); done(''); };
                         } catch (_) {
-                            resolve('');
+                            clearTimeout(timer);
+                            done('');
                         }
                     };
-                    req.onerror = () => resolve('');
+                    req.onerror = () => { clearTimeout(timer); done(''); };
+                    req.onblocked = () => { clearTimeout(timer); done(''); };
                 } catch (_) {
-                    resolve('');
+                    clearTimeout(timer);
+                    done('');
                 }
             });
         }
@@ -10644,28 +10661,36 @@
         function writeDeviceIndexedDb(key, value) {
             return new Promise((resolve) => {
                 if (!window.indexedDB) return resolve();
+                let settled = false;
+                const done = () => { if (!settled) { settled = true; resolve(); } };
+                const timer = setTimeout(done, 1200);
                 try {
                     const req = indexedDB.open('palette_device_lock_db', 1);
                     req.onupgradeneeded = () => {
-                        const dbObj = req.result;
-                        if (!dbObj.objectStoreNames.contains('meta')) {
-                            dbObj.createObjectStore('meta');
-                        }
+                        try {
+                            const dbObj = req.result;
+                            if (!dbObj.objectStoreNames.contains('meta')) {
+                                dbObj.createObjectStore('meta');
+                            }
+                        } catch (_) {}
                     };
                     req.onsuccess = () => {
                         try {
                             const dbObj = req.result;
                             const tx = dbObj.transaction('meta', 'readwrite');
                             tx.objectStore('meta').put(value, key);
-                            tx.oncomplete = () => resolve();
-                            tx.onerror = () => resolve();
+                            tx.oncomplete = () => { clearTimeout(timer); done(); };
+                            tx.onerror = () => { clearTimeout(timer); done(); };
                         } catch (_) {
-                            resolve();
+                            clearTimeout(timer);
+                            done();
                         }
                     };
-                    req.onerror = () => resolve();
+                    req.onerror = () => { clearTimeout(timer); done(); };
+                    req.onblocked = () => { clearTimeout(timer); done(); };
                 } catch (_) {
-                    resolve();
+                    clearTimeout(timer);
+                    done();
                 }
             });
         }
@@ -10693,8 +10718,8 @@
             const deviceUuid = await getOrCreateDeviceUuid();
             if (!ownerName) {
                 try {
-                    const snap = await db.collection("device_locks").doc(deviceUuid).get();
-                    if (snap.exists && snap.data()?.username) {
+                    const snap = await withAuthTimeout(db.collection("device_locks").doc(deviceUuid).get(), 3000, null);
+                    if (snap && snap.exists && snap.data()?.username) {
                         ownerName = snap.data().username;
                     }
                 } catch (_) {}
@@ -10713,161 +10738,192 @@
             try { localStorage.setItem('palette_device_reg_owner', username); } catch (_) {}
             writeDeviceCookie('palette_dev_owner', username);
             await writeDeviceIndexedDb('registered_owner', username);
-            try {
-                await db.collection("device_locks").doc(deviceUuid).set({
+            withAuthTimeout(
+                db.collection("device_locks").doc(deviceUuid).set({
                     username: username,
                     lockedAt: Date.now()
-                }, { merge: true });
-            } catch (_) {}
+                }, { merge: true }),
+                3500,
+                null
+            );
         }
 
         async function handleAuthSubmit() {
+            if (isAuthSubmitting) return;
             const usernameInput = document.getElementById('authUsername');
             const username = usernameInput ? usernameInput.value.trim() : "";
             const pass = document.getElementById('authPassword').value.trim();
             const errEl = document.getElementById('authErrorMsg');
+            const submitBtn = document.getElementById('authSubmitBtn');
+            const submitBtnText = document.getElementById('authSubmitBtnText');
+
+            if (errEl) errEl.classList.add('hidden');
 
             if (!username || !pass) {
-                errEl.innerText = "Vui lòng nhập đầy đủ tên sử dụng và mật khẩu!";
-                errEl.classList.remove('hidden');
+                if (errEl) {
+                    errEl.innerText = "Vui lòng nhập đầy đủ tên sử dụng và mật khẩu!";
+                    errEl.classList.remove('hidden');
+                }
                 return;
             }
             if (username.includes('/')) {
-                errEl.innerText = "Tên tài khoản không được chứa ký tự '/'!";
-                errEl.classList.remove('hidden');
+                if (errEl) {
+                    errEl.innerText = "Tên tài khoản không được chứa ký tự '/'!";
+                    errEl.classList.remove('hidden');
+                }
                 return;
             }
 
             const userKey = username.toLowerCase();
+            isAuthSubmitting = true;
+            if (submitBtn) submitBtn.disabled = true;
+            if (submitBtnText) submitBtnText.innerText = isRegisterMode ? "⏳ Đang đăng ký..." : "⏳ Đang đăng nhập...";
 
             try {
-            if (!isRegisterMode) {
-                const isOwnerLoggingIn = (userKey === OWNER_USER.toLowerCase() && pass === OWNER_PASS);
+                if (!isRegisterMode) {
+                    const isOwnerLoggingIn = (userKey === OWNER_USER.toLowerCase() && pass === OWNER_PASS);
 
-                let existAcc = null;
-                if (!isOwnerLoggingIn) {
-                    const matchedAccs = await findAccountsByName(username);
-                    existAcc = matchedAccs.find(a => a.pass === pass) || null;
-                }
+                    let existAcc = null;
+                    if (!isOwnerLoggingIn) {
+                        const matchedAccs = await findAccountsByName(username);
+                        existAcc = matchedAccs.find(a => a.pass === pass) || null;
+                    }
 
-                if (!isOwnerLoggingIn && !existAcc) {
-                    errEl.innerText = "Tên sử dụng hoặc mật khẩu không chính xác, hoặc tài khoản chưa từng tồn tại!";
-                    errEl.classList.remove('hidden');
-                    return;
-                }
-
-                // XÁC ĐỊNH AVATAR KHI ĐĂNG NHẬP:
-                // Nếu người dùng đã bấm Random hoặc chọn ảnh khác trong phiên đăng nhập này -> ưu tiên lấy avatar mới đó!
-                let finalAvatar = "";
-                if (userManuallyChangedAvatar && isValidAvatarSrc(selectedAuthAvatar)) {
-                    finalAvatar = selectedAuthAvatar;
-                } else if (existAcc && isValidAvatarSrc(existAcc.avatar)) {
-                    finalAvatar = existAcc.avatar;
-                } else if (isOwnerLoggingIn && isValidAvatarSrc(registeredUsers[OWNER_USER.toLowerCase()]?.avatar)) {
-                    finalAvatar = registeredUsers[OWNER_USER.toLowerCase()].avatar;
-                } else if (isValidAvatarSrc(selectedAuthAvatar)) {
-                    finalAvatar = selectedAuthAvatar;
-                } else {
-                    finalAvatar = PALETTE_DEFAULT_AVATARS[0];
-                }
-
-                if (isOwnerLoggingIn) {
-                    const ownerAcc = {
-                        username: OWNER_USER,
-                        usernameLower: OWNER_USER.toLowerCase(),
-                        accountKey: OWNER_USER.toLowerCase(),
-                        unlockedDocId: OWNER_USER,
-                        pass: OWNER_PASS,
-                        isOwner: true,
-                        avatar: finalAvatar
-                    };
-                    registeredUsers[OWNER_USER.toLowerCase()] = ownerAcc;
-                    await db.collection("users").doc(OWNER_USER.toLowerCase()).set({ username: OWNER_USER, pass: OWNER_PASS, avatar: finalAvatar }, { merge: true });
-                    localStorage.setItem('palette_persistent_user', JSON.stringify(ownerAcc));
-                    applyLogin(ownerAcc);
-                    document.getElementById('authModal').classList.add('hidden');
-                    return;
-                }
-
-                const accKey = existAcc.accountKey || userKey;
-                const unlDocId = existAcc.unlockedDocId || existAcc.username || accKey;
-
-                // Cập nhật tài khoản với avatar mới (nếu có thay đổi)
-                const updatedAcc = { ...existAcc, accountKey: accKey, unlockedDocId: unlDocId, username: existAcc.username, avatar: finalAvatar };
-                registeredUsers[accKey] = updatedAcc;
-
-                // Đồng bộ lên Firestore để lưu vĩnh viễn và hiển thị cho toàn bộ website
-                await db.collection("users").doc(accKey).set({ username: existAcc.username, usernameLower: existAcc.username.toLowerCase(), accountKey: accKey, unlockedDocId: unlDocId, avatar: finalAvatar }, { merge: true });
-
-                const loginSession = { username: existAcc.username, accountKey: accKey, unlockedDocId: unlDocId, pass: existAcc.pass, avatar: finalAvatar };
-                localStorage.setItem('palette_persistent_user', JSON.stringify(loginSession));
-
-                applyLogin(loginSession);
-                document.getElementById('authModal').classList.add('hidden');
-
-            } else {
-                if (userKey === OWNER_USER.toLowerCase()) {
-                    errEl.innerText = "Tên này thuộc về quyền quản trị của Chủ Web!";
-                    errEl.classList.remove('hidden');
-                    return;
-                }
-
-                // Kiểm tra khóa 1 thiết bị / 1 tài khoản đăng ký
-                const { ownerName: existingDeviceOwner, deviceUuid } = await getRegisteredOwnerOnThisDevice();
-                if (existingDeviceOwner && existingDeviceOwner.toLowerCase() !== userKey) {
-                    errEl.innerText = `Mỗi thiết bị chỉ được đăng ký tối đa 1 tài khoản! Thiết bị này đã đăng ký tài khoản "${existingDeviceOwner}". Vui lòng chuyển sang Đăng Nhập nhé!`;
-                    errEl.classList.remove('hidden');
-                    return;
-                }
-
-                const existingSameName = await findAccountsByName(username);
-                let targetAccountKey = userKey;
-                let targetUnlockedDocId = username;
-
-                if (existingSameName.length > 0) {
-                    if (existingSameName.some(a => a.pass === pass)) {
-                        errEl.innerText = `Tên "${username}" đã có người dùng với mật khẩu giống bạn! Vui lòng đặt mật khẩu khác để không bị nhầm tài khoản khi đăng nhập.`;
-                        errEl.classList.remove('hidden');
+                    if (!isOwnerLoggingIn && !existAcc) {
+                        if (errEl) {
+                            errEl.innerText = window._lastAuthQueryTimedOut
+                                ? "Kết nối máy chủ hơi chậm, bạn vui lòng bấm Đăng Nhập lại một lần nữa nhé!"
+                                : "Tên sử dụng hoặc mật khẩu không chính xác, hoặc tài khoản chưa từng tồn tại!";
+                            errEl.classList.remove('hidden');
+                        }
                         return;
                     }
-                    const okDup = confirm(`⚠️ Tên tài khoản "${username}" đã có người sử dụng!\n\nBạn có chắc chắn vẫn muốn đăng ký trùng tên này không?`);
-                    if (!okDup) return;
 
-                    const suffix = Date.now().toString(36);
-                    targetAccountKey = `${userKey}__${suffix}`;
-                    targetUnlockedDocId = `${username}__${suffix}`;
+                    let finalAvatar = "";
+                    if (userManuallyChangedAvatar && isValidAvatarSrc(selectedAuthAvatar)) {
+                        finalAvatar = selectedAuthAvatar;
+                    } else if (existAcc && isValidAvatarSrc(existAcc.avatar)) {
+                        finalAvatar = existAcc.avatar;
+                    } else if (isOwnerLoggingIn && isValidAvatarSrc(registeredUsers[OWNER_USER.toLowerCase()]?.avatar)) {
+                        finalAvatar = registeredUsers[OWNER_USER.toLowerCase()].avatar;
+                    } else if (isValidAvatarSrc(selectedAuthAvatar)) {
+                        finalAvatar = selectedAuthAvatar;
+                    } else {
+                        finalAvatar = PALETTE_DEFAULT_AVATARS[0];
+                    }
+
+                    if (isOwnerLoggingIn) {
+                        const ownerAcc = {
+                            username: OWNER_USER,
+                            usernameLower: OWNER_USER.toLowerCase(),
+                            accountKey: OWNER_USER.toLowerCase(),
+                            unlockedDocId: OWNER_USER,
+                            pass: OWNER_PASS,
+                            isOwner: true,
+                            avatar: finalAvatar
+                        };
+                        registeredUsers[OWNER_USER.toLowerCase()] = ownerAcc;
+                        try { localStorage.setItem('palette_persistent_user', JSON.stringify(ownerAcc)); } catch (_) {}
+                        db.collection("users").doc(OWNER_USER.toLowerCase()).set({ username: OWNER_USER, pass: OWNER_PASS, avatar: finalAvatar }, { merge: true }).catch(() => {});
+                        document.getElementById('authModal').classList.add('hidden');
+                        document.body.classList.remove('overflow-hidden');
+                        applyLogin(ownerAcc);
+                        return;
+                    }
+
+                    const accKey = existAcc.accountKey || userKey;
+                    const unlDocId = existAcc.unlockedDocId || existAcc.username || accKey;
+
+                    const updatedAcc = { ...existAcc, accountKey: accKey, unlockedDocId: unlDocId, username: existAcc.username, avatar: finalAvatar };
+                    registeredUsers[accKey] = updatedAcc;
+
+                    const loginSession = { username: existAcc.username, accountKey: accKey, unlockedDocId: unlDocId, pass: existAcc.pass, avatar: finalAvatar };
+                    try { localStorage.setItem('palette_persistent_user', JSON.stringify(loginSession)); } catch (_) {}
+
+                    // Đồng bộ ngầm để không làm treo nút đăng nhập
+                    db.collection("users").doc(accKey).set({ username: existAcc.username, usernameLower: existAcc.username.toLowerCase(), accountKey: accKey, unlockedDocId: unlDocId, avatar: finalAvatar }, { merge: true }).catch(() => {});
+
+                    document.getElementById('authModal').classList.add('hidden');
+                    document.body.classList.remove('overflow-hidden');
+                    applyLogin(loginSession);
+
+                } else {
+                    if (userKey === OWNER_USER.toLowerCase()) {
+                        if (errEl) {
+                            errEl.innerText = "Tên này thuộc về quyền quản trị của Chủ Web!";
+                            errEl.classList.remove('hidden');
+                        }
+                        return;
+                    }
+
+                    // Kiểm tra khóa 1 thiết bị / 1 tài khoản đăng ký (có timeout chống treo)
+                    const { ownerName: existingDeviceOwner, deviceUuid } = await getRegisteredOwnerOnThisDevice();
+                    if (existingDeviceOwner && existingDeviceOwner.toLowerCase() !== userKey) {
+                        if (errEl) {
+                            errEl.innerText = `Mỗi thiết bị chỉ được đăng ký tối đa 1 tài khoản! Thiết bị này đã đăng ký tài khoản "${existingDeviceOwner}". Vui lòng chuyển sang Đăng Nhập nhé!`;
+                            errEl.classList.remove('hidden');
+                        }
+                        return;
+                    }
+
+                    const existingSameName = await findAccountsByName(username);
+                    let targetAccountKey = userKey;
+                    let targetUnlockedDocId = username;
+
+                    if (existingSameName.length > 0) {
+                        if (existingSameName.some(a => a.pass === pass)) {
+                            if (errEl) {
+                                errEl.innerText = `Tên "${username}" đã có người dùng với mật khẩu giống bạn! Vui lòng đặt mật khẩu khác để không bị nhầm tài khoản khi đăng nhập.`;
+                                errEl.classList.remove('hidden');
+                            }
+                            return;
+                        }
+                        const okDup = confirm(`⚠️ Tên tài khoản "${username}" đã có người sử dụng!\n\nBạn có chắc chắn vẫn muốn đăng ký trùng tên này không?`);
+                        if (!okDup) return;
+
+                        const suffix = Date.now().toString(36);
+                        targetAccountKey = `${userKey}__${suffix}`;
+                        targetUnlockedDocId = `${username}__${suffix}`;
+                    }
+
+                    const finalAvatar = isValidAvatarSrc(selectedAuthAvatar) ? selectedAuthAvatar : PALETTE_DEFAULT_AVATARS[0];
+
+                    const newUser = {
+                        username: username,
+                        usernameLower: userKey,
+                        accountKey: targetAccountKey,
+                        unlockedDocId: targetUnlockedDocId,
+                        pass: pass,
+                        avatar: finalAvatar,
+                        deviceUuid: deviceUuid,
+                        createdAt: Date.now(),
+                        registeredWithFbRule: true,
+                        fbNameNoticeDone: true
+                    };
+                    registeredUsers[targetAccountKey] = newUser;
+
+                    await withAuthTimeout(db.collection("users").doc(targetAccountKey).set(newUser), 5000, null);
+                    await lockDeviceToRegisteredUser(username, deviceUuid);
+
+                    updateRegisteredUsersCountUI();
+                    try { localStorage.setItem('palette_persistent_user', JSON.stringify(newUser)); } catch (_) {}
+
+                    document.getElementById('authModal').classList.add('hidden');
+                    document.body.classList.remove('overflow-hidden');
+                    applyLogin(newUser);
+                    logMemberActivity("Thành viên mới gia nhập ✨", `Tài khoản: ${username}`);
+                    sendPhonePushToOwner("✨ Thành viên mới!", `${username} vừa đăng ký tài khoản mới`, 3);
                 }
-
-                const finalAvatar = isValidAvatarSrc(selectedAuthAvatar) ? selectedAuthAvatar : PALETTE_DEFAULT_AVATARS[0];
-
-                const newUser = {
-                    username: username,
-                    usernameLower: userKey,
-                    accountKey: targetAccountKey,
-                    unlockedDocId: targetUnlockedDocId,
-                    pass: pass,
-                    avatar: finalAvatar,
-                    deviceUuid: deviceUuid,
-                    createdAt: Date.now(),
-                    registeredWithFbRule: true,
-                    fbNameNoticeDone: true
-                };
-                registeredUsers[targetAccountKey] = newUser;
-                await db.collection("users").doc(targetAccountKey).set(newUser);
-                await lockDeviceToRegisteredUser(username, deviceUuid);
-
-                updateRegisteredUsersCountUI();
-
-                localStorage.setItem('palette_persistent_user', JSON.stringify(newUser));
-                applyLogin(newUser);
-                document.getElementById('authModal').classList.add('hidden');
-                logMemberActivity("Thành viên mới gia nhập ✨", `Tài khoản: ${username}`);
-                sendPhonePushToOwner("✨ Thành viên mới!", `${username} vừa đăng ký tài khoản mới`, 3);
-            }
             } catch (authErr) {
                 console.error("Lỗi đăng nhập/đăng ký:", authErr);
-                errEl.innerText = "Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại nhé!";
-                errEl.classList.remove('hidden');
+                if (errEl) {
+                    errEl.innerText = "Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại nhé!";
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                isAuthSubmitting = false;
+                if (submitBtn) submitBtn.disabled = false;
+                if (submitBtnText) submitBtnText.innerText = isRegisterMode ? "Đăng Ký Tài Khoản" : "Đăng Nhập Ngay";
             }
         }
 
@@ -10875,6 +10931,7 @@
             const cleanName = String(username || '').trim();
             const low = cleanName.toLowerCase();
             if (!low) return [];
+            window._lastAuthQueryTimedOut = false;
             const map = new Map();
 
             const addAcc = (docId, data) => {
@@ -10887,21 +10944,38 @@
                 if (u && (u.username || '').trim().toLowerCase() === low) addAcc(k, u);
             });
 
+            // 1. Đọc tức thì từ bộ nhớ đệm nếu có
             try {
-                const directSnap = await db.collection("users").doc(low).get();
-                if (directSnap.exists) {
-                    const d = directSnap.data();
-                    if ((d?.username || '').trim().toLowerCase() === low || !d?.username) addAcc(directSnap.id, d);
+                const cDirect = await withAuthTimeout(db.collection("users").doc(low).get({ source: 'cache' }), 800, null);
+                if (cDirect && cDirect.exists) {
+                    const d = cDirect.data();
+                    if ((d?.username || '').trim().toLowerCase() === low || !d?.username) addAcc(cDirect.id, d);
                 }
             } catch (_) {}
 
+            // 2. Truy vấn đồng thời lên Firestore với giới hạn tối đa 5.5 giây (không bao giờ treo đơ)
             try {
-                const [qLow, qExact] = await Promise.all([
-                    db.collection("users").where("usernameLower", "==", low).get(),
-                    db.collection("users").where("username", "==", cleanName).get()
-                ]);
-                qLow.forEach(doc => addAcc(doc.id, doc.data()));
-                qExact.forEach(doc => addAcc(doc.id, doc.data()));
+                const results = await withAuthTimeout(
+                    Promise.all([
+                        db.collection("users").doc(low).get().catch(() => null),
+                        db.collection("users").where("usernameLower", "==", low).get().catch(() => null),
+                        db.collection("users").where("username", "==", cleanName).get().catch(() => null)
+                    ]),
+                    5500,
+                    'TIMEOUT'
+                );
+
+                if (results === 'TIMEOUT') {
+                    window._lastAuthQueryTimedOut = true;
+                } else if (Array.isArray(results)) {
+                    const [directSnap, qLow, qExact] = results;
+                    if (directSnap && directSnap.exists) {
+                        const d = directSnap.data();
+                        if ((d?.username || '').trim().toLowerCase() === low || !d?.username) addAcc(directSnap.id, d);
+                    }
+                    if (qLow) qLow.forEach(doc => addAcc(doc.id, doc.data()));
+                    if (qExact) qExact.forEach(doc => addAcc(doc.id, doc.data()));
+                }
             } catch (_) {}
 
             return Array.from(map.values());
