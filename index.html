@@ -978,7 +978,10 @@
             <div class="space-y-3 text-xs mb-4">
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-pink-300">Danh sách Ping đang chờ duyệt:</span>
-                    <span id="adminPendingPencilCountInModal" class="text-[10px] text-amber-300 font-bold">0 yêu cầu</span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="approveAllPingRequests()" class="px-2 py-0.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/50 text-emerald-200 text-[10px] font-black active:scale-95 transition" title="Duyệt tất cả Ping và tặng 5 Chì mỗi bạn">⚡ Duyệt tất cả</button>
+                        <span id="adminPendingPencilCountInModal" class="text-[10px] text-amber-300 font-bold">0 yêu cầu</span>
+                    </div>
                 </div>
                 <div id="adminPendingPingList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
             </div>
@@ -986,7 +989,10 @@
             <div class="space-y-2.5 text-xs border-t border-white/10 pt-3">
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-sky-300">📸 Ảnh cmt đang chờ duyệt:</span>
-                    <span id="adminCmtRewardCountInModal" class="text-[10px] text-amber-300 font-bold">0 yêu cầu</span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="approveAllCmtRewards()" class="px-2 py-0.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/50 text-emerald-200 text-[10px] font-black active:scale-95 transition" title="Duyệt tất cả ảnh cmt và tặng Chì">⚡ Duyệt tất cả</button>
+                        <span id="adminCmtRewardCountInModal" class="text-[10px] text-amber-300 font-bold">0 yêu cầu</span>
+                    </div>
                 </div>
                 <div id="adminCmtRewardList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
             </div>
@@ -6843,68 +6849,20 @@
                 }
             };
 
-            window.recentCharStatusOverrides = safeParseLocalJson('palette_recent_char_overrides', {});
-            window.applyRecentStatusOverrideToChar = function(c) {
-                if (!c || !c.id) return c;
-                const ov = window.recentCharStatusOverrides?.[c.id];
-                if (!ov) return c;
-                const charUpdated = Number(c.statusUpdatedAt) || 0;
-                const ovUpdated = Number(ov.statusUpdatedAt) || 0;
-                if (ovUpdated >= charUpdated) {
-                    return { ...c, ...ov };
-                }
-                return c;
-            };
-            window.saveRecentCharStatusOverride = function(charId, overrideObj) {
-                if (!charId || !overrideObj) return;
-                window.recentCharStatusOverrides[charId] = overrideObj;
-                try { localStorage.setItem('palette_recent_char_overrides', JSON.stringify(window.recentCharStatusOverrides)); } catch (_) {}
-                db.collection("settings").doc("char_status_overrides").set({
-                    overrides: { [charId]: overrideObj }
-                }, { merge: true }).catch(() => {});
-            };
+            // Xóa sạch bộ đệm ghi đè cũ gây lỗi tự nhảy về Khóa
+            try { localStorage.removeItem('palette_recent_char_overrides'); } catch (_) {}
+            window.recentCharStatusOverrides = {};
+            window.applyRecentStatusOverrideToChar = function(c) { return c; };
+            window.saveRecentCharStatusOverride = function() {};
 
-            db.collection("settings").doc("char_status_overrides").onSnapshot((doc) => {
-                if (!doc.exists || !doc.data()?.overrides) return;
-                const remoteOverrides = doc.data().overrides;
-                let changed = false;
-                Object.keys(remoteOverrides).forEach(cid => {
-                    const rem = remoteOverrides[cid];
-                    const loc = window.recentCharStatusOverrides[cid];
-                    if (rem && (!loc || (Number(rem.statusUpdatedAt) || 0) >= (Number(loc.statusUpdatedAt) || 0))) {
-                        window.recentCharStatusOverrides[cid] = rem;
-                        changed = true;
-                    }
-                });
-                if (changed) {
-                    try { localStorage.setItem('palette_recent_char_overrides', JSON.stringify(window.recentCharStatusOverrides)); } catch (_) {}
-                    characters = characters.map(window.applyRecentStatusOverrideToChar);
-                    if (activeChar) {
-                        const up = characters.find(c => c.id === activeChar.id);
-                        if (up) {
-                            activeChar = up;
-                            document.getElementById('detailChar24hBadge')?.classList.toggle('hidden', !isFastCharInInstantWindow(activeChar));
-                            updateAIStudioButton();
-                        }
-                    }
-                    renderCharacters();
-                    renderFastColorCenter();
-                    renderAdminExistingChars();
-                    updateFastColorSubtitle();
-                    updateGuide24hText();
-                }
-            }, () => {});
-
-            // 1. Tải nhân vật & giữ nguyên trạng thái admin đã chọn, không bị tự nhảy về locked
+            // 1. Tải nhân vật trực tiếp từ máy chủ - KHÓA CỨNG ĐÚNG TRẠNG THÁI CHỦ WEB LƯU
             db.collection("characters").onSnapshot((snapshot) => {
-                if (snapshot.metadata.fromCache && charactersSyncedFromServer) return;
                 const nextCharacters = [];
                 snapshot.forEach(doc => {
-                    let data = { id: doc.id, ...doc.data() };
+                    const data = { id: doc.id, ...doc.data() };
                     if (!data.status) {
                         data.status = 'locked';
                     }
-                    data = window.applyRecentStatusOverrideToChar(data);
                     nextCharacters.push(data);
                 });
 
@@ -7212,14 +7170,14 @@
                             const item = missedNotifs[0];
                             showInAppNotifyToast(item.title, item.body);
                             showBrowserNotificationSafe(item.title, item.body);
-                            playPaletteTingSound();
+                            // Tắt tiếng vang
                         } else if (missedNotifs.length > 1) {
                             const latestItem = missedNotifs[0];
                             const summaryTitle = `🔔 Có ${missedNotifs.length} thông báo mới`;
                             const summaryBody = `${latestItem.title}${latestItem.body ? ` · ${latestItem.body}` : ''}`;
                             showInAppNotifyToast(summaryTitle, summaryBody);
                             showBrowserNotificationSafe(summaryTitle, summaryBody);
-                            playPaletteTingSound();
+                            // Tắt tiếng vang
                         }
                     }
                 } else {
@@ -7229,14 +7187,14 @@
                         const item = arrived[0];
                         showInAppNotifyToast(item.title, item.body);
                         showBrowserNotificationSafe(item.title, item.body);
-                        playPaletteTingSound();
+                        // Tắt tiếng vang
                     } else if (arrived.length > 1) {
                         const latestItem = arrived[0];
                         const summaryTitle = `🔔 Có ${arrived.length} thông báo mới`;
                         const summaryBody = `${latestItem.title}${latestItem.body ? ` · ${latestItem.body}` : ''}`;
                         showInAppNotifyToast(summaryTitle, summaryBody);
                         showBrowserNotificationSafe(summaryTitle, summaryBody);
-                        playPaletteTingSound();
+                        // Tắt tiếng vang
                     }
                 }
 
@@ -7335,24 +7293,12 @@
 
             const notifyOwnerForActivity = (act) => {
                 const cat = getActivityCategory(act);
-                const actTitleLow = (act.title || '').toLowerCase();
-                const isCardPickAct = actTitleLow.includes('thẻ') || actTitleLow.includes('bốc');
-                const isMatchOkAct = actTitleLow.includes('ghép đôi thành công');
-                const isMatchFailAct = actTitleLow.includes('ghép đôi thất bại');
-                const isXoAct = actTitleLow.includes('x và o') || actTitleLow.includes('caro');
-                const isViaAct = actTitleLow.includes('cược màu') || actTitleLow.includes('lấy vía');
-                const isXdAct = actTitleLow.includes('xì dách') || actTitleLow.includes('xi dach');
-                const miniPrefix = isMatchOkAct ? '🤝 Ghép đôi'
-                    : isMatchFailAct ? '💔 Ghép thất bại'
-                    : isXoAct ? '✏️ X và O'
-                    : isViaAct ? '🎲 Cược Màu'
-                    : isXdAct ? '🃏 Xì Dách'
-                    : isCardPickAct ? '🃏 Bốc bài'
-                    : '🎡 Vòng xoay';
+                // CHẶN HOÀN TOÀN: Không hiện thông báo mini game lên thanh / toast
+                if (cat === 'wheel') return;
+
                 const prefixIcon = cat === 'fail' ? '❌ Lỗi ảnh'
                     : cat === 'comment' ? '💬 Cmt mới'
                     : cat === 'link' ? '🔓 Mở link'
-                    : cat === 'wheel' ? miniPrefix
                     : '✨ Hoạt động mới';
                 const toastTitle = `${prefixIcon}: ${act.username}`;
                 showInAppNotifyToast(toastTitle, `${act.title}${act.details ? ` · ${act.details}` : ''}`, () => openUsersListModal('activities'));
@@ -7368,7 +7314,7 @@
                 if (previousIds) {
                     const newPings = pendingPencilRequests.filter(req => !previousIds.has(req.id));
                     newPings.forEach(req => {
-                        playPaletteTingSound();
+                        // Tắt tiếng vang
                         triggerNotification("Có Ping Feedback mới!", `${req.author || "Một thành viên"} vừa Ping cho ${req.charName || "một nhân vật"}. Mở Cửa Hàng Bút Chì để xét tặng 5 Bút Chì nhé.`);
                     });
                 }
@@ -7389,7 +7335,7 @@
                 const currentIds = new Set(pendingCmtRewards.map(r => r.id));
                 if (previousIds && checkIsOwnerAccount()) {
                     pendingCmtRewards.filter(r => !previousIds.has(r.id)).forEach(r => {
-                        playPaletteTingSound();
+                        // Tắt tiếng vang
                         showInAppNotifyToast("📸 Có ảnh cmt mới chờ duyệt!", `${r.username || "Một thành viên"} vừa gửi ảnh cho ${r.charName || "nhân vật"}. Mở Cửa Hàng Bút Chì để duyệt nhé!`);
                     });
                 }
@@ -7415,9 +7361,11 @@
                     localStorage.setItem('palette_owner_ack_act_ts', String(ownerAckActTs));
                 }
 
+                // Lọc bỏ mini game ra khỏi các thông báo đẩy lên thanh
                 if (!prevIds) {
                     const missedActs = memberActivities.filter(a => {
                         if (notifiedOwnerActivityIds.has(a.id)) return false;
+                        if (getActivityCategory(a) === 'wheel') return false; // Không báo mini game
                         const ts = Number(a.createdAt) || 0;
                         if (savedSeenTs > 0 && ts > savedSeenTs) return true;
                         if (savedSeenIds.size > 0 && !savedSeenIds.has(a.id) && ts > (savedSeenTs - 3600000)) return true;
@@ -7426,29 +7374,25 @@
                     missedActs.forEach(a => notifiedOwnerActivityIds.add(a.id));
                     if (missedActs.length === 1) {
                         notifyOwnerForActivity(missedActs[0]);
-                        playPaletteTingSound();
                     } else if (missedActs.length > 1) {
                         const latestAct = missedActs[0];
                         const summaryTitle = `⚡ Có ${missedActs.length} hoạt động mới`;
                         const summaryBody = `${latestAct.username}: ${latestAct.title}${latestAct.details ? ` · ${latestAct.details}` : ''}`;
                         showInAppNotifyToast(summaryTitle, summaryBody, () => openUsersListModal('activities'));
                         showBrowserNotificationSafe(summaryTitle, summaryBody);
-                        playPaletteTingSound();
                     }
                     memberActivities.forEach(a => notifiedOwnerActivityIds.add(a.id));
                 } else {
-                    const newActs = memberActivities.filter(a => !prevIds.has(a.id) && !notifiedOwnerActivityIds.has(a.id));
+                    const newActs = memberActivities.filter(a => !prevIds.has(a.id) && !notifiedOwnerActivityIds.has(a.id) && getActivityCategory(a) !== 'wheel');
                     newActs.forEach(a => notifiedOwnerActivityIds.add(a.id));
                     if (newActs.length === 1) {
                         notifyOwnerForActivity(newActs[0]);
-                        playPaletteTingSound();
                     } else if (newActs.length > 1) {
                         const latestAct = newActs[0];
                         const summaryTitle = `⚡ Có ${newActs.length} hoạt động mới`;
                         const summaryBody = `${latestAct.username}: ${latestAct.title}${latestAct.details ? ` · ${latestAct.details}` : ''}`;
                         showInAppNotifyToast(summaryTitle, summaryBody, () => openUsersListModal('activities'));
                         showBrowserNotificationSafe(summaryTitle, summaryBody);
-                        playPaletteTingSound();
                     }
                 }
 
@@ -8762,6 +8706,16 @@
                 container.innerHTML += `<div class="text-[11px] text-sky-200/50 italic py-6 text-center">Hiện chưa có yêu cầu Help duyệt link nào đang chờ. (Bấm tab "❌ Ảnh Bị Từ Chối" bên trên để xem mọi ảnh lỗi nhé!)</div>`;
                 return;
             }
+
+            // NÚT DUYỆT TẤT CẢ LINK ĐANG CHỜ
+            const approveAllBar = document.createElement('div');
+            approveAllBar.className = "flex justify-end mb-2";
+            approveAllBar.innerHTML = `
+                <button type="button" onclick="approveAllManualLinkRequests()" class="jelly-btn bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-xs py-1.5 px-3 rounded-xl shadow active:scale-95 transition flex items-center gap-1">
+                    <span>⚡ Duyệt tất cả link (${pendingManualLinkRequests.length})</span>
+                </button>
+            `;
+            container.appendChild(approveAllBar);
 
             pendingManualLinkRequests.forEach(req => {
                 const avt = req.avatar || PALETTE_DEFAULT_AVATARS[0];
@@ -16225,12 +16179,191 @@
             }
         }
 
+        // 1. DUYỆT TẤT CẢ PING FEEDBACK (+5 BÚT CHÌ MỖI BẠN)
+        async function approveAllPingRequests() {
+            if (!currentUser?.isOwner) return;
+            if (!pendingPencilRequests || pendingPencilRequests.length === 0) {
+                alert("Hiện không có Ping nào đang chờ duyệt!");
+                return;
+            }
+            const count = pendingPencilRequests.length;
+            if (!confirm(`Xác nhận duyệt tất cả ${count} Ping Feedback và tặng 5 Bút Chì Màu cho mỗi thành viên?`)) return;
+
+            try {
+                for (const req of [...pendingPencilRequests]) {
+                    const reqRef = db.collection("pencil_requests").doc(req.id);
+                    const uKey = (req.author || "").toLowerCase();
+                    const pencilRef = db.collection("pencils").doc(uKey);
+
+                    const [reqSnap, pencilSnapshot] = await Promise.all([
+                        reqRef.get().catch(() => null),
+                        pencilRef.get().catch(() => null)
+                    ]);
+                    if (!reqSnap || !reqSnap.exists) continue;
+
+                    const pencilData = pencilSnapshot && pencilSnapshot.exists ? pencilSnapshot.data() : {};
+                    const nextCount = isOwnerUsername(req.author) ? 10 : ((Number(pencilData.count) || 0) + 5);
+
+                    const writes = [
+                        pencilRef.set({ ...pencilData, count: nextCount }, { merge: true }),
+                        reqRef.delete()
+                    ];
+
+                    if (req.charId && req.commentId) {
+                        const cmtDocRef = db.collection("comments").doc(req.charId);
+                        const cmtDocSnap = await cmtDocRef.get().catch(() => null);
+                        if (cmtDocSnap && cmtDocSnap.exists) {
+                            const cmtList = cmtDocSnap.data().list || [];
+                            const updatedList = cmtList.map(c => c.id === req.commentId ? { ...c, pingApproved: true } : c);
+                            writes.push(cmtDocRef.set({ list: updatedList }, { merge: true }));
+                            charComments[req.charId] = updatedList;
+                        }
+                    }
+
+                    await Promise.all(writes);
+
+                    userPencilsData[uKey] = {
+                        ...(userPencilsData[uKey] || {}),
+                        count: nextCount
+                    };
+                    triggerNotification("Đã cấp Bút Chì Màu!", `Bạn vừa được Chủ Web duyệt Ping Feedback và tặng +5 Bút Chì Màu!`, req.author);
+                }
+
+                updatePencilUI();
+                renderComments();
+                openPencilShopModal();
+                alert(`✓ Đã duyệt xong tất cả ${count} Ping Feedback!`);
+            } catch (err) {
+                console.error("Lỗi duyệt tất cả Ping:", err);
+                alert("Có lỗi khi duyệt hàng loạt: " + (err?.message || "Vui lòng thử lại"));
+            }
+        }
+
+        // 2. DUYỆT TẤT CẢ ẢNH CMT (CỘNG CHÌ THƯỞNG)
+        async function approveAllCmtRewards() {
+            if (!currentUser?.isOwner) return;
+            if (!pendingCmtRewards || pendingCmtRewards.length === 0) {
+                alert("Hiện không có ảnh cmt nào đang chờ duyệt!");
+                return;
+            }
+            const count = pendingCmtRewards.length;
+            if (!confirm(`Xác nhận duyệt tất cả ${count} ảnh cmt và tặng Bút Chì Màu cho các thành viên?`)) return;
+
+            try {
+                for (const req of [...pendingCmtRewards]) {
+                    const reqRef = db.collection("cmt_reward_requests").doc(req.id);
+                    const uKey = String(req.username || "").toLowerCase();
+                    const pencilRef = db.collection("pencils").doc(uKey);
+                    const safeCharId = cmtSafeId(req.charId);
+                    const info = CMT_REWARD_TYPES[req.kind] || CMT_REWARD_TYPES.noti;
+                    const rewardPoints = Number(req.reward) || info.reward || 10;
+                    const isTestingOwner = (uKey === OWNER_USER.toLowerCase());
+
+                    const [reqSnap, pencilSnap] = await Promise.all([
+                        reqRef.get().catch(() => null),
+                        pencilSnap ? pencilRef.get().catch(() => null) : null
+                    ]);
+                    if (!reqSnap || !reqSnap.exists) continue;
+
+                    const pencilData = pencilSnap && pencilSnap.exists ? pencilSnap.data() : {};
+                    const prevAmt = !isTestingOwner ? (pencilData.cmtRewarded?.[safeCharId] || (pencilData.cmtRewarded?.[`${safeCharId}__${req.kind}`] ? rewardPoints : 0)) : 0;
+                    const alreadyRewarded = Boolean(prevAmt);
+                    const nextCount = isOwnerUsername(req.username) ? 10 : ((Number(pencilData.count) || 0) + (alreadyRewarded ? 0 : rewardPoints));
+
+                    const batch = db.batch();
+                    if (!alreadyRewarded) {
+                        const updateObj = isTestingOwner
+                            ? { count: nextCount }
+                            : {
+                                count: nextCount,
+                                cmtRewarded: {
+                                    ...(pencilData.cmtRewarded || {}),
+                                    [safeCharId]: rewardPoints,
+                                    [`${safeCharId}__${req.kind}`]: rewardPoints
+                                }
+                            };
+                        batch.set(pencilRef, updateObj, { merge: true });
+                    }
+                    batch.delete(reqRef);
+                    await batch.commit();
+
+                    if (!alreadyRewarded) {
+                        userPencilsData[uKey] = {
+                            ...(userPencilsData[uKey] || {}),
+                            count: nextCount,
+                            cmtRewarded: isTestingOwner
+                                ? ((userPencilsData[uKey] || {}).cmtRewarded || {})
+                                : {
+                                    ...((userPencilsData[uKey] || {}).cmtRewarded || {}),
+                                    [safeCharId]: rewardPoints,
+                                    [`${safeCharId}__${req.kind}`]: rewardPoints
+                                }
+                        };
+                        triggerNotification("Palette đã duyệt ảnh cmt!", `Ảnh của bạn tại ${req.charName || "nhân vật"} đã được duyệt, bạn nhận +${rewardPoints} Bút Chì Màu! Hiện có: ${nextCount} chì.`, req.username);
+                    }
+                }
+
+                updatePencilUI();
+                renderAdminCmtRewards();
+                renderFastColorCenter();
+                if (activeChar) openCharDetail(activeChar);
+                alert(`✓ Đã duyệt xong tất cả ${count} ảnh cmt!`);
+            } catch (err) {
+                console.error("Lỗi duyệt tất cả ảnh cmt:", err);
+                alert("Có lỗi khi duyệt hàng loạt: " + (err?.message || "Vui lòng thử lại"));
+            }
+        }
+
+        // 3. DUYỆT TẤT CẢ LINK TRONG MỤC DUYỆT LINK (HELP)
+        async function approveAllManualLinkRequests() {
+            if (!checkIsOwnerAccount()) return;
+            if (!pendingManualLinkRequests || pendingManualLinkRequests.length === 0) {
+                alert("Hiện không có yêu cầu Duyệt Link nào đang chờ!");
+                return;
+            }
+            const count = pendingManualLinkRequests.length;
+            if (!confirm(`Xác nhận duyệt và mở link ngay cho tất cả ${count} yêu cầu đang chờ?`)) return;
+
+            try {
+                for (const req of [...pendingManualLinkRequests]) {
+                    const targetUsername = req.username;
+                    const uKey = targetUsername.toLowerCase();
+                    const charId = req.charId;
+                    const charName = req.charName || "Nhân vật";
+                    const resolvedKey = req.accountKey || getUserStorageKey(targetUsername) || uKey;
+                    const canonicalTarget = req.unlockedDocId || getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || targetUsername;
+
+                    const unlockedRef = db.collection("unlocked").doc(canonicalTarget);
+                    const snap = await unlockedRef.get().catch(() => null);
+                    const existingChars = snap && snap.exists ? (snap.data().chars || {}) : {};
+                    existingChars[charId] = true;
+
+                    await Promise.all([
+                        unlockedRef.set({ chars: existingChars }, { merge: true }),
+                        db.collection("unlock_timestamps").doc(resolvedKey).set({ [charId]: Date.now() }, { merge: true }).catch(() => {}),
+                        db.collection("unlock_timers").doc(resolvedKey).set({ [charId]: firebase.firestore.FieldValue.delete() }, { merge: true }).catch(() => {}),
+                        db.collection("manual_proof_requests").doc(req.id).delete().catch(() => {}),
+                        autoHeartCharOnUnlock(canonicalTarget, charId)
+                    ]);
+
+                    triggerNotification("Palette Đã Duyệt Mở Link! 🎉", `Link "${charName}" đã được mở khóa cho bạn rồi nhé!`, targetUsername);
+                }
+
+                renderAdminPendingLinkReviews();
+                updateAIStudioButton();
+                renderCharacters();
+                renderFastColorCenter();
+                alert(`✓ Đã duyệt mở link thành công cho tất cả ${count} yêu cầu!`);
+            } catch (err) {
+                console.error("Lỗi duyệt tất cả link:", err);
+                alert("Có lỗi khi duyệt: " + (err?.message || ""));
+            }
+        }
+
         function triggerNotification(title, body, targetUsername = null) {
             logNotificationForUser(title, body, targetUsername);
             const isForCurrentUser = !targetUsername || (currentUser && targetUsername.toLowerCase() === currentUser.username.toLowerCase());
-            if (isForCurrentUser) {
-                playPaletteTingSound();
-            }
+            // ĐÃ TẮT TIẾNG VANG: Không gọi playPaletteTingSound() khi có thông báo
 
             if (isForCurrentUser && notificationsEnabled && "Notification" in window && Notification.permission === "granted") {
                 try {
@@ -17888,7 +18021,6 @@
                 await addPencilToUser(username, 1, "", true);
                 playJoyfulWinSound();
                 logMemberActivity("Cùng vẽ X và O (13×13)", "Thắng Bot (+1 Bút Chì Màu)", "wheel");
-                sendPhonePushToOwner(`✏️ X và O: ${username}`, "Thắng Bot (+1 Bút Chì Màu)", 3);
             } else if (result.winner === 'O') {
                 xoSessionLosses++;
                 window._xoLastPlayerWon = false;
@@ -17910,7 +18042,6 @@
                 }
                 playSadDeflateSound();
                 logMemberActivity("Cùng vẽ X và O (13×13)", "Thua Bot (-3 Bút Chì Màu)", "wheel");
-                sendPhonePushToOwner(`✏️ X và O: ${username}`, "Thua Bot (-3 Bút Chì Màu)", 3);
             } else {
                 window._xoLastPlayerWon = false;
                 setXoStatus("🤝 Hòa nhau! Cả bạn và Bot đều hết đường thắng rồi!", "text-sky-200");
@@ -17923,7 +18054,6 @@
                 }
                 playEmptyCardNeutralSound();
                 logMemberActivity("Cùng vẽ X và O (13×13)", "Hòa Bot (0 Bút Chì Màu)", "wheel");
-                sendPhonePushToOwner(`✏️ X và O: ${username}`, "Hòa Bot (0 Bút Chì Màu)", 3);
             }
 
             updateXoHeaderUI();
@@ -18369,7 +18499,6 @@
                         .join(' · ');
                     const viaDetailText = `Đặt ${totalBet} chì (${betSummary}) · Xúc xắc: ${rollSummary} · Kết quả: ${netDelta > 0 ? `+${netDelta}` : netDelta} chì`;
                     logMemberActivity("Cược Màu Lấy Vía", viaDetailText, "wheel");
-                    sendPhonePushToOwner(`🎲 Cược Màu Lấy Vía: ${username}`, viaDetailText, 3);
                 } catch (err) {
                     console.error("Lỗi tổng kết Cược Màu Lấy Vía:", err);
                 } finally {
@@ -19649,7 +19778,6 @@
                     XD_SVG.win
                 );
                 logMemberActivity("Xì Dách Hên Xui", `Thắng (+1 Bút Chì Màu) · ${summaryTxt}`, "wheel");
-                sendPhonePushToOwner(`🃏 Xì Dách: ${username}`, `Thắng (+1 Chì) · ${summaryTxt}`, 3);
             } else if (outcome === 'lose') {
                 xdLoseScore++;
                 if (!isOwnerAcc) {
@@ -19665,7 +19793,6 @@
                     XD_SVG.lose
                 );
                 logMemberActivity("Xì Dách Hên Xui", `Thua (-2 Bút Chì Màu) · ${summaryTxt}`, "wheel");
-                sendPhonePushToOwner(`🃏 Xì Dách: ${username}`, `Thua (-2 Chì) · ${summaryTxt}`, 3);
             } else {
                 playEmptyCardNeutralSound();
                 setXiDachBanner(
@@ -19675,7 +19802,6 @@
                     XD_SVG.draw
                 );
                 logMemberActivity("Xì Dách Hên Xui", `Hòa (0 Chì) · ${summaryTxt}`, "wheel");
-                sendPhonePushToOwner(`🃏 Xì Dách: ${username}`, `Hòa (0 Chì) · ${summaryTxt}`, 3);
             }
 
             updateXiDachUI(true);
@@ -21492,7 +21618,6 @@
                             : `Túi hiện đang có ${curPencils} Chì nên giữ nguyên.`);
                     deltaClass = "text-xs font-extrabold text-amber-300";
                     logMemberActivity("Thẻ Màu May Mắn", `Lật trúng thẻ SECRET nhân đôi (${curPencils} ➔ ${nextCount} chì)`, "wheel");
-                    sendPhonePushToOwner(`🃏 Bốc bài: ${username}`, `Lật trúng thẻ SECRET x2 (${curPencils} ➔ ${nextCount} chì)`, 4);
                 } else if (actType === 'reward') {
                     const addAmt = Math.max(1, numAmt || 1);
                     const updatedTotal = await addPencilToUser(username, addAmt, "Thẻ Màu May Mắn", false);
@@ -21505,7 +21630,6 @@
                         : `Đã được cộng ${addAmt} Bút Chì Màu - Túi còn ${displayTotal} Chì.`;
                     deltaClass = "text-xs font-extrabold text-amber-300";
                     logMemberActivity("Thẻ Màu May Mắn", `Lật trúng Thẻ Vàng (+${addAmt} Chì)`, "wheel");
-                    sendPhonePushToOwner(`🃏 Bốc bài: ${username}`, `Lật trúng Thẻ Vàng (+${addAmt} Chì)`, 3);
                 } else if (actType === 'empty') {
                     playEmptyCardNeutralSound();
                     statusText = "Bạn đã bốc trúng thẻ rỗng!";
@@ -21513,7 +21637,6 @@
                     deltaText = `Không cộng hay trừ Bút Chì Màu - Túi còn ${curPencils} Chì.`;
                     deltaClass = "text-xs font-bold text-sky-200/80";
                     logMemberActivity("Thẻ Màu May Mắn", `Lật trúng Thẻ rỗng (0 chì)`, "wheel");
-                    sendPhonePushToOwner(`🃏 Bốc bài: ${username}`, `Lật trúng Thẻ rỗng (0 chì)`, 3);
                 } else {
                     // Penalty (Trừ chì - Thẻ Meme, dừng ở mức tối thiểu 0)
                     const penAmt = Math.max(1, numAmt || 1);
@@ -21534,7 +21657,6 @@
                             : `Túi đang có 0 Bút Chì Màu - Không bị trừ thêm Chì.`);
                     deltaClass = "text-xs font-extrabold text-rose-300";
                     logMemberActivity("Thẻ Màu May Mắn", `Lật trúng thẻ trừ chì (-${penAmt} Chì · Còn ${remain})`, "wheel");
-                    sendPhonePushToOwner(`🃏 Bốc bài: ${username}`, `Lật trúng Thẻ Meme (-${penAmt} Chì · Còn ${remain})`, 3);
                     if (!isOwnerAccCard) {
                         triggerNotification("Bị Trừ Bút Chì Màu!", actualDeduct > 0 ? `Thẻ Màu May Mắn: Bạn lật trúng thẻ meme và bị trừ ${actualDeduct} Bút Chì Màu! Hiện còn: ${remain} chì.` : "Thẻ Màu May Mắn: Bạn lật trúng thẻ meme nhưng túi hiện có 0 chì.", username);
                     }
