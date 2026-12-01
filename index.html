@@ -7601,6 +7601,9 @@
                 });
                 if (currentUser) applyMergedUnlockedForUser();
                 if (isUsersModalOpen()) renderUsersModalContent();
+                const reviewModal = document.getElementById('adminLinkReviewModal');
+                if (reviewModal && !reviewModal.classList.contains('hidden')) renderAdminPendingLinkReviews();
+                if (!document.getElementById('userAccountModal')?.classList.contains('hidden')) renderUserNotifications();
             }, (error) => {
                 if (error && error.code === 'resource-exhausted') handleQuotaExceededError();
             });
@@ -7992,19 +7995,25 @@
                     }
 
                     const tUser = item.targetUsername || matchedAct?.username;
-                    const tCharId = item.charId || matchedAct?.charId;
+                    const tCharId = resolveCharIdForFailItem(item.charId || matchedAct?.charId, item.charName || matchedAct?.charName);
                     const tMode = item.modeLabel || matchedAct?.proofMode || '';
                     if (tUser && tCharId) {
+                        const gotLink = hasUserUnlockedCharNow(tUser, tCharId, matchedAct?.accountKey, matchedAct?.unlockedDocId, item.charName || matchedAct?.charName);
                         const encU = encodeURIComponent(tUser).replace(/'/g, '%27');
                         const encC = encodeURIComponent(tCharId).replace(/'/g, '%27');
                         const encM = encodeURIComponent(tMode).replace(/'/g, '%27');
-                        quickApproveHtml = `
-                            <div class="pt-1.5">
-                                <button type="button" onclick="ownerQuickApproveFromFail(decodeURIComponent('${encU}'), decodeURIComponent('${encC}'), decodeURIComponent('${encM}'))" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-1.5 px-2.5 rounded-xl text-[11px] active:scale-95 transition shadow">
-                                    ✓ Duyệt & Mở Link Cho ${cmtEsc(tUser)}
-                                </button>
-                            </div>
-                        `;
+                        quickApproveHtml = gotLink
+                            ? `<div class="pt-1.5">
+                                    <div class="w-full bg-emerald-500/20 border border-emerald-300/45 text-emerald-200 font-extrabold py-1.5 px-2.5 rounded-xl text-[10.5px] text-center">
+                                        🔓 Hiện tại ${cmtEsc(tUser)} đã lấy được link rồi
+                                    </div>
+                               </div>`
+                            : `<div class="pt-1.5 space-y-1">
+                                    <div class="text-[10px] font-bold text-amber-200">🔒 Hiện tại ${cmtEsc(tUser)} chưa lấy được link</div>
+                                    <button type="button" onclick="ownerQuickApproveFromFail(decodeURIComponent('${encU}'), decodeURIComponent('${encC}'), decodeURIComponent('${encM}'))" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-1.5 px-2.5 rounded-xl text-[11px] active:scale-95 transition shadow">
+                                        ✓ Duyệt & Mở Link Cho ${cmtEsc(tUser)}
+                                    </button>
+                               </div>`;
                     }
                 }
 
@@ -8038,6 +8047,83 @@
                     renderUserNotifications();
                 };
                 listContainer.appendChild(moreBtn);
+            }
+        }
+
+        // Kiểm tra chính xác tại thời điểm hiện tại user đã lấy được link nhân vật này hay chưa
+        function resolveCharIdForFailItem(charId = '', charName = '') {
+            if (charId && characters.some(c => c.id === charId)) return charId;
+            if (charId) return charId;
+            if (charName) {
+                const lowName = String(charName).trim().toLowerCase();
+                const found = characters.find(c => (c.name || '').trim().toLowerCase() === lowName);
+                if (found) return found.id;
+            }
+            return '';
+        }
+
+        function hasUserUnlockedCharNow(username = '', charId = '', accountKey = '', unlockedDocId = '', charName = '') {
+            const cId = resolveCharIdForFailItem(charId, charName);
+            if (!cId) return false;
+            const candidates = [
+                username,
+                String(username || '').trim().toLowerCase(),
+                accountKey,
+                String(accountKey || '').trim().toLowerCase(),
+                unlockedDocId,
+                String(unlockedDocId || '').trim().toLowerCase(),
+                getUserStorageKey(username),
+                getUserUnlockedDocId(username)
+            ].filter(Boolean);
+
+            for (const key of candidates) {
+                if (userUnlockedState[key]?.[cId] === true) return true;
+                if (userPencilsData[key.toLowerCase()]?.savedLinks?.[cId] === true) return true;
+            }
+            return false;
+        }
+
+        async function deleteSingleFailedActItem(actId) {
+            if (!checkIsOwnerAccount() || !actId) return;
+            try {
+                await db.collection("activities").doc(actId).delete();
+                memberActivities = memberActivities.filter(a => a.id !== actId);
+                updateActivitiesBadgeUI();
+                renderAdminPendingLinkReviews();
+                if (!document.getElementById('registeredUsersModal')?.classList.contains('hidden')) {
+                    renderUsersModalContent();
+                }
+            } catch (err) {
+                alert("Chưa thể xóa mục này: " + (err?.message || ""));
+            }
+        }
+
+        async function clearAlreadyUnlockedFailedActs() {
+            if (!checkIsOwnerAccount()) return;
+            const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail');
+            const resolvedActs = failedActs.filter(a => hasUserUnlockedCharNow(a.username, a.charId, a.accountKey, a.unlockedDocId, a.charName));
+            if (resolvedActs.length === 0) {
+                alert("Hiện không có mục nào đã lấy được link để dọn!");
+                return;
+            }
+            if (!confirm(`Xác nhận dọn sạch ${resolvedActs.length} mục lỗi của những bạn hiện đã lấy được link rồi?`)) return;
+
+            try {
+                for (let i = 0; i < resolvedActs.length; i += 400) {
+                    const batch = db.batch();
+                    resolvedActs.slice(i, i + 400).forEach(act => {
+                        batch.delete(db.collection("activities").doc(act.id));
+                    });
+                    await batch.commit();
+                }
+                const removedSet = new Set(resolvedActs.map(a => a.id));
+                memberActivities = memberActivities.filter(a => !removedSet.has(a.id));
+                updateActivitiesBadgeUI();
+                renderAdminPendingLinkReviews();
+                playPaletteTingSound();
+                alert(`✓ Đã dọn sạch ${resolvedActs.length} mục đã lấy được link!`);
+            } catch (err) {
+                alert("Lỗi khi dọn danh sách: " + (err?.message || ""));
             }
         }
 
@@ -8385,7 +8471,7 @@
 
                 await markUserHelpUsedForChar(currentUser.username, targetChar.id);
 
-                logMemberActivity("Gửi SOS duyệt link 🆘", `Nhân vật: ${targetChar.name} (${modeLbl})`, "fail", {
+                logMemberActivity("Gửi SOS duyệt link 🆘", `Nhân vật: ${targetChar.name} (${modeLbl})`, "sos", {
                     accountKey: getCurrentUserKey(),
                     unlockedDocId: getCurrentUserUnlockedDocId(),
                     charId: targetChar.id,
@@ -8504,7 +8590,7 @@
                     await markUserHelpUsedForChar(currentUser.username, ctx.charId);
                 }
 
-                logMemberActivity("Bấm Help nhờ duyệt link 🆘", `Nhân vật: ${ctx.charName} (${ctx.modeLabel})`, "fail", {
+                logMemberActivity("Bấm Help nhờ duyệt link 🆘", `Nhân vật: ${ctx.charName} (${ctx.modeLabel})`, "sos", {
                     charId: ctx.charId,
                     charName: ctx.charName,
                     failReason: ctx.failReason
@@ -8606,10 +8692,7 @@
                 alert("Mục này chỉ dành riêng cho Chủ Web (Bibi 0304)!");
                 return;
             }
-            // Nếu đang có đơn SOS duyệt link chờ mà không có báo lỗi web -> tự nhảy qua tab Duyệt để thấy ngay
-            if (pendingManualLinkRequests.length > 0 && pendingSosReports.length === 0) {
-                activeLinkReviewTab = 'help';
-            }
+            activeLinkReviewTab = 'sos';
             updateFreeOpenToggleUI();
             renderAdminPendingLinkReviews();
             const modal = document.getElementById('adminLinkReviewModal');
@@ -8659,25 +8742,23 @@
             const container = document.getElementById('adminPendingLinkList');
             const countEl = document.getElementById('adminPendingLinkCountInModal');
             const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail');
+            const totalSosTabCount = pendingManualLinkRequests.length + pendingSosReports.length;
 
-            if (countEl) countEl.innerText = `${pendingSosReports.length} SOS · ${pendingManualLinkRequests.length} Duyệt`;
+            if (countEl) countEl.innerText = `${pendingManualLinkRequests.length} SOS Duyệt Link · ${pendingSosReports.length} Báo lỗi`;
             if (!container) return;
 
             container.innerHTML = `
-                <div class="grid grid-cols-3 gap-1 p-1 bg-black/40 rounded-2xl border border-white/10 mb-2 sticky top-0 z-10 backdrop-blur-md">
-                    <button type="button" onclick="switchLinkReviewTab('sos')" class="py-1.5 px-1 rounded-xl text-[10.5px] font-extrabold transition ${activeLinkReviewTab === 'sos' ? 'bg-rose-500/35 text-rose-200 border border-rose-300/60 shadow' : 'text-sky-200/70 hover:text-white'}">
-                        🚨 SOS (${pendingSosReports.length})
+                <div class="grid grid-cols-2 gap-1.5 p-1 bg-black/40 rounded-2xl border border-white/10 mb-2 sticky top-0 z-10 backdrop-blur-md">
+                    <button type="button" onclick="switchLinkReviewTab('sos')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition ${activeLinkReviewTab !== 'all_failed' ? 'bg-rose-500/35 text-rose-200 border border-rose-300/60 shadow' : 'text-sky-200/70 hover:text-white'}">
+                        🚨 SOS (${totalSosTabCount})
                     </button>
-                    <button type="button" onclick="switchLinkReviewTab('help')" class="py-1.5 px-1 rounded-xl text-[10.5px] font-extrabold transition ${activeLinkReviewTab === 'help' ? 'bg-amber-500/35 text-amber-200 border border-amber-300/60 shadow' : 'text-sky-200/70 hover:text-white'}">
-                        📸 Duyệt (${pendingManualLinkRequests.length})
-                    </button>
-                    <button type="button" onclick="switchLinkReviewTab('all_failed')" class="py-1.5 px-1 rounded-xl text-[10.5px] font-extrabold transition ${activeLinkReviewTab === 'all_failed' ? 'bg-red-500/35 text-red-200 border border-red-400/60 shadow' : 'text-sky-200/70 hover:text-white'}">
+                    <button type="button" onclick="switchLinkReviewTab('all_failed')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition ${activeLinkReviewTab === 'all_failed' ? 'bg-red-500/35 text-red-200 border border-red-400/60 shadow' : 'text-sky-200/70 hover:text-white'}">
                         ❌ Lỗi (${failedActs.length})
                     </button>
                 </div>
             `;
 
-            if (activeLinkReviewTab === 'sos') {
+            if (activeLinkReviewTab !== 'all_failed') {
                 const todayKey = getLocalDateKey();
                 const todayAlerts = pendingSosReports.filter(r => r.type === 'integrity_alert' && r.dateKey === todayKey);
                 const statusBanner = document.createElement('div');
@@ -8704,81 +8785,172 @@
                 }
                 container.appendChild(statusBanner);
 
-                if (pendingSosReports.length === 0) {
-                    container.innerHTML += `<div class="text-[11px] text-sky-200/50 italic py-5 text-center">Chưa có báo lỗi SOS nào từ người dùng.</div>`;
-                    return;
+                // PHẦN 1 TRONG TAB SOS: YÊU CẦU SOS DUYỆT LINK TỪ USER
+                if (pendingManualLinkRequests.length > 0) {
+                    const sosLinkHeader = document.createElement('div');
+                    sosLinkHeader.className = "flex items-center justify-between gap-2 pt-1 pb-1.5";
+                    sosLinkHeader.innerHTML = `
+                        <span class="text-xs font-black text-amber-300">🆘 SOS Duyệt Link từ User (${pendingManualLinkRequests.length})</span>
+                        <button type="button" onclick="approveAllManualLinkRequests()" class="jelly-btn bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-[10.5px] py-1 px-2.5 rounded-xl shadow active:scale-95 transition">
+                            ⚡ Duyệt tất cả (${pendingManualLinkRequests.length})
+                        </button>
+                    `;
+                    container.appendChild(sosLinkHeader);
+
+                    pendingManualLinkRequests.forEach(req => {
+                        const avt = req.avatar || PALETTE_DEFAULT_AVATARS[0];
+                        const imgsHtml = (Array.isArray(req.images) ? req.images : []).map(imgObj => `
+                            <div class="flex flex-col items-center">
+                                <img src="${imgObj.src}" onclick="openLightboxImage(this.src)" title="Chạm để phóng to xem rõ" class="w-24 h-28 object-cover rounded-xl border border-amber-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
+                                <span class="text-[10px] text-sky-200/75 mt-1 font-bold">${cmtEsc(imgObj.label || 'Ảnh gửi')}</span>
+                            </div>
+                        `).join('');
+
+                        const card = document.createElement('div');
+                        card.className = "bg-amber-500/10 border border-amber-300/50 rounded-2xl p-3 space-y-2.5 mb-2";
+                        card.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <img src="${avt}" alt="" class="w-7 h-7 rounded-full object-cover border border-pink-300/40 shrink-0">
+                                    <div class="truncate">
+                                        <div class="font-extrabold text-pink-200 truncate">${cmtEsc(req.username)}</div>
+                                        <div class="text-[10px] text-sky-200/60">${cmtEsc(req.charName || 'Nhân vật')} · ${cmtEsc(req.timestamp || '')}</div>
+                                    </div>
+                                </div>
+                                <span class="text-[9.5px] bg-amber-400/25 text-amber-200 border border-amber-300/40 px-2 py-0.5 rounded-full font-black shrink-0">SOS Duyệt Link</span>
+                            </div>
+
+                            <div class="text-[11px] text-amber-200 bg-black/30 border border-amber-300/30 p-2 rounded-xl">
+                                • <b>Nhân vật muốn lấy:</b> ${cmtEsc(req.charName || 'Chưa rõ')}<br>
+                                • <b>Ghi chú / Lý do:</b> <span class="text-pink-300 font-bold">${cmtEsc(req.feedbackCharName || req.failReason || 'Xem trong ảnh')}</span>
+                            </div>
+
+                            ${imgsHtml ? `<div class="flex flex-wrap gap-2.5 justify-center bg-black/30 p-2.5 rounded-xl border border-white/10">${imgsHtml}</div>` : '<div class="text-[11px] text-sky-200/50 italic text-center">Không có ảnh đính kèm</div>'}
+
+                            <div class="flex items-center gap-2 pt-1">
+                                <button type="button" onclick="approveManualLinkRequest('${req.id}')" class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-2 rounded-xl text-xs active:scale-95 transition shadow">
+                                    ✓ Duyệt & Mở Link Cho User
+                                </button>
+                                <button type="button" onclick="rejectManualLinkRequest('${req.id}')" class="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 border border-red-400/30 font-bold text-xs active:scale-95 transition" title="Từ chối">
+                                    Từ chối
+                                </button>
+                            </div>
+                        `;
+                        container.appendChild(card);
+                    });
                 }
 
-                const sosAllBar = document.createElement('div');
-                sosAllBar.className = "mb-2";
-                sosAllBar.innerHTML = `
-                    <button type="button" onclick="markAllSosReportsRead()" class="jelly-btn w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-xs py-2 px-3 rounded-xl shadow active:scale-95 transition flex items-center justify-center gap-1.5">
-                        <span>⚡ Đã xem & Duyệt tất cả SOS (${pendingSosReports.length})</span>
-                    </button>
-                `;
-                container.appendChild(sosAllBar);
-
-                pendingSosReports.forEach(rep => {
-                    const isAuto = (rep.type === 'integrity_alert');
-                    const imgsHtml = (Array.isArray(rep.images) ? rep.images : []).map(src => `
-                        <img src="${src}" onclick="openLightboxImage(this.src)" class="w-20 h-24 object-cover rounded-xl border border-amber-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
-                    `).join('');
-                    const card = document.createElement('div');
-                    card.className = isAuto
-                        ? "bg-red-500/10 border border-red-400/45 rounded-2xl p-3 space-y-2"
-                        : "bg-white/5 border border-amber-300/40 rounded-2xl p-3 space-y-2";
-                    card.innerHTML = `
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <img src="${rep.avatar || PALETTE_DEFAULT_AVATARS[0]}" class="w-7 h-7 rounded-full object-cover border border-pink-300/40 shrink-0">
-                                <div class="truncate">
-                                    <div class="font-extrabold ${isAuto ? 'text-red-300' : 'text-amber-200'} truncate">${cmtEsc(rep.username)}</div>
-                                    <div class="text-[10px] text-sky-200/60">${isAuto ? 'Rà soát tự động' : 'User báo lỗi web'} · ${cmtEsc(rep.timestamp || '')}</div>
-                                </div>
-                            </div>
-                            <button type="button" onclick="deleteSosReportItem('${rep.id}')" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-emerald-200 text-[10px] font-bold shrink-0">✓ Đã xem</button>
-                        </div>
-                        <p class="text-[11px] text-sky-100/90 bg-black/35 p-2 rounded-xl border border-white/10 leading-relaxed whitespace-pre-line">${cmtEsc(rep.message || '')}</p>
-                        ${imgsHtml ? `<div class="flex flex-wrap gap-2 pt-1">${imgsHtml}</div>` : ''}
+                // PHẦN 2 TRONG TAB SOS: BÁO LỖI WEB / CẢNH BÁO TỰ ĐỘNG
+                if (pendingSosReports.length > 0) {
+                    const sosBugHeader = document.createElement('div');
+                    sosBugHeader.className = "flex items-center justify-between gap-2 pt-2 pb-1";
+                    sosBugHeader.innerHTML = `
+                        <span class="text-xs font-black text-rose-300">🚨 Báo lỗi web (${pendingSosReports.length})</span>
+                        <button type="button" onclick="markAllSosReportsRead()" class="jelly-btn bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-[10.5px] py-1 px-2.5 rounded-xl shadow active:scale-95 transition">
+                            ⚡ Đã xem tất cả (${pendingSosReports.length})
+                        </button>
                     `;
-                    container.appendChild(card);
-                });
+                    container.appendChild(sosBugHeader);
+
+                    pendingSosReports.forEach(rep => {
+                        const isAuto = (rep.type === 'integrity_alert');
+                        const imgsHtml = (Array.isArray(rep.images) ? rep.images : []).map(src => `
+                            <img src="${src}" onclick="openLightboxImage(this.src)" class="w-20 h-24 object-cover rounded-xl border border-amber-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
+                        `).join('');
+                        const card = document.createElement('div');
+                        card.className = isAuto
+                            ? "bg-red-500/10 border border-red-400/45 rounded-2xl p-3 space-y-2 mb-2"
+                            : "bg-white/5 border border-amber-300/40 rounded-2xl p-3 space-y-2 mb-2";
+                        card.innerHTML = `
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <img src="${rep.avatar || PALETTE_DEFAULT_AVATARS[0]}" class="w-7 h-7 rounded-full object-cover border border-pink-300/40 shrink-0">
+                                    <div class="truncate">
+                                        <div class="font-extrabold ${isAuto ? 'text-red-300' : 'text-amber-200'} truncate">${cmtEsc(rep.username)}</div>
+                                        <div class="text-[10px] text-sky-200/60">${isAuto ? 'Rà soát tự động' : 'User báo lỗi web'} · ${cmtEsc(rep.timestamp || '')}</div>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="deleteSosReportItem('${rep.id}')" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-emerald-200 text-[10px] font-bold shrink-0">✓ Đã xem</button>
+                            </div>
+                            <p class="text-[11px] text-sky-100/90 bg-black/35 p-2 rounded-xl border border-white/10 leading-relaxed whitespace-pre-line">${cmtEsc(rep.message || '')}</p>
+                            ${imgsHtml ? `<div class="flex flex-wrap gap-2 pt-1">${imgsHtml}</div>` : ''}
+                        `;
+                        container.appendChild(card);
+                    });
+                }
+
+                if (pendingManualLinkRequests.length === 0 && pendingSosReports.length === 0) {
+                    const emptyEl = document.createElement('div');
+                    emptyEl.className = "text-[11px] text-sky-200/50 italic py-5 text-center";
+                    emptyEl.innerText = "Hiện chưa có yêu cầu SOS duyệt link hay báo lỗi nào từ người dùng.";
+                    container.appendChild(emptyEl);
+                }
                 return;
             }
 
             if (activeLinkReviewTab === 'all_failed') {
                 if (failedActs.length === 0) {
-                    container.innerHTML += `<div class="text-[11px] text-sky-200/50 italic py-6 text-center">Chưa có ảnh nào bị từ chối kèm hình chụp.</div>`;
+                    container.innerHTML += `<div class="text-[11px] text-sky-200/50 italic py-6 text-center">Chưa có ảnh nào bị AI từ chối.</div>`;
                     return;
                 }
 
+                const enrichedFails = failedActs.map(act => {
+                    const resolvedCid = resolveCharIdForFailItem(act.charId, act.charName);
+                    const hasLinkNow = hasUserUnlockedCharNow(act.username, resolvedCid, act.accountKey, act.unlockedDocId, act.charName);
+                    return { act, resolvedCid, hasLinkNow };
+                });
+
+                const unopenedList = enrichedFails.filter(x => !x.hasLinkNow && x.resolvedCid);
+                const alreadyGotList = enrichedFails.filter(x => x.hasLinkNow);
+
                 const failAllBar = document.createElement('div');
-                failAllBar.className = "mb-2";
+                failAllBar.className = "mb-2 space-y-1.5";
                 failAllBar.innerHTML = `
-                    <button type="button" onclick="approveAllFailedProofLinks()" class="jelly-btn w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-xs py-2 px-3 rounded-xl shadow active:scale-95 transition flex items-center justify-center gap-1.5">
-                        <span>⚡ Duyệt mở tất cả link lỗi (${failedActs.length} mục)</span>
-                    </button>
+                    <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-extrabold">
+                        <div class="bg-amber-500/15 border border-amber-300/40 text-amber-200 px-2.5 py-1.5 rounded-xl text-center">
+                            🔒 Chưa lấy được link: <b class="text-white">${unopenedList.length}</b>
+                        </div>
+                        <div class="bg-emerald-500/15 border border-emerald-300/40 text-emerald-200 px-2.5 py-1.5 rounded-xl text-center">
+                            🔓 Đã lấy được link: <b class="text-white">${alreadyGotList.length}</b>
+                        </div>
+                    </div>
+                    ${unopenedList.length > 0 ? `
+                        <button type="button" onclick="approveAllFailedProofLinks()" class="jelly-btn w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-xs py-2 px-3 rounded-xl shadow active:scale-95 transition flex items-center justify-center gap-1.5">
+                            <span>⚡ Duyệt mở tất cả chưa có link (${unopenedList.length} mục)</span>
+                        </button>
+                    ` : ''}
+                    ${alreadyGotList.length > 0 ? `
+                        <button type="button" onclick="clearAlreadyUnlockedFailedActs()" class="w-full bg-white/10 hover:bg-white/20 border border-emerald-300/35 text-emerald-200 font-bold text-[11px] py-1.5 px-3 rounded-xl active:scale-95 transition">
+                            🧹 Dọn sạch ${alreadyGotList.length} mục đã lấy được link
+                        </button>
+                    ` : ''}
                 `;
                 container.appendChild(failAllBar);
 
-                failedActs.forEach(act => {
+                enrichedFails.forEach(({ act, resolvedCid, hasLinkNow }) => {
                     const avt = act.avatar || PALETTE_DEFAULT_AVATARS[0];
                     const imgsHtml = (Array.isArray(act.images) ? act.images : []).map(imgObj => `
                         <div class="flex flex-col items-center">
                             <img src="${imgObj.src}" onclick="openLightboxImage(this.src)" title="Chạm để phóng to xem rõ" class="w-24 h-28 object-cover rounded-xl border border-red-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
-                            <span class="text-[10px] text-sky-200/75 mt-1 font-bold">${imgObj.label || 'Ảnh gửi'}</span>
+                            <span class="text-[10px] text-sky-200/75 mt-1 font-bold">${cmtEsc(imgObj.label || 'Ảnh gửi')}</span>
                         </div>
                     `).join('');
                     const encU = encodeURIComponent(act.username || '').replace(/'/g, '%27');
-                    const encC = encodeURIComponent(act.charId || '').replace(/'/g, '%27');
+                    const encC = encodeURIComponent(resolvedCid || '').replace(/'/g, '%27');
                     const encM = encodeURIComponent(act.proofMode || '').replace(/'/g, '%27');
                     const encK = encodeURIComponent(act.accountKey || '').replace(/'/g, '%27');
                     const encUnl = encodeURIComponent(act.unlockedDocId || '').replace(/'/g, '%27');
 
+                    const statusBadgeHtml = hasLinkNow
+                        ? `<span class="text-[9.5px] bg-emerald-500/25 text-emerald-200 border border-emerald-300/50 px-2 py-0.5 rounded-full font-black shrink-0">🔓 Đã lấy được link</span>`
+                        : `<span class="text-[9.5px] bg-amber-500/25 text-amber-200 border border-amber-300/50 px-2 py-0.5 rounded-full font-black shrink-0">🔒 Chưa lấy được link</span>`;
+
                     const card = document.createElement('div');
-                    card.className = "bg-red-500/10 border border-red-400/35 rounded-2xl p-3 space-y-2.5";
+                    card.className = hasLinkNow
+                        ? "bg-emerald-500/10 border border-emerald-300/40 rounded-2xl p-3 space-y-2.5"
+                        : "bg-red-500/10 border border-red-400/35 rounded-2xl p-3 space-y-2.5";
                     card.innerHTML = `
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2 min-w-0">
                                 <img src="${avt}" alt="" class="w-7 h-7 rounded-full object-cover border border-pink-300/40 shrink-0">
                                 <div class="truncate">
@@ -8786,16 +8958,29 @@
                                     <div class="text-[10px] text-sky-200/60">${cmtEsc(act.charName || 'Nhân vật')} · ${formatCommentTime(act)}</div>
                                 </div>
                             </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${statusBadgeHtml}
+                                <button type="button" onclick="deleteSingleFailedActItem('${act.id}')" class="w-6 h-6 rounded-full bg-white/10 hover:bg-red-500/50 text-sky-200 hover:text-white text-[10px] font-black flex items-center justify-center transition" title="Xóa mục lỗi này">✕</button>
+                            </div>
                         </div>
                         <div class="text-[11px] text-red-200 bg-black/30 border border-red-400/25 p-2 rounded-xl">
                             <b>Lý do:</b> ${cmtEsc(act.failReason || act.details || 'Không rõ')}
                         </div>
                         ${imgsHtml ? `<div class="flex flex-wrap gap-2.5 justify-center bg-black/30 p-2.5 rounded-xl border border-white/10">${imgsHtml}</div>` : ''}
-                        ${act.charId ? `
-                            <button type="button" onclick="ownerQuickApproveFromFail(decodeURIComponent('${encU}'), decodeURIComponent('${encC}'), decodeURIComponent('${encM}'), decodeURIComponent('${encK}'), decodeURIComponent('${encUnl}'))" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-2 rounded-xl text-xs active:scale-95 transition shadow">
-                                ✓ Duyệt & Mở Link Cho ${cmtEsc(act.username)}
-                            </button>
-                        ` : ''}
+                        ${resolvedCid ? (
+                            hasLinkNow
+                                ? `<div class="flex items-center gap-2">
+                                        <div class="flex-1 bg-emerald-500/15 border border-emerald-300/40 text-emerald-200 font-bold py-1.5 px-2.5 rounded-xl text-[11px] text-center">
+                                            ✓ Hiện tại ${cmtEsc(act.username)} đã lấy được link rồi
+                                        </div>
+                                        <button type="button" onclick="deleteSingleFailedActItem('${act.id}')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-sky-100 font-bold text-[11px] active:scale-95 transition shrink-0">
+                                            Dọn
+                                        </button>
+                                   </div>`
+                                : `<button type="button" onclick="ownerQuickApproveFromFail(decodeURIComponent('${encU}'), decodeURIComponent('${encC}'), decodeURIComponent('${encM}'), decodeURIComponent('${encK}'), decodeURIComponent('${encUnl}'))" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-2 rounded-xl text-xs active:scale-95 transition shadow">
+                                        ✓ Duyệt & Mở Link Cho ${cmtEsc(act.username)}
+                                   </button>`
+                        ) : ''}
                     `;
                     container.appendChild(card);
                 });
@@ -9570,6 +9755,7 @@
 
         // Tự động nhận diện phân loại của từng hoạt động
         function getActivityCategory(act) {
+            if (act.actType === 'sos' || (act.title || '').toLowerCase().includes('gửi sos duyệt link') || (act.title || '').toLowerCase().includes('bấm help')) return 'other';
             if (act.actType === 'fail') return 'fail';
             if (act.actType === 'link') return 'link';
             if (act.actType === 'comment') return 'comment';
@@ -10158,8 +10344,11 @@
                             borderClass = 'border-amber-300/30 bg-amber-500/10';
                         }
                     } else if (cat === 'fail') {
-                        badgeHtml = '<span class="text-[9px] bg-red-500/25 text-red-300 border border-red-400/40 px-1.5 py-0.2 rounded-full font-bold shrink-0">❌ Thất Bại</span>';
-                        borderClass = 'border-red-400/35 bg-red-500/10';
+                        const gotLinkInAct = hasUserUnlockedCharNow(act.username, act.charId, act.accountKey, act.unlockedDocId, act.charName);
+                        badgeHtml = gotLinkInAct
+                            ? '<span class="text-[9px] bg-red-500/25 text-red-300 border border-red-400/40 px-1.5 py-0.2 rounded-full font-bold shrink-0">❌ Thất Bại</span><span class="text-[9px] bg-emerald-500/25 text-emerald-200 border border-emerald-300/45 px-1.5 py-0.2 rounded-full font-bold shrink-0">🔓 Đã lấy link</span>'
+                            : '<span class="text-[9px] bg-red-500/25 text-red-300 border border-red-400/40 px-1.5 py-0.2 rounded-full font-bold shrink-0">❌ Thất Bại</span><span class="text-[9px] bg-amber-500/25 text-amber-200 border border-amber-300/45 px-1.5 py-0.2 rounded-full font-bold shrink-0">🔒 Chưa lấy link</span>';
+                        borderClass = gotLinkInAct ? 'border-emerald-300/35 bg-emerald-500/10' : 'border-red-400/35 bg-red-500/10';
                     }
 
                     const targetChar = findCharForActivity(act);
@@ -17173,27 +17362,31 @@
             }
         }
 
-        // 5. DUYỆT MỞ KHÓA TẤT CẢ LINK TRONG TAB LỖI
+        // 5. DUYỆT MỞ KHÓA TẤT CẢ LINK CHƯA MỞ TRONG TAB LỖI
         async function approveAllFailedProofLinks() {
             if (!checkIsOwnerAccount()) return;
-            const failedActs = memberActivities.filter(a => getActivityCategory(a) === 'fail' && a.username && a.charId);
+            const failedActs = memberActivities.filter(a => {
+                const cid = resolveCharIdForFailItem(a.charId, a.charName);
+                return getActivityCategory(a) === 'fail' && a.username && cid && !hasUserUnlockedCharNow(a.username, cid, a.accountKey, a.unlockedDocId, a.charName);
+            });
             if (failedActs.length === 0) {
-                alert("Hiện không có mục lỗi nào có thông tin nhân vật để duyệt!");
+                alert("Tất cả các bạn bị lỗi đều đã lấy được link rồi! Bạn có thể bấm nút '🧹 Dọn sạch' để dọn bảng nhé.");
                 return;
             }
 
             const uniquePairs = new Map();
             failedActs.forEach(act => {
                 const uName = act.username;
+                const cid = resolveCharIdForFailItem(act.charId, act.charName);
                 const resolvedKey = act.accountKey || getUserStorageKey(uName) || uName.toLowerCase();
-                const pairKey = `${resolvedKey}|${act.charId}`;
+                const pairKey = `${resolvedKey}|${cid}`;
                 if (!uniquePairs.has(pairKey)) {
                     uniquePairs.set(pairKey, {
                         username: uName,
                         resolvedKey,
                         unlockedDocId: act.unlockedDocId || getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || uName,
-                        charId: act.charId,
-                        charName: act.charName || (characters.find(c => c.id === act.charId)?.name) || "Nhân vật"
+                        charId: cid,
+                        charName: act.charName || (characters.find(c => c.id === cid)?.name) || "Nhân vật"
                     });
                 }
             });
