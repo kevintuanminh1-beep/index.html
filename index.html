@@ -817,9 +817,7 @@
                 <span id="adminPendingLinkCount">0</span>
             </button>
 
-            <button id="ownerMaintenanceBtn" type="button" onclick="toggleMaintenanceMode()" class="hidden h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-emerald-400/70 bg-emerald-500/20 text-emerald-200 text-xs font-bold inline-flex items-center gap-1 shadow shrink-0 active:scale-95 transition" title="Bấm để chặn / mở cửa cho khách (Phòng Nghỉ Sắc Màu)">🟢 Mở</button>
-
-            <button id="ownerMaintenanceBtn" type="button" onclick="toggleMaintenanceMode()" class="hidden h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-emerald-400/70 bg-emerald-500/20 text-emerald-200 text-xs font-bold inline-flex items-center gap-1 shadow shrink-0 active:scale-95 transition" title="Bấm để chặn / mở cửa cho khách (Phòng Nghỉ Sắc Màu)">🟢 Mở</button>
+            <button id="ownerMaintenanceBtn" type="button" onclick="toggleMaintenanceMode()" class="hidden h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-emerald-400/70 bg-emerald-500/20 text-emerald-200 text-xs font-bold items-center gap-1 shadow shrink-0 active:scale-95 transition" title="Bấm để chặn / mở cửa cho khách (Phòng Nghỉ Sắc Màu)">🟢 Mở</button>
         </div>
 
         <!-- TÊN NGƯỜI DÙNG Ở GIỮA (CO GIÃN TỰ NHIÊN, KHÔNG BAO GIỜ BỊ ĐÈ CHỒNG) -->
@@ -6621,8 +6619,8 @@
                         <div class="flex items-center gap-2 min-w-0">
                             <img src="${avt}" alt="" class="w-7 h-7 rounded-full object-cover border border-pink-300/40 shrink-0">
                             <div class="truncate">
-                                <div class="font-extrabold text-pink-200 truncate">${req.author}</div>
-                                <div class="text-[10px] text-sky-200/60">${req.charName || 'Nhân vật'} · ${req.timestamp || ''}</div>
+                                <div class="font-extrabold text-pink-200 truncate">${cmtEsc(req.author)}</div>
+                                <div class="text-[10px] text-sky-200/60">${cmtEsc(req.charName || 'Nhân vật')} · ${cmtEsc(req.timestamp || '')}</div>
                             </div>
                         </div>
                         <span class="text-[10px] bg-purple-500/30 text-purple-200 border border-purple-300/40 px-2 py-0.5 rounded-full font-bold shrink-0">
@@ -6631,7 +6629,7 @@
                     </div>
 
                     <p class="text-[11px] text-sky-100/80 line-clamp-2 italic bg-black/30 p-2 rounded-xl border border-white/5">
-                        "${textSnippet}"
+                        "${cmtEsc(textSnippet)}"
                     </p>
 
                     <div class="flex items-center gap-2 pt-1">
@@ -6791,7 +6789,8 @@
             const req = pendingPencilRequests.find(r => r.id === reqId);
             if (!confirm(`Bạn chắc chắn cấp 5 Bút Chì Màu cho "${targetUsername}" chứ?`)) return;
             const requestRef = db.collection("pencil_requests").doc(reqId);
-            const pencilRef = db.collection("pencils").doc(targetUsername.toLowerCase());
+            const targetKey = req?.accountKey || getUserStorageKey(targetUsername) || targetUsername.toLowerCase();
+            const pencilRef = db.collection("pencils").doc(targetKey);
             try {
                 const reqSnap = await requestRef.get();
                 if (!reqSnap.exists) {
@@ -6826,8 +6825,8 @@
 
                 await Promise.all(batchPromises);
 
-                userPencilsData[targetUsername.toLowerCase()] = {
-                    ...(userPencilsData[targetUsername.toLowerCase()] || {}),
+                userPencilsData[targetKey] = {
+                    ...(userPencilsData[targetKey] || {}),
                     count: nextCount
                 };
                 updatePencilUI();
@@ -6916,6 +6915,7 @@
             const btn = document.getElementById('ownerMaintenanceBtn');
             if (btn) {
                 btn.classList.toggle('hidden', !isOwner);
+                btn.classList.toggle('inline-flex', isOwner);
                 const on = !!window.maintenanceMode;
                 btn.textContent = on ? '🔴 Đang chặn' : '🟢 Mở';
                 btn.className = btn.className
@@ -7279,19 +7279,30 @@
                     return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + d.toLocaleDateString('vi-VN');
                 };
 
+                const cutoff1Am = getTodaySixHourCutoffMs();
                 const toAdd = [];
                 actsList.forEach(act => {
                     if (!act || !act.id) return;
                     const cat = getActivityCategory(act);
                     const u = act.username || '';
                     if (isOwnerUsername(u)) return;
-                    if (haveActs.has(act.id)) return;
+                    if (haveActs.has(act.id) || dismissed.has(`act:${act.id}`)) return;
 
                     const ts = Number(act.createdAt) || Date.now();
+                    if (ts < cutoff1Am) return; // Cấm đồng bộ lại tin cũ trước 1h sáng hôm nay
 
+                    const uLow = u.toLowerCase();
+                    const cNameLow = (act.charName || '').toLowerCase();
                     const alreadyHasNotif = [...currentLogs, ...toAdd].some(x => {
                         if (x.activityId && x.activityId === act.id) return true;
                         if (x.id === `act-live-${act.id}` || x.id === `act-fail-${act.id}`) return true;
+                        const xTs = Number(x.createdAt) || 0;
+                        if (Math.abs(xTs - ts) < 30000) {
+                            const xText = `${x.title || ''} ${x.body || ''}`.toLowerCase();
+                            if (uLow && xText.includes(uLow) && (!cNameLow || xText.includes(cNameLow))) {
+                                return true;
+                            }
+                        }
                         return false;
                     });
                     if (alreadyHasNotif) return;
@@ -7520,7 +7531,6 @@
             const navBadge = document.getElementById('navUnreadNotifyBadge');
             const ownerLogs = userNotificationLogs[OWNER_USER.toLowerCase()] || [];
             const unreadLogsCount = isOwner ? ownerLogs.filter(item => (Number(item.createdAt) || 0) > ownerAckNotifTs).length : 0;
-            const totalBellCount = Math.max(ownerUnreadActivitiesCount, unreadLogsCount);
 
             if (actBadge) {
                 if (isOwner && ownerUnreadActivitiesCount > 0) {
@@ -7531,8 +7541,8 @@
                 }
             }
             if (navBadge) {
-                if (isOwner && totalBellCount > 0) {
-                    navBadge.innerText = `🔔${totalBellCount}`;
+                if (isOwner && unreadLogsCount > 0) {
+                    navBadge.innerText = `🔔${unreadLogsCount}`;
                     navBadge.classList.remove('hidden');
                 } else {
                     navBadge.classList.add('hidden');
@@ -7652,7 +7662,7 @@
 
             const handleActivitiesSnapshot = (snapshot) => {
                 const prevIds = knownOwnerActivityIds;
-                const cutoffMs = Date.now() - (12 * 3600 * 1000);
+                const cutoffMs = getTodaySixHourCutoffMs();
                 const fresh = [];
                 const seenKeys = new Set();
                 snapshot.forEach(doc => {
@@ -7767,9 +7777,9 @@
                 }
             };
 
-            // Chỉ lắng nghe các hoạt động trong 12 tiếng đổ lại gần nhất trên Server (nhanh tức thì, không tải 16.000 tin cũ)
-            const actCutoff12h = Date.now() - (12 * 3600 * 1000);
-            db.collection("activities").where("createdAt", ">=", actCutoff12h).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
+            // Chỉ lắng nghe các hoạt động từ 1h sáng hôm nay đến hiện tại trên Server (nhanh tức thì, không tải tin cũ)
+            const actCutoff1Am = getTodaySixHourCutoffMs();
+            db.collection("activities").where("createdAt", ">=", actCutoff1Am).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
                 handleActivitiesSnapshot(snapshot);
             }, (err) => {
                 console.warn("Lỗi listener activities 12h:", err);
@@ -8184,8 +8194,8 @@
                         <button type="button" onclick="setOwnerNotifyFilter('fail')" class="flex-1 py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition ${ownerNotifyFilter === 'fail' ? 'bg-red-500/40 text-white border border-red-300/60 shadow' : 'bg-white/5 text-red-200/80 border border-white/10 hover:bg-white/10'}">
                             ❌ Lỗi (${failCount})
                         </button>
-                        <button type="button" onclick="syncRecentSixHourActivities(false, true); retroactiveSyncAllPastLinksAndHearts(true);" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/50 text-emerald-100 active:scale-95 transition shadow">
-                            🔄 Quét & Hồi full thông báo từ 1h sáng + Đồng bộ Tim/Link quá khứ
+                        <button type="button" onclick="retroactiveSyncAllPastLinksAndHearts(true);" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/45 text-pink-100 active:scale-95 transition shadow">
+                            💖 Đồng bộ Tim/Link quá khứ
                         </button>
                     `;
                 } else {
@@ -8305,13 +8315,13 @@
                     : "bg-white/5 border border-white/10 p-2.5 rounded-xl text-xs space-y-1";
                 el.innerHTML = `
                     <div class="flex items-center justify-between gap-2">
-                        <span class="font-extrabold ${isFail ? 'text-red-300' : 'text-pink-300'} truncate">${item.title}</span>
+                        <span class="font-extrabold ${isFail ? 'text-red-300' : 'text-pink-300'} truncate">${cmtEsc(item.title)}</span>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <span class="text-[10px] text-sky-200/50">${item.time}</span>
+                            <span class="text-[10px] text-sky-200/50">${cmtEsc(item.time)}</span>
                             <button type="button" onclick="deleteSingleUserNotification(decodeURIComponent('${ntfKeyEnc}'))" class="w-4 h-4 rounded-full bg-white/10 hover:bg-red-500/50 text-sky-200 hover:text-white text-[9px] font-black flex items-center justify-center transition" title="Xóa thông báo này">✕</button>
                         </div>
                     </div>
-                    <p class="text-sky-100/90 leading-relaxed text-[11px]">${item.body}</p>
+                    <p class="text-sky-100/90 leading-relaxed text-[11px]">${cmtEsc(item.body)}</p>
                     ${imagesHtml}
                     ${quickApproveHtml}
                 `;
@@ -10002,9 +10012,14 @@
             }, 900);
         }
 
-        // Khóa cứng đúng chuẩn 12 tiếng đổ lại gần nhất (không bị lố sang ngày hôm qua/hôm kia)
+        // Khóa cứng mốc 01:00 sáng hôm nay (nếu đang 00:00–00:59 thì lấy 01:00 sáng hôm qua)
         function getTodaySixHourCutoffMs() {
-            return Date.now() - (12 * 3600 * 1000);
+            const now = new Date();
+            const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 1, 0, 0, 0);
+            if (now.getTime() < cutoff.getTime()) {
+                cutoff.setDate(cutoff.getDate() - 1);
+            }
+            return cutoff.getTime();
         }
 
         function isCharAlreadyApprovedForUser(username, charId, failTs = 0) {
@@ -10037,8 +10052,8 @@
             if (!checkIsOwnerAccount()) return;
             const ownerKey = OWNER_USER.toLowerCase();
             const notifRef = db.collection("notifications").doc(ownerKey);
-            // Khóa đúng boong 12 tiếng gần nhất
-            const cutoffMs = Date.now() - (12 * 3600 * 1000);
+            // CHỈ hồi thông báo từ 01:00 sáng hôm nay đến hiện tại (cấm hồi tin cũ hơn)
+            const cutoffMs = getTodaySixHourCutoffMs();
 
             try {
                 let snap;
@@ -10052,6 +10067,17 @@
                 const existingActIds = new Set(currentLogs.map(x => x.activityId).filter(Boolean));
                 const existingReqIds = new Set(currentLogs.map(x => x.sourceReqId).filter(Boolean));
                 const existingBodyKeys = new Set(currentLogs.map(x => `${x.title || ''}|${x.body || ''}`));
+                const hasSimilarRecentLog = (uName, ts, charName = '') => {
+                    const uLow = String(uName || '').trim().toLowerCase();
+                    const cLow = String(charName || '').trim().toLowerCase();
+                    if (!uLow) return false;
+                    return currentLogs.some(x => {
+                        const xTs = Number(x.createdAt) || 0;
+                        if (Math.abs(xTs - ts) >= 30000) return false;
+                        const xText = `${x.title || ''} ${x.body || ''}`.toLowerCase();
+                        return xText.includes(uLow) && (!cLow || xText.includes(cLow));
+                    });
+                };
 
                 const formatTs = (ms, fallbackStr = '') => {
                     if (fallbackStr) return fallbackStr;
@@ -10173,6 +10199,7 @@
 
                     const id = `restored-6h-${act.id}`;
                     if (dismissed.has(id) || dismissed.has(`act:${act.id}`) || existingIds.has(id) || existingActIds.has(act.id)) return;
+                    if (hasSimilarRecentLog(actUser, actTs, act.charName || '')) return;
 
                     const title = cat === 'link'
                         ? `🔓 ${act.title || 'Mở khóa link'}`
@@ -10190,20 +10217,16 @@
                 });
 
                 if (candidates.length === 0) {
-                    if (forceRestoreOnce && (memberActivities || []).length > 0) {
-                        try { localStorage.setItem('palette_owner_force_restore_12h_v3', 'done'); } catch (_) {}
-                    }
                     return;
                 }
 
-                // Chỉ giữ lại những thông báo trong vòng 12 tiếng đổ lại gần nhất (Lọc bỏ tin cũ hơn 12 tiếng)
-                const mergedAll = [...currentLogs, ...candidates];
-                const strictlyIn12hLogs = mergedAll.filter(x => getExactItemTimestampMs(x) >= cutoffMs);
+                // Chỉ hồi các ứng viên từ 01:00 sáng hôm nay trở lại đây, gộp cùng danh sách hiện có & xếp mới nhất lên đầu
+                const safeCandidates = candidates.filter(x => getExactItemTimestampMs(x) >= cutoffMs);
+                if (safeCandidates.length === 0) return;
+                const mergedAll = [...safeCandidates, ...currentLogs];
+                mergedAll.sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
 
-                // Sắp xếp MỚI NHẤT VỪA XẢY RA LUÔN NẰM Ở TRÊN ĐẦU
-                strictlyIn12hLogs.sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
-
-                const nextLogs = trimLogsOnlyAtFirestoreByteCap(strictlyIn12hLogs);
+                const nextLogs = trimLogsOnlyAtFirestoreByteCap(mergedAll);
 
                 await notifRef.set({ logs: nextLogs }, { merge: true });
                 userNotificationLogs[ownerKey] = nextLogs;
@@ -10215,8 +10238,9 @@
             }
         }
 
-        let _oneTime12hStarted = false;
         (function runOneTime12hRecoveryOnce() {
+            const flagKey = 'palette_owner_auto_recover_once_v10';
+            if (localStorage.getItem(flagKey) === 'done') return;
             let tries = 0;
             const timer = setInterval(async () => {
                 tries++;
@@ -10224,17 +10248,27 @@
                 if (typeof db === 'undefined' || !checkIsOwnerAccount()) return;
                 clearInterval(timer);
 
-                await syncRecentSixHourActivities(true, true);
+                try {
+                    const stateSnap = await db.collection("settings").doc("owner_notify_state").get();
+                    if (stateSnap.exists && stateSnap.data()?.autoRecoverOnceV10 === true) {
+                        localStorage.setItem(flagKey, 'done');
+                        return;
+                    }
+                    // Chỉ tự động hồi đúng 1 lần duy nhất từ 01:00 sáng hôm nay đến hiện tại
+                    await syncRecentSixHourActivities(true, false);
+                    localStorage.setItem(flagKey, 'done');
+                    await db.collection("settings").doc("owner_notify_state").set({ autoRecoverOnceV10: true }, { merge: true }).catch(() => {});
+                } catch (_) {}
             }, 1500);
         })();
 
         let _livePollBusy = false;
         let _livePollErrShown = false;
         async function ownerLivePollNewActivities() {
-            if (_livePollBusy || typeof db === 'undefined' || !checkIsOwnerAccount()) return;
+            if (_livePollBusy || document.hidden || typeof db === 'undefined' || !checkIsOwnerAccount()) return;
             _livePollBusy = true;
             try {
-                const cutoff12h = Date.now() - (12 * 3600 * 1000);
+                const cutoff12h = getTodaySixHourCutoffMs();
                 // Chỉ lấy thành viên đăng ký mới trong 12h từ server (không tải 2.000 users mỗi 20 giây)
                 db.collection("users").where("createdAt", ">=", cutoff12h).get({ source: 'server' }).then(uSnap => {
                     let changedUser = false;
@@ -10274,6 +10308,9 @@
                 });
                 if (fresh.length === 0) return;
 
+                if (knownOwnerActivityIds) {
+                    fresh.forEach(a => knownOwnerActivityIds.add(a.id));
+                }
                 memberActivities = [...fresh, ...(memberActivities || [])]
                     .filter(a => getExactItemTimestampMs(a) >= cutoff12h)
                     .sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
@@ -10656,8 +10693,8 @@
         }
 
        function getTrackedActivitiesSinceBaseline() {
-            // Khóa cứng: CHỈ LẤY ĐÚNG TRONG VÒNG 12 TIẾNG GẦN NHẤT ĐỔ LẠI
-            const cutoffMs = Date.now() - (12 * 3600 * 1000);
+            // Khóa cứng: CHỈ LẤY TỪ 01:00 SÁNG HÔM NAY ĐẾN HIỆN TẠI
+            const cutoffMs = getTodaySixHourCutoffMs();
             const seenIds = new Set();
             const result = [];
 
@@ -11246,10 +11283,10 @@
         async function syncRecentSixHourActivities(silent = true, forceIgnoreDismissed = false) {
             if (!checkIsOwnerAccount() || isSyncingSixHours) return;
             isSyncingSixHours = true;
-            // CHỈ QUÉT CHÍNH XÁC 12 TIẾNG GẦN NHẤT ĐỔ LẠI TRỰC TIẾP TRÊN SERVER (KHÔNG TẢI 16.000 TIN CŨ)
-            const cutoffMs = Date.now() - (12 * 3600 * 1000);
+            // CHỈ QUÉT TỪ 01:00 SÁNG HÔM NAY ĐẾN HIỆN TẠI TRỰC TIẾP TRÊN SERVER
+            const cutoffMs = getTodaySixHourCutoffMs();
             const refreshBtn = document.querySelector("button[onclick*='syncRecentSixHourActivities']");
-            if (refreshBtn) refreshBtn.innerText = "⏳ Đang quét server (12h)...";
+            if (refreshBtn) refreshBtn.innerText = "⏳ Đang quét từ 1h sáng...";
 
             let serverHitQuota = false;
             let serverErrMsg = '';
@@ -11264,10 +11301,10 @@
             });
 
             try {
-                // 1. Quét song song tất cả các nguồn CHỈ TRONG VÒNG 12 TIẾNG trên Server
+                // 1. Quét song song các nguồn CHỈ TỪ 01:00 SÁNG HÔM NAY trên Server (chỉ quét thêm collection comments khi bấm thủ công)
                 const [actSnap, cmtSnap, sosSnap, manSnap, pingSnap, cmtRewSnap, newUsersSnap, checkinsSnap, proofSnap] = await Promise.all([
                     fetchServerFirst(db.collection("activities").where("createdAt", ">=", cutoffMs)).catch(() => null),
-                    fetchServerFirst(db.collection("comments")).catch(() => null),
+                    silent ? Promise.resolve(null) : fetchServerFirst(db.collection("comments")).catch(() => null),
                     fetchServerFirst(db.collection("sos_bug_reports").where("createdAt", ">=", cutoffMs)).catch(() => null),
                     fetchServerFirst(db.collection("manual_proof_requests").where("createdAt", ">=", cutoffMs)).catch(() => null),
                     fetchServerFirst(db.collection("pencil_requests").where("createdAt", ">=", cutoffMs)).catch(() => null),
@@ -15694,7 +15731,7 @@
                     <div class="font-extrabold text-sm mb-1 text-emerald-300">🎉 Duyệt thành công - Mở link ngay lập tức!</div>
                     <div>Link của "${fastTargetChar.name}" đã được mở khóa thành công!</div>
                     <div class="my-2.5">
-                        <button type="button" onclick="window.open('${fastTargetChar.aiStudioUrl}', '_blank')" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 text-white font-black py-2.5 px-3 rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs active:scale-95 transition cursor-pointer">
+                        <button type="button" onclick="openCharAiLinkAndSave('${fastTargetChar.id}', '${cmtEsc(fastTargetChar.aiStudioUrl)}')" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 text-white font-black py-2.5 px-3 rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs active:scale-95 transition cursor-pointer">
                             <span>🚀 Mở Link Google AI Studio Ngay</span> ➔
                         </button>
                     </div>
@@ -16253,6 +16290,9 @@
             alert(editId ? `Đã cập nhật nhân vật "${name}" thành công!` : `Đã thêm nhân vật "${name}" thành công!`);
 
             if (savedChar) openCharDetail(savedChar);
+            } catch (saveFatalErr) {
+                console.error("Lỗi khi lưu nhân vật:", saveFatalErr);
+                alert("Có lỗi khi xử lý ảnh hoặc lưu nhân vật: " + (saveFatalErr?.message || "Vui lòng thử lại!"));
             } finally {
                 if (saveBtn) {
                     saveBtn.disabled = false;
@@ -16590,7 +16630,8 @@
                         requestRef.set({
                             commentId: newCmt.id,
                             author: username,
-                            avatar: registeredUsers[username.toLowerCase()]?.avatar || "",
+                            accountKey: uKey,
+                            avatar: registeredUsers[uKey]?.avatar || currentUser.avatar || "",
                             charId,
                             charName,
                             text,
@@ -16749,7 +16790,13 @@
                     : comment)
                 : comments.filter(comment => comment.id !== cmtId);
             try {
-                await db.collection("comments").doc(activeChar.id).set({ list: updatedComments });
+                if (targetComment._isSingleDoc && !isReply) {
+                    await db.collection("comments").doc(cmtId).delete().catch(() => {});
+                    if (singleCommentsByChar[activeChar.id]) {
+                        singleCommentsByChar[activeChar.id] = singleCommentsByChar[activeChar.id].filter(c => c.id !== cmtId);
+                    }
+                }
+                await db.collection("comments").doc(activeChar.id).set({ list: updatedComments.filter(c => !c._isSingleDoc) });
                 charComments[activeChar.id] = updatedComments;
                 renderComments();
             } catch (error) {
@@ -18028,7 +18075,7 @@
             try {
                 for (const req of [...pendingPencilRequests]) {
                     const reqRef = db.collection("pencil_requests").doc(req.id);
-                    const uKey = (req.author || "").toLowerCase();
+                    const uKey = req.accountKey || getUserStorageKey(req.author) || (req.author || "").toLowerCase();
                     const pencilRef = db.collection("pencils").doc(uKey);
 
                     const [reqSnap, pencilSnapshot] = await Promise.all([
@@ -18088,7 +18135,7 @@
             try {
                 for (const req of [...pendingCmtRewards]) {
                     const reqRef = db.collection("cmt_reward_requests").doc(req.id);
-                    const uKey = String(req.username || "").toLowerCase();
+                    const uKey = req.accountKey || getUserStorageKey(req.username) || String(req.username || "").toLowerCase();
                     const pencilRef = db.collection("pencils").doc(uKey);
                     const safeCharId = cmtSafeId(req.charId);
                     const info = CMT_REWARD_TYPES[req.kind] || CMT_REWARD_TYPES.noti;
@@ -18576,7 +18623,7 @@
             }
 
             const username = currentUser.username;
-            const uKey = username.toLowerCase();
+            const uKey = getCurrentUserKey() || username.toLowerCase();
             const targetChar = cmtRewardTargetChar;
 
             // Nếu đã nhận 10 hoặc 2 chì ở nhân vật này rồi thì khóa hoàn toàn
@@ -18619,7 +18666,7 @@
                 const note = (document.getElementById('cmtRewardNote')?.value || "").trim().slice(0, 200);
                 await Promise.race([
                     reqRef.set({
-                        username, charId: targetChar.id, charName: targetChar.name,
+                        username, accountKey: uKey, charId: targetChar.id, charName: targetChar.name,
                         kind, reward: CMT_REWARD_TYPES[kind].reward, images,
                         rewardedKey, note,
                         createdAt: Date.now(), timestamp: new Date().toLocaleString('vi-VN')
@@ -18721,7 +18768,7 @@
             if (!confirm(`Bạn chắc chắn tặng ${rewardPoints} Bút Chì Màu cho "${req.username}" chứ?`)) return;
 
             const reqRef = db.collection("cmt_reward_requests").doc(req.id);
-            const uKey = String(req.username || "").toLowerCase();
+            const uKey = req.accountKey || getUserStorageKey(req.username) || String(req.username || "").toLowerCase();
             const pencilRef = db.collection("pencils").doc(uKey);
             const safeCharId = cmtSafeId(req.charId);
             const isTestingOwner = (uKey === OWNER_USER.toLowerCase());
@@ -22935,7 +22982,7 @@
             }
 
             const username = currentUser.username;
-            const uKey = username.toLowerCase();
+            const uKey = getUserStorageKey(username) || username.toLowerCase();
             const todayKey = getLocalDateKey();
             const usedCount = getUserWheelSpinsToday(username);
 
@@ -23011,7 +23058,6 @@
 
             setTimeout(async () => {
                 const winningSlice = WHEEL_SLICES[targetIndex];
-                const uKey = username.toLowerCase();
                 const curPencils = getUserPencilCount(username);
 
                 try {
@@ -23419,7 +23465,7 @@
             }
 
             const username = currentUser.username;
-            const uKey = username.toLowerCase();
+            const uKey = getUserStorageKey(username) || username.toLowerCase();
             const todayKey = getLocalDateKey();
             const usedCount = getUserSailorFlipsToday(username);
 
