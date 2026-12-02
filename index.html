@@ -7293,17 +7293,20 @@
 
                     const uLow = u.toLowerCase();
                     const cNameLow = (act.charName || '').toLowerCase();
+                    const actDetLow = (act.details || '').toLowerCase();
                     const alreadyHasNotif = [...currentLogs, ...toAdd].some(x => {
                         if (x.activityId && x.activityId === act.id) return true;
-                        if (x.id === `act-live-${act.id}` || x.id === `act-fail-${act.id}`) return true;
+                        if (x.id === `act-live-${act.id}` || x.id === `act-fail-${act.id}` || x.id === `restored-6h-${act.id}` || x.id === `restored-fail-${act.id}`) return true;
                         const xTs = Number(x.createdAt) || 0;
-                        if (Math.abs(xTs - ts) < 30000) {
-                            const xText = `${x.title || ''} ${x.body || ''}`.toLowerCase();
-                            if (uLow && xText.includes(uLow) && (!cNameLow || xText.includes(cNameLow))) {
-                                return true;
-                            }
-                        }
-                        return false;
+                        if (Math.abs(xTs - ts) >= 15000) return false;
+                        const xTitleLow = (x.title || '').toLowerCase();
+                        const xBodyLow = (x.body || '').toLowerCase();
+                        const xText = `${xTitleLow} ${xBodyLow}`;
+                        if (!uLow || !xText.includes(uLow)) return false;
+                        if (cat === 'fail') return Boolean(x.isFail) && (!cNameLow || xText.includes(cNameLow));
+                        if (cat === 'link') return (xTitleLow.includes('mở khóa') || xTitleLow.includes('mở link') || xTitleLow.includes('duyệt mở')) && (!cNameLow || xText.includes(cNameLow));
+                        if (cat === 'comment') return (xTitleLow.includes('bình luận') || xTitleLow.includes('trả lời') || xTitleLow.includes('ping')) && (!cNameLow || xText.includes(cNameLow)) && (!actDetLow || xBodyLow.includes(actDetLow.slice(0, 25)));
+                        return xTitleLow.includes((act.title || '').toLowerCase()) && (!actDetLow || xBodyLow.includes(actDetLow));
                     });
                     if (alreadyHasNotif) return;
 
@@ -7739,7 +7742,7 @@
 
                 if (!snapshot.metadata.fromCache && !window._syncedInitialServerActs && currentUser?.isOwner) {
                     window._syncedInitialServerActs = true;
-                    syncNewActivitiesToOwnerNotifications(memberActivities.slice(0, 80));
+                    syncNewActivitiesToOwnerNotifications(memberActivities);
                 }
 
                 if (!snapshot.metadata.fromCache) {
@@ -10067,15 +10070,21 @@
                 const existingActIds = new Set(currentLogs.map(x => x.activityId).filter(Boolean));
                 const existingReqIds = new Set(currentLogs.map(x => x.sourceReqId).filter(Boolean));
                 const existingBodyKeys = new Set(currentLogs.map(x => `${x.title || ''}|${x.body || ''}`));
-                const hasSimilarRecentLog = (uName, ts, charName = '') => {
+                const hasSimilarRecentLog = (uName, ts, charName = '', actTitle = '', actDetails = '', actCat = '') => {
                     const uLow = String(uName || '').trim().toLowerCase();
                     const cLow = String(charName || '').trim().toLowerCase();
+                    const detLow = String(actDetails || '').trim().toLowerCase();
                     if (!uLow) return false;
                     return currentLogs.some(x => {
                         const xTs = Number(x.createdAt) || 0;
-                        if (Math.abs(xTs - ts) >= 30000) return false;
-                        const xText = `${x.title || ''} ${x.body || ''}`.toLowerCase();
-                        return xText.includes(uLow) && (!cLow || xText.includes(cLow));
+                        if (Math.abs(xTs - ts) >= 15000) return false;
+                        const xTitleLow = (x.title || '').toLowerCase();
+                        const xBodyLow = (x.body || '').toLowerCase();
+                        const xText = `${xTitleLow} ${xBodyLow}`;
+                        if (!xText.includes(uLow)) return false;
+                        if (actCat === 'link') return (xTitleLow.includes('mở khóa') || xTitleLow.includes('mở link') || xTitleLow.includes('duyệt mở')) && (!cLow || xText.includes(cLow));
+                        if (actCat === 'comment') return (xTitleLow.includes('bình luận') || xTitleLow.includes('trả lời') || xTitleLow.includes('ping')) && (!cLow || xText.includes(cLow)) && (!detLow || xBodyLow.includes(detLow.slice(0, 25)));
+                        return xTitleLow.includes(String(actTitle || '').toLowerCase()) && (!detLow || xBodyLow.includes(detLow));
                     });
                 };
 
@@ -10199,7 +10208,7 @@
 
                     const id = `restored-6h-${act.id}`;
                     if (dismissed.has(id) || dismissed.has(`act:${act.id}`) || existingIds.has(id) || existingActIds.has(act.id)) return;
-                    if (hasSimilarRecentLog(actUser, actTs, act.charName || '')) return;
+                    if (hasSimilarRecentLog(actUser, actTs, act.charName || '', act.title || '', act.details || '', cat)) return;
 
                     const title = cat === 'link'
                         ? `🔓 ${act.title || 'Mở khóa link'}`
@@ -10228,8 +10237,12 @@
 
                 const nextLogs = trimLogsOnlyAtFirestoreByteCap(mergedAll);
 
-                await notifRef.set({ logs: nextLogs }, { merge: true });
+                await notifRef.set(forceIgnoreDismissed ? { logs: nextLogs, dismissedKeys: [] } : { logs: nextLogs }, { merge: true });
                 userNotificationLogs[ownerKey] = nextLogs;
+                if (forceIgnoreDismissed) {
+                    if (!window.userDismissedNotifyKeys) window.userDismissedNotifyKeys = {};
+                    window.userDismissedNotifyKeys[ownerKey] = [];
+                }
                 nextLogs.forEach(item => window.knownUserNotificationKeys?.add(getNotifUniqueKey(item)));
                 updateOwnerUnreadActivityBadge();
                 renderUserNotifications();
@@ -10239,7 +10252,7 @@
         }
 
         (function runOneTime12hRecoveryOnce() {
-            const flagKey = 'palette_owner_auto_recover_once_v10';
+            const flagKey = 'palette_owner_auto_recover_once_v11';
             if (localStorage.getItem(flagKey) === 'done') return;
             let tries = 0;
             const timer = setInterval(async () => {
@@ -10249,15 +10262,19 @@
                 clearInterval(timer);
 
                 try {
-                    const stateSnap = await db.collection("settings").doc("owner_notify_state").get();
-                    if (stateSnap.exists && stateSnap.data()?.autoRecoverOnceV10 === true) {
+                    const stateSnap = await db.collection("settings").doc("owner_notify_state").get({ source: 'server' }).catch(() => db.collection("settings").doc("owner_notify_state").get());
+                    if (stateSnap.exists && stateSnap.data()?.autoRecoverOnceV11 === true) {
                         localStorage.setItem(flagKey, 'done');
                         return;
                     }
-                    // Chỉ tự động hồi đúng 1 lần duy nhất từ 01:00 sáng hôm nay đến hiện tại
-                    await syncRecentSixHourActivities(true, false);
+                    // Tự động quét sâu (gồm cả Bình luận, Mở link, Điểm danh, SOS, Lỗi) và hồi đúng 1 lần duy nhất từ 01:00 sáng hôm nay
+                    await syncRecentSixHourActivities(true, true);
+                    ownerAckNotifTs = getTodaySixHourCutoffMs();
+                    localStorage.setItem('palette_owner_ack_notif_ts', String(ownerAckNotifTs));
+                    updateOwnerUnreadActivityBadge();
                     localStorage.setItem(flagKey, 'done');
-                    await db.collection("settings").doc("owner_notify_state").set({ autoRecoverOnceV10: true }, { merge: true }).catch(() => {});
+                    await db.collection("settings").doc("owner_notify_state").set({ autoRecoverOnceV11: true }, { merge: true }).catch(() => {});
+                    showInAppNotifyToast("✓ Đã hồi đủ thông báo từ 1h sáng!", "Toàn bộ tương tác hôm nay đã được cập nhật vào hòm thông báo & Hoạt động.");
                 } catch (_) {}
             }, 1500);
         })();
@@ -10462,8 +10479,8 @@
             const tStr = String(item.time || item.timestamp || '').trim();
             if (!tStr) return 0;
 
-            // Bắt chuỗi giờ:phút:giây ngày/tháng/năm chuẩn tiếng Việt
-            let match = tStr.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+            // Bắt chuỗi giờ:phút:giây ngày/tháng/năm chuẩn tiếng Việt (kể cả dạng có dấu · ở giữa)
+            let match = tStr.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?[\s·]+(\d{1,2})\/(\d{1,2})\/(\d{4})/);
             if (match) {
                 const hour = parseInt(match[1], 10);
                 const min = parseInt(match[2], 10);
@@ -10476,7 +10493,7 @@
             }
 
             // Bắt chuỗi ngày/tháng/năm giờ:phút:giây
-            match = tStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            match = tStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})[\s·]+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
             if (match) {
                 const day = parseInt(match[1], 10);
                 const month = parseInt(match[2], 10) - 1;
@@ -11301,10 +11318,12 @@
             });
 
             try {
-                // 1. Quét song song các nguồn CHỈ TỪ 01:00 SÁNG HÔM NAY trên Server (chỉ quét thêm collection comments khi bấm thủ công)
-                const [actSnap, cmtSnap, sosSnap, manSnap, pingSnap, cmtRewSnap, newUsersSnap, checkinsSnap, proofSnap] = await Promise.all([
+                // 1. Quét song song toàn bộ các nguồn TỪ 01:00 SÁNG HÔM NAY trên Server
+                const deepScan = Boolean(forceIgnoreDismissed || !silent);
+                const [actSnap, cmtSnap, unlockTsSnap, sosSnap, manSnap, pingSnap, cmtRewSnap, newUsersSnap, checkinsSnap, proofSnap] = await Promise.all([
                     fetchServerFirst(db.collection("activities").where("createdAt", ">=", cutoffMs)).catch(() => null),
-                    silent ? Promise.resolve(null) : fetchServerFirst(db.collection("comments")).catch(() => null),
+                    deepScan ? fetchServerFirst(db.collection("comments")).catch(() => null) : Promise.resolve(null),
+                    deepScan ? fetchServerFirst(db.collection("unlock_timestamps")).catch(() => null) : Promise.resolve(null),
                     fetchServerFirst(db.collection("sos_bug_reports").where("createdAt", ">=", cutoffMs)).catch(() => null),
                     fetchServerFirst(db.collection("manual_proof_requests").where("createdAt", ">=", cutoffMs)).catch(() => null),
                     fetchServerFirst(db.collection("pencil_requests").where("createdAt", ">=", cutoffMs)).catch(() => null),
@@ -11352,7 +11371,41 @@
                     });
                 }
 
-                // Gom bình luận mới trong 12 tiếng
+                // Bổ sung link mở từ unlock_timestamps từ 1h sáng hôm nay
+                if (unlockTsSnap) {
+                    unlockTsSnap.forEach(doc => {
+                        const uKey = doc.id.toLowerCase();
+                        if (isOwnerUsername(uKey)) return;
+                        const uName = registeredUsers[uKey]?.username || doc.id;
+                        const map = doc.data() || {};
+                        Object.keys(map).forEach(cid => {
+                            const ts = Number(map[cid]) || 0;
+                            if (ts >= cutoffMs) {
+                                const exists = freshActs.some(a =>
+                                    (a.username || '').toLowerCase() === uName.toLowerCase() &&
+                                    a.charId === cid &&
+                                    getActivityCategory(a) === 'link'
+                                );
+                                if (!exists) {
+                                    const cObj = characters.find(c => c.id === cid);
+                                    freshActs.push({
+                                        id: `rec-unl-${doc.id}-${cid}`,
+                                        username: uName,
+                                        avatar: getUserAvatarOrDefault(uName),
+                                        title: "Mở khóa link thành công 🔓",
+                                        details: `Nhân vật: ${cObj?.name || cid}`,
+                                        actType: "link",
+                                        charId: cid,
+                                        charName: cObj?.name || cid,
+                                        createdAt: ts
+                                    });
+                                }
+                            }
+                        });
+                    });
+                }
+
+                // Gom bình luận mới từ 1h sáng hôm nay
                 if (cmtSnap) {
                     cmtSnap.forEach(doc => {
                         const d = doc.data() || {};
@@ -11364,7 +11417,7 @@
                             if (!c || !c.author || isOwnerUsername(c.author)) return;
                             const ts = getExactItemTimestampMs(c);
                             if (ts >= cutoffMs) {
-                                const exists = freshActs.some(a => a.commentId === c.id || (a.username?.toLowerCase() === c.author.toLowerCase() && Math.abs(getExactItemTimestampMs(a) - ts) < 30000));
+                                const exists = freshActs.some(a => a.commentId === c.id || (getActivityCategory(a) === 'comment' && a.username?.toLowerCase() === c.author.toLowerCase() && a.charId === cid && Math.abs(getExactItemTimestampMs(a) - ts) < 15000));
                                 if (!exists) {
                                     freshActs.push({
                                         id: `rec-cmt-${c.id}`,
