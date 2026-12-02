@@ -6032,7 +6032,7 @@
                 const oldStreak = Math.max(0, Number(data.checkinStreak) || (prevDate ? 1 : 0));
                 const day = difference === 1 ? (oldStreak >= 7 ? 1 : oldStreak + 1) : 1;
                 const reward = day === 7 ? 2 : 1;
-                await pencilRef.set({ lastCheckinDate: todayStr, checkinStreak: day }, { merge: true });
+                await pencilRef.set({ lastCheckinDate: todayStr, checkinStreak: day, lastCheckinAt: Date.now() }, { merge: true });
                 const nextCount = await adjustUserPencilsSafely(currentUser.username, reward);
                 userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount, lastCheckinDate: todayStr, checkinStreak: day };
                 updatePencilUI();
@@ -6994,9 +6994,38 @@
 
             window.hasLikesSynced = false;
             window.hasLikesServerSynced = false;
+            window._serverLikesMap = {};
             db.collection("likes").onSnapshot((snapshot) => {
-                charLikesData = {};
-                snapshot.forEach(doc => { charLikesData[doc.id] = doc.data().users || []; });
+                const nextLikes = {};
+                const serverLikes = {};
+                snapshot.forEach(doc => {
+                    const arr = Array.isArray(doc.data().users) ? [...doc.data().users] : [];
+                    nextLikes[doc.id] = arr;
+                    serverLikes[doc.id] = [...arr];
+                });
+                if (!snapshot.metadata.fromCache) {
+                    window._serverLikesMap = serverLikes;
+                }
+
+                // Giữ lại các tim đã khóa cứng cho những char user đang mở khóa để không bao giờ bị mất
+                if (currentUser?.username) {
+                    const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+                    const canonical = getCurrentUserUnlockedDocId() || currentUser.username;
+                    const hardHearts = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
+                    const unlockedLocal = userUnlockedState[currentUser.username] || {};
+                    Object.keys({ ...hardHearts, ...unlockedLocal }).forEach(cid => {
+                        if (hardHearts[cid] === true || unlockedLocal[cid] === true) {
+                            if (!nextLikes[cid]) nextLikes[cid] = [];
+                            const exists = nextLikes[cid].some(u => {
+                                const low = String(u || '').toLowerCase();
+                                return low === uKey || low === currentUser.username.toLowerCase() || low === canonical.toLowerCase();
+                            });
+                            if (!exists) nextLikes[cid].push(canonical);
+                        }
+                    });
+                }
+
+                charLikesData = nextLikes;
                 if (!snapshot.metadata.fromCache || snapshot.docs.length > 0) {
                     window.hasLikesSynced = true;
                 }
@@ -7006,6 +7035,9 @@
                         applyMergedUnlockedForUser();
                         checkAndLockExpiredUnheartedLinks(currentUser.username);
                         autoHealUserUnlockedOnLogin(currentUser.username);
+                    }
+                    if (checkIsOwnerAccount()) {
+                        ownerSyncAllUnlockedHeartsOnce();
                     }
                 }
                 updateHeartUI();
@@ -7138,6 +7170,89 @@
             });
         }
 
+        // Đã được chuẩn hóa thống nhất ở phần trên
+
+        let _syncActsQueueChain = Promise.resolve();
+        function syncNewActivitiesToOwnerNotifications(actsList) {
+            if (!checkIsOwnerAccount() || !Array.isArray(actsList) || actsList.length === 0) return Promise.resolve();
+            const batchCopy = [...actsList];
+            _syncActsQueueChain = _syncActsQueueChain.then(() => _runSyncNewActivitiesToOwnerNotifications(batchCopy)).catch(() => {});
+            return _syncActsQueueChain;
+        }
+
+        async function _runSyncNewActivitiesToOwnerNotifications(actsList) {
+            if (!checkIsOwnerAccount() || !Array.isArray(actsList) || actsList.length === 0) return;
+            try {
+                const ownerKey = OWNER_USER.toLowerCase();
+                const notifRef = db.collection("notifications").doc(ownerKey);
+                let snap;
+                try { snap = await notifRef.get({ source: 'server' }); } catch (_) { snap = await notifRef.get(); }
+                const docData = snap.exists ? (snap.data() || {}) : {};
+                const currentLogs = Array.isArray(docData.logs) ? [...docData.logs] : [];
+                const dismissed = new Set(Array.isArray(docData.dismissedKeys) ? docData.dismissedKeys : []);
+                const haveIds = new Set(currentLogs.map(x => getNotifUniqueKey(x)));
+                const haveActs = new Set(currentLogs.map(x => x.activityId).filter(Boolean));
+                const fmt = (ms) => {
+                    const d = new Date(Number(ms) || Date.now());
+                    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + d.toLocaleDateString('vi-VN');
+                };
+
+                const toAdd = [];
+                actsList.forEach(act => {
+                    if (!act || !act.id) return;
+                    const cat = getActivityCategory(act);
+                    const u = act.username || '';
+                    if (isOwnerUsername(u)) return;
+                    if (haveActs.has(act.id)) return;
+
+                    const ts = Number(act.createdAt) || Date.now();
+
+                    const alreadyHasNotif = [...currentLogs, ...toAdd].some(x => {
+                        if (x.activityId && x.activityId === act.id) return true;
+                        if (x.id === `act-live-${act.id}` || x.id === `act-fail-${act.id}`) return true;
+                        return false;
+                    });
+                    if (alreadyHasNotif) return;
+
+                    if (cat === 'fail') {
+                        if (act.charId && isCharAlreadyApprovedForUser(u, act.charId, ts)) return;
+                        const id = `act-fail-${act.id}`;
+                        if (haveIds.has(id) || dismissed.has(id)) return;
+                        const charName = act.charName || 'Nhân vật';
+                        const reason = act.failReason || act.details || 'Không rõ lý do';
+                        toAdd.push({
+                            id, createdAt: ts,
+                            title: act.title || `Duyệt thất bại (${act.proofMode || 'Ảnh'}) ❌`,
+                            body: `${u} duyệt cho "${charName}" bị từ chối. Lý do: ${reason}`,
+                            time: fmt(ts), isFail: true,
+                            activityId: act.id, targetUsername: u,
+                            charId: act.charId || '', charName, modeLabel: act.proofMode || ''
+                        });
+                    } else {
+                        const id = `act-live-${act.id}`;
+                        if (haveIds.has(id) || dismissed.has(id)) return;
+                        const title = cat === 'link'
+                            ? `🔓 ${act.title || 'Mở khóa link'}`
+                            : (cat === 'comment' ? `💬 ${act.title || 'Bình luận mới'}` : (cat === 'wheel' ? `🎮 ${act.title || 'Mini Game'}` : `✨ ${act.title || 'Hoạt động mới'}`));
+                        const body = `${u}${act.details ? `: ${act.details}` : ''}`;
+                        toAdd.push({ id, activityId: act.id, createdAt: ts, title, body, time: fmt(ts) });
+                    }
+                });
+
+                if (toAdd.length === 0) return;
+                const nextLogs = trimLogsOnlyAtFirestoreByteCap(sortLogsNewestFirst([...toAdd, ...currentLogs]));
+                userNotificationLogs[ownerKey] = nextLogs;
+                nextLogs.forEach(item => window.knownUserNotificationKeys?.add(getNotifUniqueKey(item)));
+                updateOwnerUnreadActivityBadge();
+                renderUserNotifications();
+                await notifRef.set({ logs: nextLogs }, { merge: true }).catch((err) => {
+                    console.warn("Lỗi ghi notifications/owner:", err);
+                });
+            } catch (e) {
+                console.warn("Lỗi đồng bộ hoạt động mới sang thông báo:", e);
+            }
+        }
+
         // Tải duy nhất dữ liệu của chính người đang đăng nhập (Tiết kiệm 80% lượt đọc)
         function initUserSpecificListeners(username) {
             if (!username) return;
@@ -7243,7 +7358,7 @@
             const seenNotifTsKey = `palette_seen_notif_ts_${uKey}`;
             notificationsUnsub = db.collection("notifications").doc(uKey).onSnapshot(doc => {
                 const docData = doc.exists ? (doc.data() || {}) : {};
-                const newLogs = docData.logs || [];
+                const newLogs = sortLogsNewestFirst(docData.logs || []);
                 window.userDismissedNotifyKeys[uKey] = Array.isArray(docData.dismissedKeys) ? docData.dismissedKeys : [];
                 const latest = newLogs[0];
                 const latestKey = latest ? `${latest.title}|${latest.body || ''}|${latest.time}` : "";
@@ -7296,9 +7411,10 @@
                     updateOwnerUnreadActivityBadge();
                     if (!doc.metadata.fromCache) {
                         window._ownerNotifDocSynced = true;
-                        scheduleRestoreOwnerMissingNotifications();
                     }
                 }
+            }, (err) => {
+                console.warn("Lỗi listener notifications:", err);
             });
         }
 
@@ -7380,6 +7496,10 @@
             db.collection("settings").doc("owner_notify_state").onSnapshot((doc) => {
                 if (!doc.exists) return;
                 const d = doc.data() || {};
+                if (d.oneTime12hRecoveredV9 === true) {
+                    window._remote12hRecoveredV9 = true;
+                    try { localStorage.setItem('palette_owner_12h_recovered_v9', 'done'); } catch (_) {}
+                }
                 const remoteAck = Number(d.lastAckActTs) || 0;
                 const remoteSeen = Number(d.lastSeenActTs) || 0;
                 if (remoteAck > ownerAckActTs) {
@@ -7391,29 +7511,22 @@
                     localStorage.setItem(ownerSeenActTsKey, String(remoteSeen));
                 }
                 if (memberActivities.length > 0) {
-                    ownerUnreadActivitiesCount = memberActivities.filter(a => getActivityCategory(a) !== 'wheel' && (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                    ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
                     updateOwnerUnreadActivityBadge();
                 }
             }, () => {});
 
             const notifyOwnerForActivity = (act) => {
                 const cat = getActivityCategory(act);
-                if (cat === 'wheel') return;
-
                 const prefixIcon = cat === 'fail' ? '❌ Lỗi / SOS'
                     : cat === 'comment' ? '💬 Cmt mới'
                     : cat === 'link' ? '🔓 Mở link'
+                    : cat === 'wheel' ? '🎮 Mini Game'
                     : '✨ Hoạt động mới';
                 const toastTitle = `${prefixIcon}: ${act.username}`;
                 showInAppNotifyToast(toastTitle, `${act.title}${act.details ? ` · ${act.details}` : ''}`, () => openUsersListModal('activities'));
                 showBrowserNotificationSafe(toastTitle, act.details || act.title);
             };
-
-            setTimeout(() => {
-                if (typeof syncRecentSixHourActivities === 'function') {
-                    syncRecentSixHourActivities(true);
-                }
-            }, 1800);
 
             db.collection("pencil_requests").onSnapshot((snapshot) => {
                 const previousIds = knownPencilRequestIds;
@@ -7457,9 +7570,31 @@
 
             const handleActivitiesSnapshot = (snapshot) => {
                 const prevIds = knownOwnerActivityIds;
-                memberActivities = [];
-                snapshot.forEach(doc => { memberActivities.push({ id: doc.id, ...doc.data() }); });
-                memberActivities.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+                const cutoffMs = Date.now() - (12 * 3600 * 1000);
+                const fresh = [];
+                const seenKeys = new Set();
+                snapshot.forEach(doc => {
+                    const act = { id: doc.id, ...doc.data() };
+                    const ts = getExactItemTimestampMs(act);
+                    if (ts >= cutoffMs) {
+                        fresh.push(act);
+                        seenKeys.add(doc.id);
+                        if (act.sourceReqId) seenKeys.add(`req:${act.sourceReqId}`);
+                        if (act.commentId) seenKeys.add(`cmt:${act.commentId}`);
+                    }
+                });
+                (memberActivities || []).forEach(oldAct => {
+                    if (!oldAct || !String(oldAct.id || '').startsWith('rec-')) return;
+                    const ts = getExactItemTimestampMs(oldAct);
+                    if (ts < cutoffMs) return;
+                    if (seenKeys.has(oldAct.id)) return;
+                    if (oldAct.sourceReqId && seenKeys.has(`req:${oldAct.sourceReqId}`)) return;
+                    if (oldAct.commentId && seenKeys.has(`cmt:${oldAct.commentId}`)) return;
+                    fresh.push(oldAct);
+                    seenKeys.add(oldAct.id);
+                });
+                fresh.sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
+                memberActivities = fresh;
                 const currIds = new Set(memberActivities.map(a => a.id));
                 const savedSeenTs = Number(localStorage.getItem(ownerSeenActTsKey)) || 0;
                 const savedSeenIds = loadSeenIds();
@@ -7471,11 +7606,9 @@
                     localStorage.setItem('palette_owner_ack_act_ts', String(ownerAckActTs));
                 }
 
-                // Lọc bỏ mini game ra khỏi các thông báo đẩy lên thanh
                 if (!prevIds) {
                     const missedActs = memberActivities.filter(a => {
                         if (notifiedOwnerActivityIds.has(a.id)) return false;
-                        if (getActivityCategory(a) === 'wheel') return false; // Không báo mini game
                         const ts = Number(a.createdAt) || 0;
                         if (savedSeenTs > 0 && ts > savedSeenTs) return true;
                         if (savedSeenIds.size > 0 && !savedSeenIds.has(a.id) && ts > (savedSeenTs - 3600000)) return true;
@@ -7491,9 +7624,12 @@
                         showInAppNotifyToast(summaryTitle, summaryBody, () => openUsersListModal('activities'));
                         showBrowserNotificationSafe(summaryTitle, summaryBody);
                     }
+                    if (missedActs.length > 0 && currentUser?.isOwner) {
+                        syncNewActivitiesToOwnerNotifications(missedActs);
+                    }
                     memberActivities.forEach(a => notifiedOwnerActivityIds.add(a.id));
                 } else {
-                    const newActs = memberActivities.filter(a => !prevIds.has(a.id) && !notifiedOwnerActivityIds.has(a.id) && getActivityCategory(a) !== 'wheel');
+                    const newActs = memberActivities.filter(a => !prevIds.has(a.id) && !notifiedOwnerActivityIds.has(a.id));
                     newActs.forEach(a => notifiedOwnerActivityIds.add(a.id));
                     if (newActs.length === 1) {
                         notifyOwnerForActivity(newActs[0]);
@@ -7504,10 +7640,19 @@
                         showInAppNotifyToast(summaryTitle, summaryBody, () => openUsersListModal('activities'));
                         showBrowserNotificationSafe(summaryTitle, summaryBody);
                     }
+                    if (newActs.length > 0 && currentUser?.isOwner) {
+                        syncNewActivitiesToOwnerNotifications(newActs);
+                    }
+                }
+
+                if (!snapshot.metadata.fromCache && !window._syncedInitialServerActs && currentUser?.isOwner) {
+                    window._syncedInitialServerActs = true;
+                    syncNewActivitiesToOwnerNotifications(memberActivities.slice(0, 80));
                 }
 
                 if (!snapshot.metadata.fromCache) {
-                    const newestTs = memberActivities.reduce((mx, a) => Math.max(mx, Number(a.createdAt) || 0), savedSeenTs);
+                    const nowClamp = Date.now();
+                    const newestTs = memberActivities.reduce((mx, a) => Math.max(mx, Math.min(Number(a.createdAt) || 0, nowClamp)), savedSeenTs);
                     if (newestTs > 0) {
                         localStorage.setItem(ownerSeenActTsKey, String(newestTs));
                         db.collection("settings").doc("owner_notify_state").set({ lastSeenActTs: newestTs }, { merge: true }).catch(() => {});
@@ -7523,7 +7668,7 @@
                 if (isViewingActivitiesModal || isViewingAccountActivities) {
                     markOwnerActivitiesAsRead();
                 } else {
-                    ownerUnreadActivitiesCount = memberActivities.filter(a => getActivityCategory(a) !== 'wheel' && (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                    ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
                     updateOwnerUnreadActivityBadge();
                 }
 
@@ -7531,14 +7676,8 @@
                 if (!document.getElementById('registeredUsersModal')?.classList.contains('hidden')) {
                     renderUsersModalContent();
                 }
-                if (currentUser?.isOwner) {
-                    if (!document.getElementById('userAccountModal')?.classList.contains('hidden')) {
-                        renderUserNotifications();
-                    }
-                    if (!window._hasScheduledRestoreOwnerNotifOnce) {
-                        window._hasScheduledRestoreOwnerNotifOnce = true;
-                        scheduleRestoreOwnerMissingNotifications();
-                    }
+                if (currentUser?.isOwner && !document.getElementById('userAccountModal')?.classList.contains('hidden')) {
+                    renderUserNotifications();
                 }
                 const reviewModal = document.getElementById('adminLinkReviewModal');
                 if (reviewModal && !reviewModal.classList.contains('hidden')) {
@@ -7546,21 +7685,55 @@
                 }
             };
 
-            db.collection("activities").orderBy("createdAt", "desc").limit(500).onSnapshot(handleActivitiesSnapshot, (err) => {
-                console.warn("Lỗi listener activities (thử fallback):", err);
-                if (err && err.code === 'resource-exhausted') {
-                    handleQuotaExceededError();
-                    return;
-                }
-                db.collection("activities").limit(500).onSnapshot(handleActivitiesSnapshot, () => {});
+            // Chỉ lắng nghe các hoạt động trong 12 tiếng đổ lại gần nhất trên Server (nhanh tức thì, không tải 16.000 tin cũ)
+            const actCutoff12h = Date.now() - (12 * 3600 * 1000);
+            db.collection("activities").where("createdAt", ">=", actCutoff12h).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
+                handleActivitiesSnapshot(snapshot);
+            }, (err) => {
+                console.warn("Lỗi listener activities 12h:", err);
+                db.collection("activities").orderBy("createdAt", "desc").limit(250).onSnapshot(handleActivitiesSnapshot, () => {
+                    db.collection("activities").limit(250).onSnapshot(handleActivitiesSnapshot);
+                });
             });
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
 
+            let isFirstUsersSnap = true;
             db.collection("users").onSnapshot((snapshot) => {
+                const newlyJoined = [];
+                snapshot.docChanges().forEach(change => {
+                    const uData = change.doc.data() || {};
+                    const prevExist = Boolean(registeredUsers[change.doc.id]);
+                    registeredUsers[change.doc.id] = uData;
+                    if (!isFirstUsersSnap && change.type === 'added' && !prevExist && uData.username && !isOwnerUsername(uData.username)) {
+                        newlyJoined.push(uData);
+                    }
+                });
                 snapshot.forEach(doc => { registeredUsers[doc.id] = doc.data(); });
+                isFirstUsersSnap = false;
                 updateRegisteredUsersCountUI();
                 if (isUsersModalOpen()) renderUsersModalContent();
+
+                if (newlyJoined.length > 0) {
+                    const latestU = newlyJoined[newlyJoined.length - 1];
+                    showInAppNotifyToast("✨ Thành viên mới gia nhập!", `${latestU.username} vừa đăng ký tài khoản mới.`, () => openUsersListModal('registered'));
+                    newlyJoined.forEach(u => {
+                        const ts = Number(u.createdAt) || Date.now();
+                        prependLogToUserNotifications(OWNER_USER, {
+                            id: `reg-${u.accountKey || u.username.toLowerCase()}`,
+                            title: "✨ Thành viên mới gia nhập!",
+                            body: `${u.username} vừa đăng ký tài khoản mới trên web.`,
+                            time: new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date(ts).toLocaleDateString('vi-VN'),
+                            createdAt: ts
+                        }, 200);
+                    });
+                }
+            }, () => {
+                db.collection("users").get({ source: 'server' }).then(snap => {
+                    snap.forEach(doc => { registeredUsers[doc.id] = doc.data(); });
+                    updateRegisteredUsersCountUI();
+                    if (isUsersModalOpen()) renderUsersModalContent();
+                }).catch(() => {});
             });
 
             // Đồng bộ realtime số Bút Chì Màu của tất cả thành viên cho Chủ Web
@@ -7599,7 +7772,13 @@
                     if (display) userUnlockedState[display] = mergedMap;
                     (rawDocsByLower[low] || []).forEach(id => { userUnlockedState[id] = mergedMap; });
                 });
+                if (!snapshot.metadata.fromCache) {
+                    window.hasOwnerUnlockedServerSynced = true;
+                }
                 if (currentUser) applyMergedUnlockedForUser();
+                if (!snapshot.metadata.fromCache && window.hasLikesServerSynced) {
+                    ownerSyncAllUnlockedHeartsOnce();
+                }
                 if (isUsersModalOpen()) renderUsersModalContent();
                 const reviewModal = document.getElementById('adminLinkReviewModal');
                 if (reviewModal && !reviewModal.classList.contains('hidden')) renderAdminPendingLinkReviews();
@@ -7660,7 +7839,6 @@
                 }
                 knownManualLinkRequestIds = currIds;
                 updateAdminLinkReviewBadge();
-                if (currentUser?.isOwner) scheduleRestoreOwnerMissingNotifications();
                 const reviewModal = document.getElementById('adminLinkReviewModal');
                 if (reviewModal && !reviewModal.classList.contains('hidden')) {
                     renderAdminPendingLinkReviews();
@@ -7866,15 +8044,22 @@
             if (topicInput && checkIsOwnerAccount()) {
                 topicInput.value = ownerNtfyTopic || "";
             }
+            window._userNotifDisplayLimit = 25;
             if (checkIsOwnerAccount()) {
                 markOwnerNotificationsAsRead();
-                setTimeout(() => {
-                    if (typeof syncRecentSixHourActivities === 'function') syncRecentSixHourActivities(true);
-                }, 150);
+                ownerLivePollNewActivities();
+                db.collection("notifications").doc(OWNER_USER.toLowerCase()).get({ source: 'server' }).then(snap => {
+                    if (snap.exists) {
+                        userNotificationLogs[OWNER_USER.toLowerCase()] = sortLogsNewestFirst(snap.data()?.logs || []);
+                        renderUserNotifications();
+                    }
+                }).catch(() => {});
             }
 
             document.getElementById('userAccountModal').classList.remove('hidden');
             renderUserNotifications();
+            const nListEl = document.getElementById('userNotificationsList');
+            if (nListEl) nListEl.scrollTop = 0;
         }
 
         function closeUserAccountModal() {
@@ -7917,8 +8102,8 @@
                         <button type="button" onclick="setOwnerNotifyFilter('fail')" class="flex-1 py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition ${ownerNotifyFilter === 'fail' ? 'bg-red-500/40 text-white border border-red-300/60 shadow' : 'bg-white/5 text-red-200/80 border border-white/10 hover:bg-white/10'}">
                             ❌ Lỗi (${failCount})
                         </button>
-                        <button type="button" onclick="syncRecentSixHourActivities(false)" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-emerald-200 active:scale-95 transition">
-                            🔄 Quét & Hồi thông báo sót 6 tiếng hôm nay
+                        <button type="button" onclick="syncRecentSixHourActivities(false, true); retroactiveSyncAllPastLinksAndHearts(true);" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/50 text-emerald-100 active:scale-95 transition shadow">
+                            🔄 Quét & Hồi full thông báo từ 1h sáng + Đồng bộ Tim/Link quá khứ
                         </button>
                     `;
                 } else {
@@ -7932,7 +8117,8 @@
                     listContainer.innerHTML = `<div class="text-xs text-sky-200/60 italic text-center py-5">Chưa có hoạt động nào của thành viên.</div>`;
                     return;
                 }
-                memberActivities.slice(0, 40).forEach(act => {
+                const actLimit = window._userNotifActsLimit || 50;
+                memberActivities.slice(0, actLimit).forEach(act => {
                     const el = document.createElement('div');
                     const targetChar = findCharForActivity(act);
                     el.className = `bg-white/5 border border-white/10 p-2.5 rounded-xl text-xs space-y-1 ${targetChar ? 'cursor-pointer hover:border-pink-300/60' : ''}`;
@@ -7948,6 +8134,17 @@
                     `;
                     listContainer.appendChild(el);
                 });
+                if (memberActivities.length > actLimit) {
+                    const moreActBtn = document.createElement('button');
+                    moreActBtn.type = "button";
+                    moreActBtn.className = "w-full mt-1 bg-white/10 hover:bg-white/20 border border-white/15 text-sky-200 font-bold py-2 rounded-xl text-[11px] active:scale-95 transition";
+                    moreActBtn.innerText = `Xem thêm 50 hoạt động cũ hơn (còn ${memberActivities.length - actLimit}) ▾`;
+                    moreActBtn.onclick = () => {
+                        window._userNotifActsLimit = actLimit + 50;
+                        renderUserNotifications();
+                    };
+                    listContainer.appendChild(moreActBtn);
+                }
                 return;
             }
 
@@ -7963,9 +8160,11 @@
                 listContainer.appendChild(actAlertBanner);
             }
 
-            const visibleLogs = (currentUser.isOwner && ownerNotifyFilter === 'fail')
-                ? logs.filter(isFailLog)
-                : logs;
+            const visibleLogs = sortLogsNewestFirst(
+                (currentUser.isOwner && ownerNotifyFilter === 'fail')
+                    ? logs.filter(isFailLog)
+                    : logs
+            );
 
             if (visibleLogs.length === 0) {
                 listContainer.innerHTML = `<div class="text-xs text-sky-200/60 italic text-center py-5">${ownerNotifyFilter === 'fail' ? 'Chưa có lượt duyệt thất bại nào.' : 'Bạn chưa có thông báo nào được lưu.'}</div>`;
@@ -8214,39 +8413,269 @@
             }
         }
 
-        // Chạy ngầm: Tự động thả tim & lưu char vào Bức tranh hoàn chỉnh cho user
+        function markLocalHardLockedHeart(uKey, charId) {
+            if (!uKey || !charId) return;
+            try {
+                const hKey = `palette_hard_lock_hearts_${uKey}`;
+                const map = safeParseLocalJson(hKey, {});
+                if (map[charId] !== true) {
+                    map[charId] = true;
+                    localStorage.setItem(hKey, JSON.stringify(map));
+                }
+            } catch (_) {}
+        }
+
+        // Chạy ngầm: Tự động thả tim & lưu vĩnh viễn char vào Bức tranh hoàn chỉnh cho user (tăng thực ngay lập tức trên Firestore)
         async function autoHeartCharOnUnlock(username, charId) {
             if (!username || !charId) return;
             const uKey = getUserStorageKey(username) || String(username).trim().toLowerCase();
             const canonical = getUserUnlockedDocId(uKey) || registeredUsers[uKey]?.username || username;
+            const uLow = String(username).trim().toLowerCase();
+            const cLow = String(canonical).trim().toLowerCase();
+
             if (!charLikesData[charId]) charLikesData[charId] = [];
             const likesArr = charLikesData[charId];
-            const alreadyLiked = likesArr.some(u => String(u || '').toLowerCase() === uKey);
-
-            if (!alreadyLiked) {
+            const alreadyLikedLocal = likesArr.some(u => {
+                const low = String(u || '').trim().toLowerCase();
+                return low === uKey || low === uLow || low === cLow;
+            });
+            if (!alreadyLikedLocal) {
                 likesArr.push(canonical);
             }
+
+            const serverLikesArr = (window._serverLikesMap && Array.isArray(window._serverLikesMap[charId])) ? window._serverLikesMap[charId] : [];
+            const hasExactOnServer = serverLikesArr.includes(canonical);
+
             if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
             if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
             if (!userPencilsData[uKey].savedLinks) userPencilsData[uKey].savedLinks = {};
             userPencilsData[uKey].heartedChars[charId] = true;
             userPencilsData[uKey].savedLinks[charId] = true;
+            markLocalHardLockedHeart(uKey, charId);
+            try {
+                const lPermKey = `palette_hard_lock_unlocked_${uKey}`;
+                const lPermMap = safeParseLocalJson(lPermKey, {});
+                lPermMap[charId] = true;
+                localStorage.setItem(lPermKey, JSON.stringify(lPermMap));
+            } catch (_) {}
 
-            if (activeChar && activeChar.id === charId && currentUser && currentUser.username.toLowerCase() === uKey) {
+            if (activeChar && activeChar.id === charId && currentUser && (getCurrentUserKey() === uKey || currentUser.username.toLowerCase() === uLow)) {
                 updateHeartUI();
             }
 
             try {
                 await Promise.all([
-                    !alreadyLiked
+                    !hasExactOnServer
                         ? db.collection("likes").doc(charId).set({ users: firebase.firestore.FieldValue.arrayUnion(canonical) }, { merge: true })
                         : Promise.resolve(),
                     db.collection("pencils").doc(uKey).set({
                         heartedChars: { [charId]: true },
                         savedLinks: { [charId]: true }
+                    }, { merge: true }),
+                    db.collection("unlocked").doc(canonical).set({
+                        chars: { [charId]: true }
                     }, { merge: true })
                 ]);
+                if (!window._serverLikesMap) window._serverLikesMap = {};
+                if (!Array.isArray(window._serverLikesMap[charId])) window._serverLikesMap[charId] = [];
+                if (!hasExactOnServer) window._serverLikesMap[charId].push(canonical);
             } catch (_) {}
+        }
+
+        // TỰ ĐỘNG RETROACTIVE QUÉT VÀ CẬP NHẬT FULL TIM & MỞ LINK TỪ QUÁ KHỨ ĐẾN NAY
+        async function retroactiveSyncAllPastLinksAndHearts(verbose = false) {
+            try {
+                const [unlSnap, penSnap, proofSnap, actSnap] = await Promise.all([
+                    db.collection("unlocked").get({ source: 'server' }).catch(() => db.collection("unlocked").get()),
+                    db.collection("pencils").get({ source: 'server' }).catch(() => db.collection("pencils").get()),
+                    db.collection("proof_submissions").get({ source: 'server' }).catch(() => db.collection("proof_submissions").get()),
+                    db.collection("activities").get({ source: 'server' }).catch(() => db.collection("activities").get())
+                ]);
+
+                const charIdMap = new Set(characters.map(c => c.id));
+                const charNameMap = {};
+                characters.forEach(c => {
+                    const norm = (c.name || '').trim().toLowerCase();
+                    if (norm) charNameMap[norm] = c.id;
+                });
+
+                const pairMap = new Map();
+
+                const addPair = (username, charId) => {
+                    if (!username || !charId) return;
+                    let cId = charId;
+                    if (!charIdMap.has(cId)) {
+                        const lookup = charNameMap[(charId || '').trim().toLowerCase()];
+                        if (lookup) cId = lookup;
+                        else return;
+                    }
+                    if (!pairMap.has(cId)) pairMap.set(cId, new Set());
+                    pairMap.get(cId).add(username);
+                };
+
+                unlSnap.forEach(doc => {
+                    const uName = registeredUsers[doc.id.toLowerCase()]?.username || doc.id;
+                    const ch = doc.data()?.chars || {};
+                    Object.keys(ch).forEach(cid => { if (ch[cid] === true) addPair(uName, cid); });
+                });
+
+                penSnap.forEach(doc => {
+                    const uName = registeredUsers[doc.id.toLowerCase()]?.username || doc.id;
+                    const d = doc.data() || {};
+                    Object.keys(d.savedLinks || {}).forEach(cid => { if (d.savedLinks[cid] === true) addPair(uName, cid); });
+                    Object.keys(d.heartedChars || {}).forEach(cid => { if (d.heartedChars[cid] === true) addPair(uName, cid); });
+                });
+
+                proofSnap.forEach(doc => {
+                    const d = doc.data() || {};
+                    if (d.username && d.charId) addPair(d.username, d.charId);
+                });
+
+                actSnap.forEach(doc => {
+                    const d = doc.data() || {};
+                    const t = (d.title || '').toLowerCase();
+                    if (t.includes('mở khóa link') || t.includes('duyệt mở link') || t.includes('đổi 10 chì') || t.includes('dùng 6 chì') || t.includes('thả tim lưu giữ')) {
+                        const uName = d.username;
+                        const cId = d.charId || charNameMap[(d.charName || '').trim().toLowerCase()];
+                        if (uName && cId) addPair(uName, cId);
+                    }
+                });
+
+                let totalSynced = 0;
+                for (const [cId, usersSet] of pairMap.entries()) {
+                    const userList = Array.from(usersSet);
+                    if (userList.length > 0) {
+                        totalSynced += userList.length;
+                        await db.collection("likes").doc(cId).set({
+                            users: firebase.firestore.FieldValue.arrayUnion(...userList)
+                        }, { merge: true }).catch(() => {});
+
+                        if (!charLikesData[cId]) charLikesData[cId] = [];
+                        userList.forEach(u => {
+                            if (!charLikesData[cId].includes(u)) charLikesData[cId].push(u);
+                        });
+
+                        for (const u of userList) {
+                            const uKey = u.toLowerCase();
+                            db.collection("unlocked").doc(u).set({ chars: { [cId]: true } }, { merge: true }).catch(() => {});
+                            db.collection("pencils").doc(uKey).set({
+                                savedLinks: { [cId]: true },
+                                heartedChars: { [cId]: true }
+                            }, { merge: true }).catch(() => {});
+                        }
+                    }
+                }
+
+                updateHeartUI();
+                renderCharacters();
+                if (verbose) {
+                    playPaletteTingSound();
+                    alert(`✓ Đã đối soát & khôi phục ${totalSynced} lượt tim và link vĩnh viễn từ quá khứ đến hiện tại!`);
+                }
+            } catch (err) {
+                console.error("Lỗi retroactive sync:", err);
+            }
+        }
+
+        // Chỉ chạy rà soát toàn bộ database khi Chủ Web bấm tay (tránh đốt 50.000 lượt đọc/ngày làm treo web)
+        async function ownerSyncAllUnlockedHeartsOnce(forceServerAudit = false) {
+            if (!forceServerAudit) return;
+            if (!checkIsOwnerAccount() || window._ownerHeartSyncRunning) return;
+            window._ownerHeartSyncRunning = true;
+            try {
+                await retroactiveSyncAllPastLinksAndHearts(forceServerAudit);
+
+                const [unlSnap, penSnap, likeSnap] = await Promise.all([
+                    db.collection("unlocked").get({ source: 'server' }).catch(() => null),
+                    db.collection("pencils").get({ source: 'server' }).catch(() => null),
+                    db.collection("likes").get({ source: 'server' }).catch(() => null)
+                ]);
+
+                const serverLikesByChar = {};
+                if (likeSnap) {
+                    likeSnap.forEach(doc => {
+                        serverLikesByChar[doc.id] = Array.isArray(doc.data()?.users) ? [...doc.data().users] : [];
+                    });
+                    window._serverLikesMap = serverLikesByChar;
+                }
+
+                const mergedUnlockedByLower = {};
+                if (unlSnap) {
+                    unlSnap.forEach(doc => {
+                        const low = doc.id.toLowerCase();
+                        if (!mergedUnlockedByLower[low]) mergedUnlockedByLower[low] = {};
+                        const ch = doc.data()?.chars || {};
+                        Object.keys(ch).forEach(cid => { if (ch[cid] === true) mergedUnlockedByLower[low][cid] = true; });
+                    });
+                }
+                if (penSnap) {
+                    penSnap.forEach(doc => {
+                        const low = doc.id.toLowerCase();
+                        const d = doc.data() || {};
+                        userPencilsData[low] = d;
+                        if (!mergedUnlockedByLower[low]) mergedUnlockedByLower[low] = {};
+                        Object.keys(d.savedLinks || {}).forEach(cid => { if (d.savedLinks[cid] === true) mergedUnlockedByLower[low][cid] = true; });
+                    });
+                }
+
+                const missingLikesByChar = {};
+                const missingPencilPatches = {};
+                const allKeys = new Set([...Object.keys(mergedUnlockedByLower), ...Object.keys(userUnlockedState), ...Object.keys(userPencilsData)]);
+
+                allKeys.forEach(rawKey => {
+                    const uKey = getUserStorageKey(rawKey) || rawKey.toLowerCase();
+                    const canonical = getUserUnlockedDocId(uKey) || registeredUsers[uKey]?.username || rawKey;
+                    const cLow = String(canonical).trim().toLowerCase();
+                    const unlockedMap = mergedUnlockedByLower[uKey] || userUnlockedState[rawKey] || userUnlockedState[uKey] || {};
+                    const savedMap = userPencilsData[uKey]?.savedLinks || {};
+                    const heartedMap = userPencilsData[uKey]?.heartedChars || {};
+                    const combinedIds = new Set([
+                        ...Object.keys(unlockedMap).filter(id => unlockedMap[id] === true),
+                        ...Object.keys(savedMap).filter(id => savedMap[id] === true)
+                    ]);
+
+                    combinedIds.forEach(cid => {
+                        if (characters.length > 0 && !characters.some(c => c.id === cid)) return;
+                        const likesArr = serverLikesByChar[cid] || charLikesData[cid] || [];
+                        const hasLike = likesArr.some(u => {
+                            const low = String(u || '').trim().toLowerCase();
+                            return low === uKey || low === cLow || low === rawKey.toLowerCase();
+                        });
+                        if (!hasLike) {
+                            if (!missingLikesByChar[cid]) missingLikesByChar[cid] = new Set();
+                            missingLikesByChar[cid].add(canonical);
+                            if (!charLikesData[cid]) charLikesData[cid] = [];
+                            charLikesData[cid].push(canonical);
+                        }
+                        if (heartedMap[cid] !== true || savedMap[cid] !== true) {
+                            if (!missingPencilPatches[uKey]) missingPencilPatches[uKey] = { heartedChars: {}, savedLinks: {} };
+                            missingPencilPatches[uKey].heartedChars[cid] = true;
+                            missingPencilPatches[uKey].savedLinks[cid] = true;
+                            if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+                            if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
+                            if (!userPencilsData[uKey].savedLinks) userPencilsData[uKey].savedLinks = {};
+                            userPencilsData[uKey].heartedChars[cid] = true;
+                            userPencilsData[uKey].savedLinks[cid] = true;
+                        }
+                    });
+                });
+
+                for (const cid of Object.keys(missingLikesByChar)) {
+                    const usersToAdd = Array.from(missingLikesByChar[cid]);
+                    if (usersToAdd.length > 0) {
+                        await db.collection("likes").doc(cid).set({
+                            users: firebase.firestore.FieldValue.arrayUnion(...usersToAdd)
+                        }, { merge: true }).catch(() => {});
+                    }
+                }
+                for (const uKey of Object.keys(missingPencilPatches)) {
+                    await db.collection("pencils").doc(uKey).set(missingPencilPatches[uKey], { merge: true }).catch(() => {});
+                }
+                window._ownerHeartSyncDone = true;
+                updateHeartUI();
+            } finally {
+                window._ownerHeartSyncRunning = false;
+            }
         }
 
         // Mở link Google AI Studio & chạy ngầm tự động thả tim + lưu cho user
@@ -9360,9 +9789,17 @@
             });
         }
 
+        function getUtf8ByteLength(str) {
+            try {
+                if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
+            } catch (_) {}
+            return unescape(encodeURIComponent(str)).length;
+        }
+
         function trimLogsOnlyAtFirestoreByteCap(logs) {
-            const arr = Array.isArray(logs) ? [...logs] : [];
-            while (arr.length > 50 && JSON.stringify(arr).length > 850000) {
+            const arr = sortLogsNewestFirst(Array.isArray(logs) ? logs : []);
+            // Không giới hạn số lượng thông báo, chỉ giữ vừa dưới trần vật lý 1MB của Firestore để không bị lỗi lưu
+            while (arr.length > 50 && getUtf8ByteLength(JSON.stringify(arr)) > 750000) {
                 arr.pop();
             }
             return arr;
@@ -9373,12 +9810,12 @@
             const uKey = targetUsername.toLowerCase();
             const notifRef = db.collection("notifications").doc(uKey);
             const isOwnerTarget = isOwnerUsername(targetUsername);
+            const isSameUser = Boolean(currentUser && currentUser.username.toLowerCase() === uKey);
 
             const buildNextLogs = (oldLogs) => {
                 const exists = oldLogs.some(x => getNotifUniqueKey(x) === getNotifUniqueKey(newLog));
-                if (exists) return oldLogs;
-                const combined = [newLog, ...oldLogs];
-                // Chủ Web: KHÔNG giới hạn số lượng thông báo (chỉ giữ dưới trần vật lý 1MB của Firestore)
+                if (exists) return sortLogsNewestFirst(oldLogs);
+                const combined = sortLogsNewestFirst([newLog, ...oldLogs]);
                 return isOwnerTarget ? trimLogsOnlyAtFirestoreByteCap(combined) : combined.slice(0, maxLimit);
             };
 
@@ -9393,8 +9830,10 @@
                         tx.set(notifRef, { logs: mergedLogs }, { merge: true });
                     });
                 } catch (_) {
-                    const snap = await notifRef.get();
-                    const oldLogs = snap.exists && Array.isArray(snap.data()?.logs) ? snap.data().logs : [];
+                    const snap = await notifRef.get({ source: 'server' }).catch(() => null);
+                    if (!snap && !isSameUser) return;
+                    const safeSnap = snap || await notifRef.get();
+                    const oldLogs = safeSnap.exists && Array.isArray(safeSnap.data()?.logs) ? safeSnap.data().logs : [];
                     mergedLogs = buildNextLogs(oldLogs);
                     await notifRef.set({ logs: mergedLogs }, { merge: true });
                 }
@@ -9481,12 +9920,9 @@
             }, 900);
         }
 
-        // Mốc hồi: tối đa 6 tiếng gần nhất VÀ bắt buộc phải nằm trong ngày hôm nay (từ 00:00 hôm nay)
+        // Khóa cứng đúng chuẩn 12 tiếng đổ lại gần nhất (không bị lố sang ngày hôm qua/hôm kia)
         function getTodaySixHourCutoffMs() {
-            const now = Date.now();
-            const startOfToday = new Date();
-            startOfToday.setHours(0, 0, 0, 0);
-            return Math.max(startOfToday.getTime(), now - (6 * 3600 * 1000));
+            return Date.now() - (12 * 3600 * 1000);
         }
 
         function isCharAlreadyApprovedForUser(username, charId, failTs = 0) {
@@ -9515,18 +9951,20 @@
             );
         }
 
-        async function restoreOwnerMissingNotifications() {
+        async function restoreOwnerMissingNotifications(forceIgnoreDismissed = false) {
             if (!checkIsOwnerAccount()) return;
             const ownerKey = OWNER_USER.toLowerCase();
             const notifRef = db.collection("notifications").doc(ownerKey);
-            const cutoffMs = getTodaySixHourCutoffMs();
+            // Khóa đúng boong 12 tiếng gần nhất
+            const cutoffMs = Date.now() - (12 * 3600 * 1000);
 
             try {
-                const snap = await notifRef.get();
+                let snap;
+                try { snap = await notifRef.get({ source: 'server' }); } catch (_) { snap = await notifRef.get(); }
                 window._ownerNotifDocSynced = true;
                 const docData = snap.exists ? (snap.data() || {}) : {};
                 const currentLogs = Array.isArray(docData.logs) ? [...docData.logs] : [];
-                const dismissed = new Set(Array.isArray(docData.dismissedKeys) ? docData.dismissedKeys : []);
+                const dismissed = forceIgnoreDismissed ? new Set() : new Set(Array.isArray(docData.dismissedKeys) ? docData.dismissedKeys : []);
 
                 const existingIds = new Set(currentLogs.map(x => getNotifUniqueKey(x)));
                 const existingActIds = new Set(currentLogs.map(x => x.activityId).filter(Boolean));
@@ -9598,7 +10036,7 @@
                     });
                 });
 
-                // 4. Hồi các báo lỗi web SOS CHƯA XEM trong 6 tiếng hôm nay
+                // 4. Hồi các báo lỗi web SOS CHƯA XEM trong 12 tiếng
                 (pendingSosReports || []).forEach(rep => {
                     const ts = Number(rep.createdAt) || 0;
                     if (ts < cutoffMs) return;
@@ -9616,11 +10054,9 @@
                     });
                 });
 
-                // 5. Hồi toàn bộ thông báo bị sót CHỈ TRONG 6 TIẾNG HÔM NAY (trừ mini game và trừ những cái đã duyệt trước đó)
+                // 5. Hồi toàn bộ hoạt động của user trong 12 tiếng (không sót)
                 (memberActivities || []).forEach(act => {
                     const cat = getActivityCategory(act);
-                    if (cat === 'wheel') return;
-
                     const actTs = Number(act.createdAt) || 0;
                     if (actTs < cutoffMs) return;
 
@@ -9631,14 +10067,12 @@
                         const id = `restored-fail-${act.id}`;
                         if (dismissed.has(id) || dismissed.has(`act:${act.id}`) || existingIds.has(id) || existingActIds.has(act.id)) return;
                         const actCharId = act.charId || '';
-                        if (isCharAlreadyApprovedForUser(actUser, actCharId, actTs)) return;
-
                         const modeLabel = act.proofMode || '';
                         const charName = act.charName || 'Nhân vật';
                         const reason = act.failReason || act.details || 'Không rõ lý do';
                         const title = act.title || `Duyệt thất bại (${modeLabel || 'Ảnh'}) ❌`;
                         const body = `${actUser} duyệt cho "${charName}" bị từ chối. Lý do: ${reason}`;
-                        if (existingBodyKeys.has(`${title}|${body}`)) return;
+                        if (currentLogs.some(x => !x.activityId && `${x.title || ''}|${x.body || ''}` === `${title}|${body}` && Math.abs((Number(x.createdAt) || 0) - actTs) < 15000)) return;
                         candidates.push({
                             id,
                             createdAt: actTs,
@@ -9660,9 +10094,8 @@
 
                     const title = cat === 'link'
                         ? `🔓 ${act.title || 'Mở khóa link'}`
-                        : (cat === 'comment' ? `💬 ${act.title || 'Bình luận mới'}` : `✨ ${act.title || 'Hoạt động mới'}`);
+                        : (cat === 'comment' ? `💬 ${act.title || 'Bình luận mới'}` : (cat === 'wheel' ? `🎮 ${act.title || 'Mini Game'}` : `✨ ${act.title || 'Hoạt động mới'}`));
                     const body = `${actUser}${act.details ? `: ${act.details}` : ''}`;
-                    if (existingBodyKeys.has(`${title}|${body}`)) return;
 
                     candidates.push({
                         id,
@@ -9674,12 +10107,21 @@
                     });
                 });
 
-                if (candidates.length === 0) return;
+                if (candidates.length === 0) {
+                    if (forceRestoreOnce && (memberActivities || []).length > 0) {
+                        try { localStorage.setItem('palette_owner_force_restore_12h_v3', 'done'); } catch (_) {}
+                    }
+                    return;
+                }
 
-                // Không giới hạn số lượng thông báo của Chủ Web
-                const nextLogs = trimLogsOnlyAtFirestoreByteCap(
-                    [...currentLogs, ...candidates].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
-                );
+                // Chỉ giữ lại những thông báo trong vòng 12 tiếng đổ lại gần nhất (Lọc bỏ tin cũ hơn 12 tiếng)
+                const mergedAll = [...currentLogs, ...candidates];
+                const strictlyIn12hLogs = mergedAll.filter(x => getExactItemTimestampMs(x) >= cutoffMs);
+
+                // Sắp xếp MỚI NHẤT VỪA XẢY RA LUÔN NẰM Ở TRÊN ĐẦU
+                strictlyIn12hLogs.sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
+
+                const nextLogs = trimLogsOnlyAtFirestoreByteCap(strictlyIn12hLogs);
 
                 await notifRef.set({ logs: nextLogs }, { merge: true });
                 userNotificationLogs[ownerKey] = nextLogs;
@@ -9690,6 +10132,97 @@
                 console.warn("Lỗi khôi phục thông báo chủ web:", e);
             }
         }
+
+        let _oneTime12hStarted = false;
+        (function runOneTime12hRecoveryOnce() {
+            let tries = 0;
+            const timer = setInterval(async () => {
+                tries++;
+                if (tries > 30) { clearInterval(timer); return; }
+                if (typeof db === 'undefined' || !checkIsOwnerAccount()) return;
+                clearInterval(timer);
+
+                await syncRecentSixHourActivities(true, true);
+            }, 1500);
+        })();
+
+        let _livePollBusy = false;
+        let _livePollErrShown = false;
+        async function ownerLivePollNewActivities() {
+            if (_livePollBusy || typeof db === 'undefined' || !checkIsOwnerAccount()) return;
+            _livePollBusy = true;
+            try {
+                const cutoff12h = Date.now() - (12 * 3600 * 1000);
+                // Chỉ lấy thành viên đăng ký mới trong 12h từ server (không tải 2.000 users mỗi 20 giây)
+                db.collection("users").where("createdAt", ">=", cutoff12h).get({ source: 'server' }).then(uSnap => {
+                    let changedUser = false;
+                    uSnap.forEach(doc => {
+                        if (!registeredUsers[doc.id]) changedUser = true;
+                        registeredUsers[doc.id] = doc.data();
+                    });
+                    if (changedUser) {
+                        updateRegisteredUsersCountUI();
+                        if (!document.getElementById('registeredUsersModal')?.classList.contains('hidden')) {
+                            renderUsersModalContent();
+                        }
+                    }
+                }).catch(() => {});
+
+                const known = new Set((memberActivities || []).map(a => a.id));
+                const rawNewest = (memberActivities || []).reduce((m, a) => Math.max(m, getExactItemTimestampMs(a)), 0);
+                const newest = Math.min(rawNewest, Date.now());
+                const since = newest > cutoff12h ? Math.max(cutoff12h, newest - (15 * 60 * 1000)) : cutoff12h;
+                let snap;
+                try {
+                    snap = await db.collection("activities").where("createdAt", ">", since).get({ source: 'server' });
+                } catch (e) {
+                    console.warn("Poll activities lỗi:", e);
+                    if (!_livePollErrShown) {
+                        _livePollErrShown = true;
+                        try { showInAppNotifyToast("⚠️ Không đọc được hoạt động mới", String(e?.code || '') + ' ' + String(e?.message || '').slice(0, 140)); } catch (_) {}
+                    }
+                    return;
+                }
+                const fresh = [];
+                snap.forEach(d => {
+                    const item = { id: d.id, ...d.data() };
+                    if (!known.has(d.id) && getExactItemTimestampMs(item) >= cutoff12h) {
+                        fresh.push(item);
+                    }
+                });
+                if (fresh.length === 0) return;
+
+                memberActivities = [...fresh, ...(memberActivities || [])]
+                    .filter(a => getExactItemTimestampMs(a) >= cutoff12h)
+                    .sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
+
+                const shown = fresh
+                    .filter(a => !isOwnerUsername(a.username || ''))
+                    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+                if (shown.length === 1) {
+                    const a = shown[0];
+                    showInAppNotifyToast(`${a.username}: ${a.title}`, a.details || '', () => openUsersListModal('activities'));
+                } else if (shown.length > 1) {
+                    const a = shown[0];
+                    showInAppNotifyToast(`⚡ Có ${shown.length} hoạt động mới`, `${a.username}: ${a.title}`, () => openUsersListModal('activities'));
+                }
+
+                try {
+                    ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                    updateOwnerUnreadActivityBadge();
+                    updateActivitiesBadgeUI();
+                    renderUsersModalContent();
+                } catch (_) {}
+
+                await syncNewActivitiesToOwnerNotifications(fresh);
+            } catch (e) {
+                console.warn("Lỗi poll hoạt động mới:", e);
+            } finally {
+                _livePollBusy = false;
+            }
+        }
+        setInterval(() => { ownerLivePollNewActivities(); }, 20000);
+        setTimeout(() => { ownerLivePollNewActivities(); }, 6000);
 
         function updateRegisteredUsersCountUI() {
             const count = Object.keys(registeredUsers).length;
@@ -9753,37 +10286,115 @@
             playCheerfulClickSound();
         }
 
-        // Tự động nhận diện phân loại của từng hoạt động
+        // Tự động nhận diện phân loại chuẩn xác:
+        // - Lỗi: CHỈ là user bị hệ thống/AI từ chối duyệt
+        // - SOS: CHỈ là user bấm nhờ duyệt tay gửi vào chờ duyệt
         function getActivityCategory(act) {
-            if (act.actType === 'sos' || (act.title || '').toLowerCase().includes('gửi sos duyệt link') || (act.title || '').toLowerCase().includes('bấm help')) return 'other';
-            if (act.actType === 'fail') return 'fail';
-            if (act.actType === 'link') return 'link';
-            if (act.actType === 'comment') return 'comment';
-            if (act.actType === 'wheel') return 'wheel';
-
+            if (!act) return 'other';
             const t = (act.title || '').toLowerCase();
-            if (t.includes('thất bại') || t.includes('từ chối')) return 'fail';
-            if (t.includes('mở khóa') || t.includes('đổi 10 chì') || t.includes('link') || t.includes('lấy link')) return 'link';
-            if (t.includes('bình luận') || t.includes('trả lời') || t.includes('cmt') || t.includes('feedback')) return 'comment';
-            if (t.includes('vòng xoay') || t.includes('thẻ màu may mắn') || t.includes('bốc bài') || t.includes('quay') || t.includes('trúng') || t.includes('ô trống') || t.includes('x và o') || t.includes('cược màu') || t.includes('lấy vía') || t.includes('xì dách') || t.includes('xi dach') || t.includes('ghép đôi')) return 'wheel';
+            const d = (act.details || '').toLowerCase();
+
+            // 1. SOS: User bấm nhờ duyệt tay / gửi SOS chờ duyệt
+            if (act.actType === 'sos' || t.includes('sos') || t.includes('help') || t.includes('nhờ duyệt') || act.sourceReqId) {
+                return 'sos';
+            }
+
+            // 2. LỖI: Chỉ những lượt bị AI từ chối / duyệt thất bại
+            if (act.actType === 'fail' || act.isFail || t.includes('thất bại') || t.includes('từ chối') || d.includes('bị từ chối')) {
+                return 'fail';
+            }
+
+            // 3. Mở link
+            if (act.actType === 'link' || t.includes('mở khóa') || t.includes('đổi 10 chì') || t.includes('6 chì') || t.includes('duyệt mở link')) {
+                return 'link';
+            }
+
+            // 4. Bình luận / Feedback
+            if (act.actType === 'comment' || t.includes('bình luận') || t.includes('trả lời') || t.includes('ping')) {
+                return 'comment';
+            }
+
+            // 5. Mini Game
+            if (act.actType === 'wheel' || t.includes('vòng xoay') || t.includes('thẻ màu') || t.includes('bốc bài') || t.includes('x và o') || t.includes('cược màu') || t.includes('xì dách')) {
+                return 'wheel';
+            }
+
             return 'other';
+        }
+
+        // Trích xuất mili-giây chuẩn xác từ mọi định dạng thông báo để không bao giờ bị sai mốc giờ
+        function getExactItemTimestampMs(item) {
+            if (!item) return 0;
+            if (item.createdAt && typeof item.createdAt === 'object') {
+                if (typeof item.createdAt.toMillis === 'function') return item.createdAt.toMillis();
+                if (item.createdAt.seconds) return item.createdAt.seconds * 1000;
+            }
+            const num = Number(item.createdAt);
+            if (Number.isFinite(num) && num > 1000000000000) return num;
+            if (item._seconds) return item._seconds * 1000;
+            if (Number.isFinite(Number(item.timestamp)) && Number(item.timestamp) > 1000000000000) return Number(item.timestamp);
+
+            // Trích xuất timestamp từ id dạng cmt-17129..., act-17129..., fail-17129...
+            if (item.id) {
+                const m = String(item.id).match(/\d{13}/);
+                if (m) return parseInt(m[0], 10);
+            }
+
+            const tStr = String(item.time || item.timestamp || '').trim();
+            if (!tStr) return 0;
+
+            // Bắt chuỗi giờ:phút:giây ngày/tháng/năm chuẩn tiếng Việt
+            let match = tStr.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+            if (match) {
+                const hour = parseInt(match[1], 10);
+                const min = parseInt(match[2], 10);
+                const sec = match[3] ? parseInt(match[3], 10) : 0;
+                const day = parseInt(match[4], 10);
+                const month = parseInt(match[5], 10) - 1;
+                const year = parseInt(match[6], 10);
+                const parsed = new Date(year, month, day, hour, min, sec).getTime();
+                if (parsed > 0) return parsed;
+            }
+
+            // Bắt chuỗi ngày/tháng/năm giờ:phút:giây
+            match = tStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if (match) {
+                const day = parseInt(match[1], 10);
+                const month = parseInt(match[2], 10) - 1;
+                const year = parseInt(match[3], 10);
+                const hour = parseInt(match[4], 10);
+                const min = parseInt(match[5], 10);
+                const sec = match[6] ? parseInt(match[6], 10) : 0;
+                const parsed = new Date(year, month, day, hour, min, sec).getTime();
+                if (parsed > 0) return parsed;
+            }
+
+            const dParsed = Date.parse(tStr);
+            if (!isNaN(dParsed) && dParsed > 1000000000000) return dParsed;
+            return 0;
+        }
+
+        function parseLogTimestampMs(item) {
+            return getExactItemTimestampMs(item);
+        }
+
+        // Sắp xếp MỚI NHẤT lên hàng đầu tiên, cũ dần xuống dưới
+        function sortLogsNewestFirst(logs) {
+            if (!Array.isArray(logs)) return [];
+            return [...logs].sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
         }
 
         // Hàm tính thời gian hiển thị chính xác (Dùng cho cả cmt và hoạt động)
         function formatCommentTime(item) {
-            let ms = item.createdAt;
-            if (!ms && item.id) {
-                const match = String(item.id).match(/\d{10,}/);
-                if (match) ms = parseInt(match[0]);
-            }
-            if (!ms || isNaN(ms)) return item.timestamp || 'Vừa xong';
+            const ms = getExactItemTimestampMs(item);
+            if (!ms || isNaN(ms)) return item.timestamp || item.time || 'Vừa xong';
 
             const now = Date.now();
-            const diffSec = Math.max(0, Math.floor((now - ms) / 1000));
+            const diffSec = Math.floor((now - ms) / 1000);
 
-            if (diffSec < 45) return 'Vừa xong';
-            if (diffSec < 3600) return `${Math.floor(diffSec / 60)} phút trước`;
-            if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} giờ trước`;
+            if (diffSec < 45 && diffSec >= -10) return 'Vừa xong';
+            if (diffSec < 3600 && diffSec >= 45) return `${Math.floor(diffSec / 60)} phút trước`;
+            if (diffSec < 86400 && diffSec >= 3600) return `${Math.floor(diffSec / 3600)} giờ trước`;
 
             const d = new Date(ms);
             const hh = String(d.getHours()).padStart(2, '0');
@@ -9953,9 +10564,40 @@
             return getUserFavoritedChars(username).length;
         }
 
+        function isApprovedSosActivity(act) {
+            if (!act) return false;
+            const titleLow = (act.title || '').toLowerCase();
+            const isSos = act.actType === 'sos' || titleLow.includes('gửi sos duyệt link') || titleLow.includes('bấm help nhờ duyệt link');
+            if (!isSos) return false;
+            if (!act.charId) return false;
+            return isCharAlreadyApprovedForUser(act.username, act.charId, Number(act.createdAt) || 0);
+        }
+
+       function getTrackedActivitiesSinceBaseline() {
+            // Khóa cứng: CHỈ LẤY ĐÚNG TRONG VÒNG 12 TIẾNG GẦN NHẤT ĐỔ LẠI
+            const cutoffMs = Date.now() - (12 * 3600 * 1000);
+            const seenIds = new Set();
+            const result = [];
+
+            // Ép sắp xếp toán học: MỚI NHẤT VỪA XẢY RA LUÔN NẰM Ở ĐẦU TIÊN
+            const sorted = [...memberActivities].sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
+
+            sorted.forEach(act => {
+                const ts = getExactItemTimestampMs(act);
+                // BỎ QUA TOÀN BỘ CÁC TIN CŨ HƠN 12 TIẾNG
+                if (ts < cutoffMs) return;
+                const uid = act.id || `${act.username}_${act.title}_${ts}`;
+                if (seenIds.has(uid)) return;
+                seenIds.add(uid);
+                result.push(act);
+            });
+
+            return result;
+        }
+
         function updateActivitiesBadgeUI() {
             const badge = document.getElementById('tabBadgeActivities');
-            if (badge) badge.innerText = memberActivities.length;
+            if (badge) badge.innerText = getTrackedActivitiesSinceBaseline().length;
         }
 
         function switchUsersModalTab(tabName) {
@@ -9999,7 +10641,7 @@
             const regBadge = document.getElementById('tabBadgeRegistered');
             const actBadge = document.getElementById('tabBadgeActivities');
             if (regBadge) regBadge.innerText = totalUsers;
-            if (actBadge) actBadge.innerText = memberActivities.length;
+            if (actBadge) actBadge.innerText = getTrackedActivitiesSinceBaseline().length;
 
             // ================= MỤC 1: DANH SÁCH ĐÃ ĐĂNG KÝ (TỐI ƯU O(N) + PHÂN TRANG SIÊU MƯỢT) =================
             if (activeUsersModalTab === 'registered') {
@@ -10043,7 +10685,11 @@
                 });
 
                 memberRows.sort((a, b) => {
-                    if (memberSortCriteria === 'unlocked') {
+                    if (memberSortCriteria === 'newest') {
+                        const ta = Number(a.u?.createdAt) || 0;
+                        const tb = Number(b.u?.createdAt) || 0;
+                        if (tb !== ta) return tb - ta;
+                    } else if (memberSortCriteria === 'unlocked') {
                         if (b.unlCount !== a.unlCount) return b.unlCount - a.unlCount;
                         if (b.pencils !== a.pencils) return b.pencils - a.pencils;
                     } else {
@@ -10053,7 +10699,6 @@
                     return a.uName.localeCompare(b.uName);
                 });
 
-                // Thanh tìm kiếm thành viên siêu nhanh
                 const searchBar = document.createElement('div');
                 searchBar.className = "mb-2 shrink-0";
                 searchBar.innerHTML = `
@@ -10062,13 +10707,16 @@
                 container.appendChild(searchBar);
 
                 const rankBar = document.createElement('div');
-                rankBar.className = "flex items-center gap-1.5 p-1 bg-black/45 border border-white/10 rounded-2xl mb-2.5 shrink-0";
+                rankBar.className = "grid grid-cols-3 gap-1 p-1 bg-black/45 border border-white/10 rounded-2xl mb-2.5 shrink-0";
                 rankBar.innerHTML = `
-                    <button type="button" onclick="setMemberSortCriteria('unlocked')" class="flex-1 py-1 px-2 rounded-xl text-[10.5px] font-extrabold transition active:scale-95 flex items-center justify-center gap-1 ${memberSortCriteria === 'unlocked' ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-[0_0_10px_rgba(52,211,153,0.4)]' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        <span>🔓 Mở nhiều char nhất</span>
+                    <button type="button" onclick="setMemberSortCriteria('unlocked')" class="py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition active:scale-95 flex items-center justify-center gap-1 ${memberSortCriteria === 'unlocked' ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-[0_0_10px_rgba(52,211,153,0.4)]' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
+                        <span>🔓 Mở nhiều</span>
                     </button>
-                    <button type="button" onclick="setMemberSortCriteria('pencils')" class="flex-1 py-1 px-2 rounded-xl text-[10.5px] font-extrabold transition active:scale-95 flex items-center justify-center gap-1 ${memberSortCriteria === 'pencils' ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white shadow-[0_0_10px_rgba(251,191,36,0.4)]' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        <span>✏️ Nhiều chì nhất</span>
+                    <button type="button" onclick="setMemberSortCriteria('pencils')" class="py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition active:scale-95 flex items-center justify-center gap-1 ${memberSortCriteria === 'pencils' ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white shadow-[0_0_10px_rgba(251,191,36,0.4)]' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
+                        <span>✏️ Nhiều chì</span>
+                    </button>
+                    <button type="button" onclick="setMemberSortCriteria('newest')" class="py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition active:scale-95 flex items-center justify-center gap-1 ${memberSortCriteria === 'newest' ? 'bg-gradient-to-r from-sky-500 to-purple-500 text-white shadow-[0_0_10px_rgba(56,189,248,0.4)]' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
+                        <span>🆕 Mới nhất</span>
                     </button>
                 `;
                 container.appendChild(rankBar);
@@ -10184,113 +10832,70 @@
                 }
             }
 
-            // ================= MỤC 2: TỔNG HỢP 6 TIẾNG GẦN ĐÂY & HOẠT ĐỘNG THỜI GIAN THỰC =================
+            // ================= MỤC 2: TỔNG HỢP THÔNG BÁO (MỚI NHẤT ➔ CŨ) =================
             else if (activeUsersModalTab === 'activities') {
-                if (activeActivitySubFilter === 'recent3h') activeActivitySubFilter = 'all';
+                if (!['all', 'link', 'comment', 'fail', 'wheel', 'other'].includes(activeActivitySubFilter)) {
+                    activeActivitySubFilter = 'all';
+                }
 
-                const sixHoursAgo = getTodaySixHourCutoffMs();
-                const acts6h = memberActivities.filter(a => (Number(a.createdAt) || 0) >= sixHoursAgo);
-                const link6h = acts6h.filter(a => getActivityCategory(a) === 'link').length;
-                const cmt6h = acts6h.filter(a => getActivityCategory(a) === 'comment').length;
-                const fail6h = acts6h.filter(a => getActivityCategory(a) === 'fail').length;
-                const other6h = acts6h.filter(a => getActivityCategory(a) === 'other').length;
-                const sosLinkWait = pendingManualLinkRequests.length;
-                const sosBugWait = pendingSosReports.length;
+                const trackedActs = getTrackedActivitiesSinceBaseline();
+                const linkCount = trackedActs.filter(a => getActivityCategory(a) === 'link').length;
+                const cmtCount = trackedActs.filter(a => getActivityCategory(a) === 'comment').length;
+                const failCount = trackedActs.filter(a => getActivityCategory(a) === 'fail').length;
+                const sosCount = trackedActs.filter(a => getActivityCategory(a) === 'sos').length + pendingManualLinkRequests.length + pendingSosReports.length;
+                const wheelCount = trackedActs.filter(a => getActivityCategory(a) === 'wheel').length;
+                const otherCount = trackedActs.filter(a => getActivityCategory(a) === 'other').length;
                 const shopWait = pendingPencilRequests.length + pendingCmtRewards.length;
 
-                // Bảng Tổng hợp thông báo 6 tiếng gần đây chia theo từng mục
                 const summary6hBox = document.createElement('div');
                 summary6hBox.className = "bg-gradient-to-br from-pink-500/15 via-purple-500/15 to-sky-500/15 border border-pink-300/45 rounded-2xl p-3 mb-2.5 space-y-2 shrink-0";
                 summary6hBox.innerHTML = `
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-black pastel-fast-wave">📊 Tổng thông báo 6 tiếng gần đây</span>
-                        <button type="button" onclick="syncRecentSixHourActivities(false)" class="text-[10px] bg-white/10 hover:bg-white/20 border border-white/20 text-sky-100 font-bold px-2 py-0.5 rounded-lg active:scale-95 transition">
-                            🔄 Quét lại tin sót
-                        </button>
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-xs font-black pastel-fast-wave">📊 Tổng thông báo (Mới nhất ➔ Cũ)</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="setActivitySubFilter('all')" class="text-[10px] px-2 py-0.5 rounded-lg font-extrabold active:scale-95 transition border ${activeActivitySubFilter === 'all' ? 'bg-pink-500/35 border-pink-300 text-white' : 'bg-white/10 hover:bg-white/20 border-white/20 text-sky-100'}">
+                                📋 Tất cả (${trackedActs.length})
+                            </button>
+                            <button type="button" onclick="syncRecentSixHourActivities(false)" class="text-[10px] bg-white/10 hover:bg-white/20 border border-white/20 text-sky-100 font-bold px-2 py-0.5 rounded-lg active:scale-95 transition">
+                                🔄 Quét lại tin sót
+                            </button>
+                        </div>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10.5px] font-bold">
-                        <button type="button" onclick="setActivitySubFilter('link')" class="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-300/35 text-emerald-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            🔓 Mở Link (6h): <b class="text-white">${link6h}</b>
+                        <button type="button" onclick="setActivitySubFilter('link')" class="bg-emerald-500/15 hover:bg-emerald-500/25 border ${activeActivitySubFilter === 'link' ? 'border-emerald-200 ring-2 ring-emerald-300/60 bg-emerald-500/30' : 'border-emerald-300/35'} text-emerald-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            🔓 Mở Link: <b class="text-white">${linkCount}</b>
                         </button>
-                        <button type="button" onclick="setActivitySubFilter('comment')" class="bg-pink-500/15 hover:bg-pink-500/25 border border-pink-300/35 text-pink-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            💬 Bình luận (6h): <b class="text-white">${cmt6h}</b>
+                        <button type="button" onclick="setActivitySubFilter('comment')" class="bg-pink-500/15 hover:bg-pink-500/25 border ${activeActivitySubFilter === 'comment' ? 'border-pink-200 ring-2 ring-pink-300/60 bg-pink-500/30' : 'border-pink-300/35'} text-pink-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            💬 Bình luận: <b class="text-white">${cmtCount}</b>
                         </button>
-                        <button type="button" onclick="setActivitySubFilter('fail')" class="bg-red-500/15 hover:bg-red-500/25 border border-red-300/35 text-red-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            ❌ Lỗi ảnh (6h): <b class="text-white">${fail6h}</b>
+                        <button type="button" onclick="setActivitySubFilter('wheel')" class="bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border ${activeActivitySubFilter === 'wheel' ? 'border-fuchsia-200 ring-2 ring-fuchsia-300/60 bg-fuchsia-500/30' : 'border-fuchsia-300/35'} text-fuchsia-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            🎮 Mini Game: <b class="text-white">${wheelCount}</b>
                         </button>
-                        <button type="button" onclick="closeUsersListModal(); openLinkReviewModal();" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-300/40 text-amber-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            🆘 Chờ duyệt SOS: <b class="text-white">${sosLinkWait + sosBugWait}</b>
+                        <button type="button" onclick="setActivitySubFilter('fail')" class="bg-red-500/15 hover:bg-red-500/25 border ${activeActivitySubFilter === 'fail' ? 'border-red-200 ring-2 ring-red-300/60 bg-red-500/30' : 'border-red-300/35'} text-red-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            ❌ Bị từ chối (Lỗi): <b class="text-white">${failCount}</b>
+                        </button>
+                        <button type="button" onclick="closeUsersListModal(); openLinkReviewModal();" class="bg-amber-500/15 hover:bg-amber-500/25 border ${activeActivitySubFilter === 'sos' ? 'border-amber-200 ring-2 ring-amber-300/60 bg-amber-500/30' : 'border-amber-300/40'} text-amber-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            🆘 Chờ duyệt tay (SOS): <b class="text-white">${sosCount}</b>
                         </button>
                         <button type="button" onclick="closeUsersListModal(); openPencilShopModal();" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-300/35 text-purple-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
                             ✏️ Ping/Cmt chờ: <b class="text-white">${shopWait}</b>
                         </button>
-                        <button type="button" onclick="setActivitySubFilter('other')" class="bg-sky-500/15 hover:bg-sky-500/25 border border-sky-300/35 text-sky-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            ✨ Điểm danh/New: <b class="text-white">${other6h}</b>
+                        <button type="button" onclick="setActivitySubFilter('other')" class="col-span-2 sm:col-span-3 bg-sky-500/15 hover:bg-sky-500/25 border ${activeActivitySubFilter === 'other' ? 'border-sky-200 ring-2 ring-sky-300/60 bg-sky-500/30' : 'border-sky-300/35'} text-sky-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            ✨ Điểm danh / Thành viên mới: <b class="text-white">${otherCount}</b>
                         </button>
                     </div>
                 `;
                 container.appendChild(summary6hBox);
 
-                if (memberActivities.length === 0) {
-                    const emptyMsg = document.createElement('div');
-                    emptyMsg.className = "text-xs text-sky-200/60 italic text-center py-6";
-                    emptyMsg.innerText = "Chưa có hoạt động nào được ghi nhận.";
-                    container.appendChild(emptyMsg);
-                    return;
-                }
-
-                const linkCount = memberActivities.filter(a => getActivityCategory(a) === 'link').length;
-                const cmtCount = memberActivities.filter(a => getActivityCategory(a) === 'comment').length;
-                const failCount = memberActivities.filter(a => getActivityCategory(a) === 'fail').length;
-                const wheelCount = memberActivities.filter(a => getActivityCategory(a) === 'wheel').length;
-                const otherCount = memberActivities.filter(a => getActivityCategory(a) === 'other').length;
-                const allCount = memberActivities.length;
-
-                const filterBar = document.createElement('div');
-                filterBar.className = "flex items-center gap-1 p-1 bg-black/40 rounded-2xl border border-white/10 mb-2.5 overflow-x-auto no-scrollbar shrink-0 select-none";
-                filterBar.innerHTML = `
-                    <button type="button" onclick="setActivitySubFilter('all')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'all' ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        Tất cả (${allCount})
-                    </button>
-                    <button type="button" onclick="setActivitySubFilter('link')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'link' ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        🔓 Mở Link (${linkCount})
-                    </button>
-                    <button type="button" onclick="setActivitySubFilter('comment')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'comment' ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        💬 Cmt (${cmtCount})
-                    </button>
-                    <button type="button" onclick="setActivitySubFilter('fail')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'fail' ? 'bg-gradient-to-r from-red-500 to-rose-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        ❌ SOS & Lỗi (${failCount})
-                    </button>
-                    <button type="button" onclick="setActivitySubFilter('other')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'other' ? 'bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        ✨ Khác (${otherCount})
-                    </button>
-                    <button type="button" onclick="setActivitySubFilter('wheel')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap transition active:scale-95 ${activeActivitySubFilter === 'wheel' ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        🎮 Mini Game (${wheelCount})
-                    </button>
-                `;
-                container.appendChild(filterBar);
-
-                const filteredList = memberActivities.filter(act => {
+                const filteredList = trackedActs.filter(act => {
                     if (activeActivitySubFilter === 'all') return true;
                     return getActivityCategory(act) === activeActivitySubFilter;
                 });
 
-                // Nút xóa sạch riêng từng mục con (khi đang đứng ở tab Mở Link / Cmt / Vòng Xoay / Thất Bại)
-                if (activeActivitySubFilter !== 'all' && filteredList.length > 0) {
-                    const subClearBar = document.createElement('div');
-                    subClearBar.className = "mb-2 flex justify-end";
-                    subClearBar.innerHTML = `
-                        <button type="button" onclick="clearActivitiesByCategory('${activeActivitySubFilter}')" class="text-[10.5px] font-bold px-2.5 py-1 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-400/30 transition active:scale-95 flex items-center gap-1">
-                            <span>🗑️ Xóa riêng mục này (${filteredList.length})</span>
-                        </button>
-                    `;
-                    container.appendChild(subClearBar);
-                }
-
                 if (filteredList.length === 0) {
                     const emptyDiv = document.createElement('div');
                     emptyDiv.className = "text-xs text-sky-200/50 italic text-center py-6";
-                    emptyDiv.innerText = "Chưa có hoạt động nào trong mục này.";
+                    emptyDiv.innerText = "Chưa có thông báo nào trong mục này.";
                     container.appendChild(emptyDiv);
                     return;
                 }
@@ -10349,6 +10954,12 @@
                             ? '<span class="text-[9px] bg-red-500/25 text-red-300 border border-red-400/40 px-1.5 py-0.2 rounded-full font-bold shrink-0">❌ Thất Bại</span><span class="text-[9px] bg-emerald-500/25 text-emerald-200 border border-emerald-300/45 px-1.5 py-0.2 rounded-full font-bold shrink-0">🔓 Đã lấy link</span>'
                             : '<span class="text-[9px] bg-red-500/25 text-red-300 border border-red-400/40 px-1.5 py-0.2 rounded-full font-bold shrink-0">❌ Thất Bại</span><span class="text-[9px] bg-amber-500/25 text-amber-200 border border-amber-300/45 px-1.5 py-0.2 rounded-full font-bold shrink-0">🔒 Chưa lấy link</span>';
                         borderClass = gotLinkInAct ? 'border-emerald-300/35 bg-emerald-500/10' : 'border-red-400/35 bg-red-500/10';
+                    } else if (cat === 'sos') {
+                        badgeHtml = '<span class="text-[9px] bg-amber-500/25 text-amber-200 border border-amber-300/50 px-1.5 py-0.2 rounded-full font-bold shrink-0">🆘 Chờ duyệt SOS</span>';
+                        borderClass = 'border-amber-300/40 bg-amber-500/10';
+                    } else if (cat === 'sos') {
+                        badgeHtml = '<span class="text-[9px] bg-amber-500/25 text-amber-200 border border-amber-300/50 px-1.5 py-0.2 rounded-full font-bold shrink-0">🆘 Chờ duyệt SOS</span>';
+                        borderClass = 'border-amber-300/40 bg-amber-500/10';
                     }
 
                     const targetChar = findCharForActivity(act);
@@ -10549,167 +11160,280 @@
 
         let isSyncingSixHours = false;
 
-        // TỰ ĐỘNG QUÉT & CẬP NHẬT TOÀN BỘ THÔNG BÁO + HOẠT ĐỘNG BỊ SÓT TRONG 6 TIẾNG GẦN ĐÂY
-        async function syncRecentSixHourActivities(silent = true) {
+        // TỰ ĐỘNG QUÉT TRỰC TIẾP TỪ SERVER & HỒI LẠI TOÀN BỘ THÔNG BÁO BỊ SÓT TỪ 12 TIẾNG TRƯỚC ĐẾN NAY
+        async function syncRecentSixHourActivities(silent = true, forceIgnoreDismissed = false) {
             if (!checkIsOwnerAccount() || isSyncingSixHours) return;
             isSyncingSixHours = true;
-            const sixHoursAgo = getTodaySixHourCutoffMs();
+            // CHỈ QUÉT CHÍNH XÁC 12 TIẾNG GẦN NHẤT ĐỔ LẠI TRỰC TIẾP TRÊN SERVER (KHÔNG TẢI 16.000 TIN CŨ)
+            const cutoffMs = Date.now() - (12 * 3600 * 1000);
+            const refreshBtn = document.querySelector("button[onclick*='syncRecentSixHourActivities']");
+            if (refreshBtn) refreshBtn.innerText = "⏳ Đang quét server (12h)...";
+
+            let serverHitQuota = false;
+            let serverErrMsg = '';
+            const fetchServerFirst = (ref) => ref.get({ source: 'server' }).catch((err) => {
+                const msg = String(err?.code || err?.message || '');
+                if (msg.includes('resource-exhausted') || msg.toLowerCase().includes('quota')) {
+                    serverHitQuota = true;
+                } else if (!serverErrMsg && msg) {
+                    serverErrMsg = msg;
+                }
+                return ref.get().catch(() => null);
+            });
 
             try {
-                const existingLinkCombos = new Set();
-                const existingCommentIds = new Set();
-                const existingUserRegKeys = new Set();
-                const existingSosIds = new Set();
+                // 1. Quét song song tất cả các nguồn CHỈ TRONG VÒNG 12 TIẾNG trên Server
+                const [actSnap, cmtSnap, sosSnap, manSnap, pingSnap, cmtRewSnap, newUsersSnap, checkinsSnap, proofSnap] = await Promise.all([
+                    fetchServerFirst(db.collection("activities").where("createdAt", ">=", cutoffMs)).catch(() => null),
+                    fetchServerFirst(db.collection("comments")).catch(() => null),
+                    fetchServerFirst(db.collection("sos_bug_reports").where("createdAt", ">=", cutoffMs)).catch(() => null),
+                    fetchServerFirst(db.collection("manual_proof_requests").where("createdAt", ">=", cutoffMs)).catch(() => null),
+                    fetchServerFirst(db.collection("pencil_requests").where("createdAt", ">=", cutoffMs)).catch(() => null),
+                    fetchServerFirst(db.collection("cmt_reward_requests").where("createdAt", ">=", cutoffMs)).catch(() => null),
+                    fetchServerFirst(db.collection("users").where("createdAt", ">=", cutoffMs)).catch(() => null),
+                    fetchServerFirst(db.collection("pencils").where("lastCheckinAt", ">=", cutoffMs)).catch(() => null),
+                    fetchServerFirst(db.collection("proof_submissions").where("uploadedAt", ">=", cutoffMs)).catch(() => null)
+                ]);
 
-                memberActivities.forEach(a => {
-                    const cat = getActivityCategory(a);
-                    const uLow = (a.username || '').toLowerCase();
-                    if (cat === 'link' && a.charId) existingLinkCombos.add(`${uLow}|${a.charId}`);
-                    if (a.commentId) existingCommentIds.add(a.commentId);
-                    if ((a.title || '').includes('gia nhập') && uLow) existingUserRegKeys.add(uLow);
-                    if (a.sourceReqId) existingSosIds.add(a.sourceReqId);
-                });
+                const freshActs = [];
+                const seenIds = new Set();
+                if (actSnap) {
+                    actSnap.forEach(doc => {
+                        const d = doc.data() || {};
+                        const actItem = { id: doc.id, ...d };
+                        if (getExactItemTimestampMs(actItem) >= cutoffMs) {
+                            seenIds.add(doc.id);
+                            freshActs.push(actItem);
+                        }
+                    });
+                }
 
-                const newActsToLog = [];
+                // Bổ sung link mở từ proof_submissions trong 12 tiếng
+                if (proofSnap) {
+                    proofSnap.forEach(doc => {
+                        const d = doc.data() || {};
+                        const uName = d.username || '';
+                        const ts = Number(d.uploadedAt) || 0;
+                        if (!uName || isOwnerUsername(uName) || ts < cutoffMs || !d.charId) return;
+                        const exists = freshActs.some(a => a.username?.toLowerCase() === uName.toLowerCase() && a.charId === d.charId && getActivityCategory(a) === 'link');
+                        if (!exists) {
+                            const cObj = characters.find(c => c.id === d.charId);
+                            freshActs.push({
+                                id: `rec-proof-${doc.id}`,
+                                username: uName,
+                                avatar: getUserAvatarOrDefault(uName),
+                                title: "Mở khóa link thành công 🔓",
+                                details: `Nhân vật: ${d.charName || cObj?.name || "Nhân vật"}`,
+                                actType: "link",
+                                charId: d.charId,
+                                charName: d.charName || cObj?.name || "Nhân vật",
+                                createdAt: ts
+                            });
+                        }
+                    });
+                }
 
-                // 1. Quét mốc mở link 6 tiếng qua từ unlock_timestamps
-                try {
-                    const tsSnap = await db.collection("unlock_timestamps").get();
-                    tsSnap.forEach(doc => {
-                        const uKey = doc.id.toLowerCase();
-                        if (isOwnerUsername(uKey)) return;
-                        const uName = registeredUsers[uKey]?.username || doc.id;
-                        const charTimestamps = doc.data() || {};
-                        Object.keys(charTimestamps).forEach(charId => {
-                            const ts = Number(charTimestamps[charId]) || 0;
-                            if (ts >= sixHoursAgo) {
-                                const comboKey = `${uKey}|${charId}`;
-                                if (!existingLinkCombos.has(comboKey)) {
-                                    existingLinkCombos.add(comboKey);
-                                    const targetC = characters.find(c => c.id === charId);
-                                    const charName = targetC ? targetC.name : "Nhân vật";
-                                    newActsToLog.push({
-                                        username: uName,
-                                        avatar: getUserAvatarOrDefault(uName),
-                                        title: "Mở khóa link thành công 🔓",
-                                        details: `Nhân vật: ${charName} (Bù từ lịch sử 6h qua)`,
-                                        actType: "link",
-                                        charId,
-                                        charName,
+                // Gom bình luận mới trong 12 tiếng
+                if (cmtSnap) {
+                    cmtSnap.forEach(doc => {
+                        const d = doc.data() || {};
+                        const cid = d.charId || doc.id;
+                        const cObj = characters.find(c => c.id === cid);
+                        const cName = cObj ? cObj.name : "Nhân vật";
+
+                        const parseCmt = (c, parentId = null, replyToName = '') => {
+                            if (!c || !c.author || isOwnerUsername(c.author)) return;
+                            const ts = getExactItemTimestampMs(c);
+                            if (ts >= cutoffMs) {
+                                const exists = freshActs.some(a => a.commentId === c.id || (a.username?.toLowerCase() === c.author.toLowerCase() && Math.abs(getExactItemTimestampMs(a) - ts) < 30000));
+                                if (!exists) {
+                                    freshActs.push({
+                                        id: `rec-cmt-${c.id}`,
+                                        username: c.author,
+                                        avatar: c.avatar || getUserAvatarOrDefault(c.author),
+                                        title: parentId ? `Trả lời bình luận của ${replyToName || 'thành viên'}` : `Bình luận nhân vật ${cName}`,
+                                        details: c.text ? `"${c.text.slice(0, 80)}"` : "Đã gửi kèm ảnh",
+                                        actType: "comment",
+                                        charId: cid,
+                                        charName: cName,
+                                        commentId: c.id,
+                                        ...(parentId ? { parentId } : {}),
                                         createdAt: ts
                                     });
                                 }
-                            }
-                        });
-                    });
-                } catch (_) {}
-
-                // 2. Quét bình luận & trả lời bị sót trong 6 tiếng qua
-                try {
-                    const cmtSnap = await db.collection("comments").get();
-                    cmtSnap.forEach(doc => {
-                        const d = doc.data() || {};
-                        const charId = d.charId || doc.id;
-                        const charName = characters.find(c => c.id === charId)?.name || "Nhân vật";
-
-                        const checkCmtItem = (c, parentId = null, replyToName = '') => {
-                            if (!c || !c.id || !c.author || isOwnerUsername(c.author)) return;
-                            const ts = Number(c.createdAt) || 0;
-                            if (ts >= sixHoursAgo && !existingCommentIds.has(c.id)) {
-                                existingCommentIds.add(c.id);
-                                const txt = (c.text || '').trim();
-                                newActsToLog.push({
-                                    username: c.author,
-                                    avatar: c.avatar || getUserAvatarOrDefault(c.author),
-                                    title: parentId ? `Trả lời bình luận của ${replyToName}` : `Bình luận nhân vật ${charName}`,
-                                    details: parentId
-                                        ? `Tại ${charName}: "${txt.slice(0, 60)}"`
-                                        : (txt ? `"${txt.slice(0, 80)}${txt.length > 80 ? '...' : ''}"` : "Đã gửi kèm ảnh"),
-                                    actType: "comment",
-                                    charId,
-                                    charName,
-                                    commentId: c.id,
-                                    ...(parentId ? { parentId } : {}),
-                                    createdAt: ts
-                                });
                             }
                         };
 
                         if (Array.isArray(d.list)) {
                             d.list.forEach(c => {
-                                checkCmtItem(c);
-                                (c.replies || []).forEach(r => checkCmtItem(r, c.id, c.author));
+                                parseCmt(c);
+                                (c.replies || []).forEach(r => parseCmt(r, c.id, c.author));
                             });
                         } else if (d.author) {
-                            checkCmtItem({ ...d, id: doc.id });
+                            parseCmt({ ...d, id: doc.id });
                         }
                     });
-                } catch (_) {}
-
-                // 3. Quét thành viên mới đăng ký trong 6 tiếng qua bị sót
-                Object.keys(registeredUsers).forEach(k => {
-                    const u = registeredUsers[k];
-                    if (!u || !u.username || isOwnerUsername(u.username)) return;
-                    const ts = Number(u.createdAt) || 0;
-                    const uLow = u.username.toLowerCase();
-                    if (ts >= sixHoursAgo && !existingUserRegKeys.has(uLow)) {
-                        existingUserRegKeys.add(uLow);
-                        newActsToLog.push({
-                            username: u.username,
-                            avatar: getUserAvatarOrDefault(u.username),
-                            title: "Thành viên mới gia nhập ✨",
-                            details: `Tài khoản: ${u.username}`,
-                            actType: "general",
-                            createdAt: ts
-                        });
-                    }
-                });
-
-                // 4. Quét các yêu cầu SOS duyệt link CHƯA DUYỆT trong 6 tiếng hôm nay (trừ cái đã duyệt trước đó)
-                (pendingManualLinkRequests || []).forEach(req => {
-                    const ts = Number(req.createdAt) || 0;
-                    if (ts >= sixHoursAgo && !existingSosIds.has(req.id) && !isCharAlreadyApprovedForUser(req.username, req.charId, ts)) {
-                        existingSosIds.add(req.id);
-                        newActsToLog.push({
-                            username: req.username,
-                            avatar: req.avatar || getUserAvatarOrDefault(req.username),
-                            title: "Gửi SOS duyệt link 🆘",
-                            details: `Nhân vật: ${req.charName || 'Nhân vật'} (${req.modeLabel || 'SOS'})`,
-                            actType: "fail",
-                            sourceReqId: req.id,
-                            charId: req.charId || '',
-                            charName: req.charName || 'Nhân vật',
-                            failReason: req.failReason || '',
-                            proofMode: req.modeLabel || 'SOS',
-                            createdAt: ts
-                        });
-                    }
-                });
-
-                for (const act of newActsToLog) {
-                    const ref = await db.collection("activities").add(act).catch(() => null);
-                    if (ref) {
-                        memberActivities.unshift({ id: ref.id, ...act });
-                    }
-                }
-                if (newActsToLog.length > 0) {
-                    memberActivities.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-                    updateActivitiesBadgeUI();
-                    renderUsersModalContent();
                 }
 
-                // Đồng thời hồi toàn bộ thông báo bị sót (chỉ 6 tiếng hôm nay, trừ cái đã duyệt) vào hòm thư Chủ Web
-                await restoreOwnerMissingNotifications();
+                // Gom SOS báo lỗi web trong 12 tiếng
+                if (sosSnap) {
+                    sosSnap.forEach(doc => {
+                        const rep = doc.data() || {};
+                        const ts = getExactItemTimestampMs(rep);
+                        if (ts >= cutoffMs && !freshActs.some(a => a.sourceReqId === doc.id)) {
+                            freshActs.push({
+                                id: `rec-sos-${doc.id}`,
+                                username: rep.username || "Thành viên",
+                                avatar: rep.avatar || getUserAvatarOrDefault(rep.username),
+                                title: rep.type === 'integrity_alert' ? "Cảnh báo mất Link/Tim 🚨" : "Báo lỗi web SOS 🆘",
+                                details: String(rep.message || '').slice(0, 120),
+                                actType: "sos",
+                                sourceReqId: doc.id,
+                                createdAt: ts
+                            });
+                        }
+                    });
+                }
+
+                // Gom SOS nhờ duyệt link trong 12 tiếng
+                if (manSnap) {
+                    manSnap.forEach(doc => {
+                        const req = doc.data() || {};
+                        const ts = getExactItemTimestampMs(req);
+                        if (ts >= cutoffMs && !freshActs.some(a => a.sourceReqId === doc.id)) {
+                            freshActs.push({
+                                id: `rec-man-${doc.id}`,
+                                username: req.username || "Thành viên",
+                                avatar: req.avatar || getUserAvatarOrDefault(req.username),
+                                title: "Gửi SOS nhờ duyệt link 🆘",
+                                details: `Nhân vật: ${req.charName || 'Nhân vật'} (${req.modeLabel || 'SOS'})`,
+                                actType: "sos",
+                                sourceReqId: doc.id,
+                                charId: req.charId || '',
+                                charName: req.charName || '',
+                                createdAt: ts
+                            });
+                        }
+                    });
+                }
+
+                // Gom Ping Feedback đang chờ trong 12 tiếng
+                if (pingSnap) {
+                    pingSnap.forEach(doc => {
+                        const req = doc.data() || {};
+                        const ts = getExactItemTimestampMs(req);
+                        if (ts >= cutoffMs && !freshActs.some(a => a.sourceReqId === doc.id || (req.commentId && a.commentId === req.commentId))) {
+                            freshActs.push({
+                                id: `rec-ping-${doc.id}`,
+                                username: req.author || "Thành viên",
+                                avatar: req.avatar || getUserAvatarOrDefault(req.author),
+                                title: `Ping Feedback (${req.charName || 'Nhân vật'})`,
+                                details: String(req.text || '').slice(0, 90),
+                                actType: "comment",
+                                sourceReqId: doc.id,
+                                charId: req.charId || '',
+                                charName: req.charName || '',
+                                commentId: req.commentId || '',
+                                createdAt: ts
+                            });
+                        }
+                    });
+                }
+
+                // Gom ảnh cmt nhận chì trong 12 tiếng
+                if (cmtRewSnap) {
+                    cmtRewSnap.forEach(doc => {
+                        const req = doc.data() || {};
+                        const ts = getExactItemTimestampMs(req);
+                        if (ts >= cutoffMs && !freshActs.some(a => a.sourceReqId === doc.id)) {
+                            freshActs.push({
+                                id: `rec-cmtrew-${doc.id}`,
+                                username: req.username || "Thành viên",
+                                avatar: getUserAvatarOrDefault(req.username),
+                                title: "Gửi ảnh cmt nhận chì 📸",
+                                details: `Nhân vật: ${req.charName || 'Nhân vật'}`,
+                                actType: "other",
+                                sourceReqId: doc.id,
+                                charId: req.charId || '',
+                                charName: req.charName || '',
+                                createdAt: ts
+                            });
+                        }
+                    });
+                }
+
+                // Gom thành viên mới đăng ký trong 12 tiếng
+                if (newUsersSnap) {
+                    newUsersSnap.forEach(doc => {
+                        const u = doc.data() || {};
+                        registeredUsers[doc.id] = u;
+                        if (!u.username || isOwnerUsername(u.username)) return;
+                        const ts = Number(u.createdAt) || 0;
+                        const exists = freshActs.some(a => (a.username || '').toLowerCase() === u.username.toLowerCase() && (a.title || '').includes('gia nhập'));
+                        if (ts >= cutoffMs && !exists) {
+                            freshActs.push({
+                                id: `rec-reg-${doc.id}`,
+                                username: u.username,
+                                avatar: getUserAvatarOrDefault(u.username),
+                                title: "Thành viên mới gia nhập ✨",
+                                details: `Tài khoản: ${u.username}`,
+                                actType: "general",
+                                createdAt: ts
+                            });
+                        }
+                    });
+                    updateRegisteredUsersCountUI();
+                }
+
+                // Gom điểm danh trong 12 tiếng
+                if (checkinsSnap) {
+                    checkinsSnap.forEach(doc => {
+                        const d = doc.data() || {};
+                        const uKey = doc.id.toLowerCase();
+                        if (isOwnerUsername(uKey)) return;
+                        const ts = Number(d.lastCheckinAt) || 0;
+                        const uName = registeredUsers[uKey]?.username || doc.id;
+                        const exists = freshActs.some(a => (a.username || '').toLowerCase() === uName.toLowerCase() && (a.title || '').includes('Điểm danh'));
+                        if (ts >= cutoffMs && !exists) {
+                            const streak = Number(d.checkinStreak) || 1;
+                            freshActs.push({
+                                id: `rec-chk-${doc.id}`,
+                                username: uName,
+                                avatar: getUserAvatarOrDefault(uName),
+                                title: "Điểm danh hàng ngày",
+                                details: `Hoàn thành ngày ${streak}/7 (+${streak === 7 ? 2 : 1} Chì)`,
+                                actType: "general",
+                                createdAt: ts
+                            });
+                        }
+                    });
+                }
+
+                // LỌC CHẶT CHẼ: CHỈ GIỮ LẠI ĐÚNG CÁC MỤC TRONG 12 TIẾNG & SẮP XẾP MỚI NHẤT LÊN ĐẦU
+                const strictlyIn12h = freshActs.filter(a => getExactItemTimestampMs(a) >= cutoffMs);
+                strictlyIn12h.sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
+                memberActivities = strictlyIn12h;
+
+                updateActivitiesBadgeUI();
+                renderUsersModalContent();
+                await restoreOwnerMissingNotifications(forceIgnoreDismissed);
+
+                if (refreshBtn) refreshBtn.innerText = "🔄 Quét lại tin sót";
 
                 if (!silent) {
                     playPaletteTingSound();
-                    alert(newActsToLog.length > 0
-                        ? `✓ Đã cập nhật bổ sung ${newActsToLog.length} thông báo/hoạt động bị sót trong 6 tiếng gần đây!`
-                        : "✓ Toàn bộ thông báo & hoạt động 6 tiếng gần đây đều đã đầy đủ, không có tin bị sót!");
+                    if (serverHitQuota) {
+                        alert(`⚠️ Firebase đã HẾT HẠN MỨC 50.000 lượt đọc hôm nay (Quota Exceeded) nên máy chủ đang từ chối trả tin mới — hiện chỉ xem được bộ nhớ đệm cũ lúc ${memberActivities.length} tin.\n\nHạn mức sẽ tự mở lại vào 14:00 chiều mai (giờ VN) nhé!`);
+                    } else if (serverErrMsg) {
+                        alert(`⚠️ Kết nối máy chủ đang gặp lỗi (${serverErrMsg}), tạm hiển thị ${memberActivities.length} hoạt động.`);
+                    } else {
+                        alert(`✓ Đã quét xong trực tiếp từ máy chủ! Toàn bộ ${memberActivities.length} hoạt động trong đúng 12 tiếng qua đã được cập nhật chuẩn xác, mới nhất nằm trên đầu.`);
+                    }
                 }
             } catch (err) {
-                console.warn("Lỗi đồng bộ hoạt động 6 tiếng qua:", err);
-                if (!silent) alert("Có lỗi khi quét tin sót: " + (err?.message || ""));
+                console.error("Lỗi khi quét tin sót:", err);
+                if (refreshBtn) refreshBtn.innerText = "🔄 Quét lại tin sót";
+                if (!silent) alert("Lỗi khi kết nối máy chủ: " + (err?.message || "Vui lòng thử lại"));
             } finally {
                 isSyncingSixHours = false;
             }
@@ -10722,27 +11446,10 @@
             document.getElementById('registeredUsersModal').classList.remove('hidden');
             switchUsersModalTab(activeUsersModalTab);
             playPaletteTingSound();
-
-            // Tự động quét và bù toàn bộ hoạt động/thông báo bị sót trong 6 tiếng gần đây
-            syncRecentSixHourActivities(true);
-
-            Promise.all([
-                db.collection("pencils").get().catch(() => null),
-                db.collection("unlocked").get().catch(() => null)
-            ]).then(([pencilsSnap, unlockedSnap]) => {
-                if (pencilsSnap) {
-                    pencilsSnap.forEach(doc => {
-                        userPencilsData[doc.id.toLowerCase()] = doc.data() || { count: 0 };
-                    });
-                }
-                if (unlockedSnap) {
-                    unlockedSnap.forEach(doc => {
-                        userUnlockedState[doc.id] = doc.data().chars || {};
-                        userUnlockedState[doc.id.toLowerCase()] = doc.data().chars || {};
-                    });
-                }
-                renderUsersModalContent();
-            });
+            // Chỉ kéo thêm tin mới trong vài phút gần nhất (tiết kiệm 6.000 lượt đọc/lần mở)
+            if (typeof ownerLivePollNewActivities === 'function') {
+                ownerLivePollNewActivities();
+            }
         }
 
         function closeUsersListModal() {
@@ -11488,9 +12195,14 @@
                     document.getElementById('authModal').classList.add('hidden');
                     document.body.classList.remove('overflow-hidden');
                     applyLogin(newUser);
-                    logMemberActivity("Thành viên mới gia nhập ✨", `Tài khoản: ${username}`);
-                    triggerNotification("✨ Thành viên mới gia nhập!", `${username} vừa đăng ký tài khoản mới trên web.`, OWNER_USER);
-                    sendPhonePushToOwner("✨ Thành viên mới!", `${username} vừa đăng ký tài khoản mới`, 3);
+                    await Promise.race([
+                        Promise.all([
+                            logMemberActivity("Thành viên mới gia nhập ✨", `Tài khoản: ${username}`),
+                            triggerNotification("✨ Thành viên mới gia nhập!", `${username} vừa đăng ký tài khoản mới trên web.`, OWNER_USER),
+                            sendPhonePushToOwner("✨ Thành viên mới!", `${username} vừa đăng ký tài khoản mới`, 3)
+                        ]),
+                        new Promise(res => setTimeout(res, 2500))
+                    ]);
                 }
             } catch (authErr) {
                 console.error("Lỗi đăng nhập/đăng ký:", authErr);
@@ -12880,10 +13592,18 @@
         function updateHeartUI() {
             if (!activeChar) return;
             const likesArr = charLikesData[activeChar.id] || [];
-            const uKey = currentUser ? currentUser.username.toLowerCase() : '';
-            const isLikedByLikes = currentUser ? likesArr.some(u => String(u || '').toLowerCase() === uKey) : false;
-            const isLikedByBackup = Boolean(uKey && userPencilsData[uKey]?.heartedChars?.[activeChar.id] === true);
-            const isLiked = isLikedByLikes || isLikedByBackup;
+            const uName = currentUser ? currentUser.username : '';
+            const uKey = currentUser ? (getCurrentUserKey() || uName.toLowerCase()) : '';
+            const uLow = uName.toLowerCase();
+            const canonical = currentUser ? (getCurrentUserUnlockedDocId() || uName) : '';
+            const cLow = canonical.toLowerCase();
+
+            const isLikedByLikes = currentUser ? likesArr.some(u => {
+                const low = String(u || '').toLowerCase();
+                return low === uKey || low === uLow || low === cLow;
+            }) : false;
+            const isLiked = currentUser ? isCharHeartedByUser(activeChar.id, uName) : false;
+
             const liquid = document.getElementById('heartLiquidRect');
             const heartText = document.getElementById('heartBtnText');
             const countEl = document.getElementById('realHeartCount');
@@ -12911,17 +13631,38 @@
             const charId = activeChar.id;
             const charName = activeChar.name;
             const uName = currentUser.username;
-            const uKey = uName.toLowerCase();
+            const uKey = getCurrentUserKey() || uName.toLowerCase();
+            const unlDocId = getCurrentUserUnlockedDocId() || uName;
+            const uLow = uName.toLowerCase();
+            const cLow = unlDocId.toLowerCase();
+
+            const isUnlockedNow = Boolean(
+                userUnlockedState[uName]?.[charId] === true ||
+                userUnlockedState[uKey]?.[charId] === true ||
+                userPencilsData[uKey]?.savedLinks?.[charId] === true ||
+                window._unlockedExactMap?.[charId] === true
+            );
 
             if (!charLikesData[charId]) charLikesData[charId] = [];
             const likesArr = charLikesData[charId];
-            const index = likesArr.findIndex(u => String(u || '').toLowerCase() === uKey);
-            const isCurrentlyLiked = (index > -1) || (userPencilsData[uKey]?.heartedChars?.[charId] === true);
+            const index = likesArr.findIndex(u => {
+                const low = String(u || '').toLowerCase();
+                return low === uKey || low === uLow || low === cLow;
+            });
+            const isCurrentlyLiked = isCharHeartedByUser(charId, uName);
             const likeRef = db.collection("likes").doc(charId);
             const pencilRef = db.collection("pencils").doc(uKey);
 
+            // Nếu đã mở khóa link thì tim luôn được giữ vĩnh viễn, không cho bỏ tim nhầm
+            if (isUnlockedNow) {
+                await autoHeartCharOnUnlock(uName, charId);
+                updateHeartUI();
+                showInAppNotifyToast("💖 Đã lưu giữ vĩnh viễn", `"${charName}" đã được hệ thống tự động thả tim & lưu giữ vĩnh viễn cho bạn!`);
+                return;
+            }
+
             if (isCurrentlyLiked) {
-                const removedName = index > -1 ? likesArr[index] : uName;
+                const removedName = index > -1 ? likesArr[index] : unlDocId;
                 if (index > -1) likesArr.splice(index, 1);
                 if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
                 if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
@@ -12930,39 +13671,23 @@
                 updateRegisteredUsersCountUI();
 
                 await Promise.all([
-                    likeRef.update({ users: firebase.firestore.FieldValue.arrayRemove(removedName, uName) }).catch(() => {}),
+                    likeRef.update({ users: firebase.firestore.FieldValue.arrayRemove(removedName, uName, unlDocId) }).catch(() => {}),
                     pencilRef.set({ heartedChars: { [charId]: firebase.firestore.FieldValue.delete() } }, { merge: true }).catch(() => {})
                 ]);
                 logMemberActivity("Bỏ tim người thương", `Nhân vật: ${charName}`);
             } else {
-                if (index === -1) likesArr.push(uName);
+                if (index === -1) likesArr.push(unlDocId);
                 if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
                 if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
                 userPencilsData[uKey].heartedChars[charId] = true;
-
-                const isUnlockedNow = Boolean(
-                    userUnlockedState[uName]?.[charId] === true ||
-                    userUnlockedState[uKey]?.[charId] === true ||
-                    window._unlockedExactMap?.[charId] === true
-                );
-                if (isUnlockedNow) {
-                    if (!userPencilsData[uKey].savedLinks) userPencilsData[uKey].savedLinks = {};
-                    userPencilsData[uKey].savedLinks[charId] = true;
-                }
+                markLocalHardLockedHeart(uKey, charId);
                 updateHeartUI();
                 updateRegisteredUsersCountUI();
 
-                const writes = [
-                    likeRef.set({ users: firebase.firestore.FieldValue.arrayUnion(uName) }, { merge: true }),
-                    pencilRef.set({
-                        heartedChars: { [charId]: true },
-                        ...(isUnlockedNow ? { savedLinks: { [charId]: true } } : {})
-                    }, { merge: true })
-                ];
-                if (isUnlockedNow) {
-                    writes.push(db.collection("unlocked").doc(uName).set({ chars: { [charId]: true } }, { merge: true }));
-                }
-                await Promise.all(writes).catch(() => {});
+                await Promise.all([
+                    likeRef.set({ users: firebase.firestore.FieldValue.arrayUnion(unlDocId) }, { merge: true }),
+                    pencilRef.set({ heartedChars: { [charId]: true } }, { merge: true })
+                ]).catch(() => {});
 
                 logMemberActivity("Đã thả tim lưu giữ người thương ❤️", `Nhân vật: ${charName}`, "general", {
                     charId: charId,
@@ -12991,23 +13716,36 @@
         function isCharHeartedByUser(charId, username) {
             if (!charId || !username) return false;
             const likes = charLikesData[charId] || [];
-            const uLow = username.toLowerCase();
-            if (likes.some(u => String(u || '').toLowerCase() === uLow)) return true;
-            if (userPencilsData[uLow]?.heartedChars?.[charId] === true) return true;
-            if (userPencilsData[uLow]?.savedLinks?.[charId] === true) return true;
+            const uLow = String(username).trim().toLowerCase();
+            const uKey = getUserStorageKey(username) || uLow;
+            const canonical = (getUserUnlockedDocId(uKey) || username).toLowerCase();
+
+            if (likes.some(u => {
+                const low = String(u || '').trim().toLowerCase();
+                return low === uLow || low === uKey || low === canonical;
+            })) return true;
+            if (userPencilsData[uKey]?.heartedChars?.[charId] === true || userPencilsData[uLow]?.heartedChars?.[charId] === true) return true;
+            if (userPencilsData[uKey]?.savedLinks?.[charId] === true || userPencilsData[uLow]?.savedLinks?.[charId] === true) return true;
+            if (userUnlockedState[username]?.[charId] === true || userUnlockedState[uKey]?.[charId] === true) return true;
+            const hardHearts = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
+            if (hardHearts[charId] === true) return true;
             return false;
         }
 
-        // KHÓA CỨNG VĨNH VIỄN TOÀN BỘ LINK ĐÃ MỞ (PERPETUAL UNION LOCK - TUYỆT ĐỐI KHÔNG BAO GIỜ BỊ MẤT)
+        // KHÓA CỨNG VĨNH VIỄN TOÀN BỘ LINK ĐÃ MỞ & TỰ ĐỘNG THẢ TIM VĨNH VIỄN
         function applyMergedUnlockedForUser() {
             if (!currentUser || !currentUser.username) return;
             const uName = currentUser.username;
             const uKey = getCurrentUserKey() || uName.toLowerCase();
             const unlDocId = getCurrentUserUnlockedDocId() || uName;
+            const uLow = uName.toLowerCase();
+            const cLow = unlDocId.toLowerCase();
 
             // 1. Nạp từ cache cứng vĩnh viễn trong LocalStorage của máy
             const localPermKey = `palette_hard_lock_unlocked_${uKey}`;
             const localLocked = safeParseLocalJson(localPermKey, {});
+            const localHeartKey = `palette_hard_lock_hearts_${uKey}`;
+            const localHearts = safeParseLocalJson(localHeartKey, {});
 
             const exact = window._unlockedExactMap || {};
             const lower = window._unlockedLowerMap || {};
@@ -13020,27 +13758,69 @@
             Object.keys(lower).forEach(cid => { if (lower[cid] === true) merged[cid] = true; });
             Object.keys(saved).forEach(cid => { if (saved[cid] === true) merged[cid] = true; });
 
-            // Lưu ngược lại cache cứng vĩnh viễn
             try { localStorage.setItem(localPermKey, JSON.stringify(merged)); } catch (_) {}
 
             userUnlockedState[uName] = merged;
             userUnlockedState[uKey] = merged;
 
-            // Tự động ghi bù lên Firestore nếu trên máy chủ bị thiếu
+            // 2. Tự động thả tim vĩnh viễn cho mọi nhân vật đã mở khóa
             const missingCloud = {};
+            const missingHeartSaved = {};
+            const missingLikesCids = [];
+            if (!window._syncedUserHeartCids) window._syncedUserHeartCids = new Set();
+
             Object.keys(merged).forEach(cid => {
-                if (merged[cid] === true && exact[cid] !== true) {
-                    missingCloud[cid] = true;
+                if (merged[cid] !== true) return;
+                if (exact[cid] !== true) missingCloud[cid] = true;
+
+                localHearts[cid] = true;
+                if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+                if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
+                if (!userPencilsData[uKey].savedLinks) userPencilsData[uKey].savedLinks = {};
+
+                if (userPencilsData[uKey].heartedChars[cid] !== true || userPencilsData[uKey].savedLinks[cid] !== true) {
+                    userPencilsData[uKey].heartedChars[cid] = true;
+                    userPencilsData[uKey].savedLinks[cid] = true;
+                    missingHeartSaved[cid] = true;
+                }
+
+                if (!charLikesData[cid]) charLikesData[cid] = [];
+                const hasLikeLocal = charLikesData[cid].some(u => {
+                    const low = String(u || '').trim().toLowerCase();
+                    return low === uKey || low === uLow || low === cLow;
+                });
+                if (!hasLikeLocal) {
+                    charLikesData[cid].push(unlDocId);
+                }
+                const serverArr = (window._serverLikesMap && Array.isArray(window._serverLikesMap[cid])) ? window._serverLikesMap[cid] : [];
+                const hasLikeOnServer = serverArr.some(u => {
+                    const low = String(u || '').trim().toLowerCase();
+                    return low === uKey || low === uLow || low === cLow;
+                });
+                if (window.hasLikesServerSynced && !hasLikeOnServer && !window._syncedUserHeartCids.has(`${uKey}|${cid}`)) {
+                    window._syncedUserHeartCids.add(`${uKey}|${cid}`);
+                    missingLikesCids.push(cid);
                 }
             });
 
+            try { localStorage.setItem(localHeartKey, JSON.stringify(localHearts)); } catch (_) {}
+
             if (Object.keys(missingCloud).length > 0) {
                 db.collection("unlocked").doc(unlDocId).set({ chars: missingCloud }, { merge: true }).catch(() => {});
-                if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
-                userPencilsData[uKey].savedLinks = { ...(userPencilsData[uKey].savedLinks || {}), ...missingCloud };
-                db.collection("pencils").doc(uKey).set({ savedLinks: missingCloud }, { merge: true }).catch(() => {});
             }
+            if (window.hasPencilsServerSynced && Object.keys(missingHeartSaved).length > 0) {
+                db.collection("pencils").doc(uKey).set({
+                    heartedChars: missingHeartSaved,
+                    savedLinks: missingHeartSaved
+                }, { merge: true }).catch(() => {});
+            }
+            missingLikesCids.forEach(cid => {
+                db.collection("likes").doc(cid).set({
+                    users: firebase.firestore.FieldValue.arrayUnion(unlDocId)
+                }, { merge: true }).catch(() => {});
+            });
 
+            updateHeartUI();
             updateAIStudioButton();
             renderCharacters();
             renderFastColorCenter();
@@ -13133,14 +13913,14 @@
                 });
 
                 restoredIds.forEach(id => {
-                    const hearted = isCharHeartedByUser(id, username) || savedMap[id] === true;
                     if (curUnlocked[id] !== true) {
                         patchChars[id] = true;
                         curUnlocked[id] = true;
                     }
-                    if (hearted && !savedMap[id]) {
+                    if (!savedMap[id]) {
                         patchSavedLinks[id] = true;
                     }
+                    autoHeartCharOnUnlock(username, id);
                 });
 
                 const lostLinkIds = Object.keys(patchChars);
