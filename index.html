@@ -788,6 +788,7 @@
                 <div class="text-[11px] text-sky-200/70">Hệ thống sẽ tự động mở cửa đón khách trở lại vào ngày mai nhé!</div>
             </div>
             <p class="text-[10.5px] text-sky-200/50 italic pt-1">Cảm ơn bạn đã luôn yêu thương và ghé thăm các phác thảo của Palette.</p>
+            <button id="ownerPeekLoginBtn" type="button" onclick="ownerPeekLogin()" class="text-[10px] text-sky-200/30 hover:text-sky-200/70 underline pt-1">Chủ web đăng nhập</button>
         </div>
     </div>
 
@@ -815,6 +816,10 @@
                 <span class="text-xs">🆘</span>
                 <span id="adminPendingLinkCount">0</span>
             </button>
+
+            <button id="ownerMaintenanceBtn" type="button" onclick="toggleMaintenanceMode()" class="hidden h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-emerald-400/70 bg-emerald-500/20 text-emerald-200 text-xs font-bold inline-flex items-center gap-1 shadow shrink-0 active:scale-95 transition" title="Bấm để chặn / mở cửa cho khách (Phòng Nghỉ Sắc Màu)">🟢 Mở</button>
+
+            <button id="ownerMaintenanceBtn" type="button" onclick="toggleMaintenanceMode()" class="hidden h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-emerald-400/70 bg-emerald-500/20 text-emerald-200 text-xs font-bold inline-flex items-center gap-1 shadow shrink-0 active:scale-95 transition" title="Bấm để chặn / mở cửa cho khách (Phòng Nghỉ Sắc Màu)">🟢 Mở</button>
         </div>
 
         <!-- TÊN NGƯỜI DÙNG Ở GIỮA (CO GIÃN TỰ NHIÊN, KHÔNG BAO GIỜ BỊ ĐÈ CHỒNG) -->
@@ -6884,13 +6889,88 @@
         }
 
         function handleQuotaExceededError() {
-        function handleQuotaExceededError() {
-            const overlay = document.getElementById('quotaLimitOverlay');
-            if (overlay) overlay.classList.remove('hidden');
+            if (checkIsOwnerAccount()) {
+                if (!window._ownerQuotaToastShown) {
+                    window._ownerQuotaToastShown = true;
+                    showInAppNotifyToast("⚠️ Firestore hết hạn mức hôm nay", "Hệ thống đang hiển thị tạm từ bộ nhớ đệm, trạng thái mới lưu có thể chưa đồng bộ được lên máy chủ.");
+                }
+                return;
+            }
+            window._quotaBlocked = true;
+            updateMaintenanceUI();
         }
+
+        // ================= CHẾ ĐỘ PHÒNG NGHỈ SẮC MÀU (CHỦ WEB BẬT/TẮT) =================
+        window.maintenanceMode = (localStorage.getItem('palette_maintenance') === 'true');
+
+        function updateMaintenanceUI() {
+            const isOwner = checkIsOwnerAccount();
             const overlay = document.getElementById('quotaLimitOverlay');
-            if (overlay) overlay.classList.remove('hidden');
+            const showOverlay = !isOwner && (window.maintenanceMode || window._quotaBlocked);
+            if (overlay) {
+                overlay.classList.toggle('hidden', !showOverlay);
+                if (!showOverlay) overlay.style.zIndex = '';
+            }
+            const peekBtn = document.getElementById('ownerPeekLoginBtn');
+            if (peekBtn) peekBtn.classList.toggle('hidden', !!currentUser);
+            const btn = document.getElementById('ownerMaintenanceBtn');
+            if (btn) {
+                btn.classList.toggle('hidden', !isOwner);
+                const on = !!window.maintenanceMode;
+                btn.textContent = on ? '🔴 Đang chặn' : '🟢 Mở';
+                btn.className = btn.className
+                    .replace(/border-(emerald|rose)-400\/70|bg-(emerald|rose)-500\/20|text-(emerald|rose)-200/g, '')
+                    .trim() + (on ? ' border-rose-400/70 bg-rose-500/20 text-rose-200'
+                                  : ' border-emerald-400/70 bg-emerald-500/20 text-emerald-200');
+            }
         }
+
+        async function toggleMaintenanceMode() {
+            if (!checkIsOwnerAccount()) return;
+            const next = !window.maintenanceMode;
+            const msg = next
+                ? "Chặn toàn bộ khách và hiện 'Phòng Nghỉ Sắc Màu'? (Chủ web vẫn dùng bình thường)"
+                : "Mở cửa lại cho khách?";
+            if (!confirm(msg)) return;
+            const btn = document.getElementById('ownerMaintenanceBtn');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await Promise.race([
+                    db.collection("settings").doc("main").set({ maintenanceMode: next, maintenanceUpdatedAt: Date.now() }, { merge: true }).then(() => 'OK'),
+                    new Promise(r => setTimeout(() => r('TIMEOUT'), 8000))
+                ]);
+                if (res === 'TIMEOUT') {
+                    alert("Chưa xác nhận được là đã lưu lên máy chủ (có thể Firestore đang hết hạn mức ghi). Khách có thể chưa bị chặn/mở theo ý bạn.");
+                }
+                window.maintenanceMode = next;
+                try { localStorage.setItem('palette_maintenance', String(next)); } catch (_) {}
+            } catch (err) {
+                alert("Không lưu được lên Firebase: " + (err?.message || err));
+            } finally {
+                if (btn) btn.disabled = false;
+                updateMaintenanceUI();
+            }
+        }
+
+        // Chủ web chưa đăng nhập mà bị overlay che -> cho mở form đăng nhập nằm trên overlay
+        function ownerPeekLogin() {
+            const overlay = document.getElementById('quotaLimitOverlay');
+            const authModal = document.getElementById('authModal');
+            if (!overlay || !authModal) return;
+            overlay.style.zIndex = '45';
+            authModal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+            if (!window._authPeekObserver) {
+                window._authPeekObserver = new MutationObserver(() => {
+                    if (authModal.classList.contains('hidden')) {
+                        overlay.style.zIndex = '';
+                        updateMaintenanceUI();
+                    }
+                });
+                window._authPeekObserver.observe(authModal, { attributes: true, attributeFilter: ['class'] });
+            }
+        }
+        setTimeout(updateMaintenanceUI, 0);
 
         // ================= FIRESTORE LISTENERS (CÓ CHỐNG TRẮNG WEB & TỰ ĐỘNG KHÓA KHI ĐẦY) =================
         function initFirebaseListeners() {
@@ -7097,6 +7177,11 @@
             db.collection("settings").doc("main").onSnapshot((doc) => {
                 if (!doc.exists) return;
                 const data = doc.data() || {};
+                if (typeof data.maintenanceMode === 'boolean') {
+                    window.maintenanceMode = data.maintenanceMode;
+                    try { localStorage.setItem('palette_maintenance', String(data.maintenanceMode)); } catch (_) {}
+                    updateMaintenanceUI();
+                }
                 if (typeof data.freeOpenNormalLinks === 'boolean') {
                     window.freeOpenNormalLinks = data.freeOpenNormalLinks;
                     try { localStorage.setItem('palette_free_open_normal_links', String(data.freeOpenNormalLinks)); } catch (_) {}
@@ -12316,6 +12401,7 @@
             initUserSpecificListeners(acc.username);
             startOnlineHeartbeat(acc.username);
             if (isOwner) initOwnerSpecificListeners();
+            updateMaintenanceUI();
             tryHandlePendingFastLink();
 
             renderComments();
