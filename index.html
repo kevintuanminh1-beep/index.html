@@ -6884,13 +6884,10 @@
         }
 
         function handleQuotaExceededError() {
-            if (checkIsOwnerAccount()) {
-                if (!window._ownerQuotaToastShown) {
-                    window._ownerQuotaToastShown = true;
-                    showInAppNotifyToast("⚠️ Firestore hết hạn mức hôm nay", "Hệ thống đang hiển thị tạm từ bộ nhớ đệm, trạng thái mới lưu có thể chưa đồng bộ được lên máy chủ.");
-                }
-                return;
-            }
+        function handleQuotaExceededError() {
+            const overlay = document.getElementById('quotaLimitOverlay');
+            if (overlay) overlay.classList.remove('hidden');
+        }
             const overlay = document.getElementById('quotaLimitOverlay');
             if (overlay) overlay.classList.remove('hidden');
         }
