@@ -2022,8 +2022,9 @@
                         <span id="proofFbImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
                     </div>
                     <p class="text-[10px] text-sky-200/60 mt-1.5 italic">
-                        * Chỉ cần thấy bài viết và có thả cảm xúc (Tim / Like / Thương thương).
+                        * Phải thấy rõ bài viết dính <b>Tag của nhân vật</b> và có thả cảm xúc (Tim / Like / Thương thương). Không dùng font chữ kiểu.
                     </p>
+                    <div id="normalFbSampleContainer" class="mt-2 hidden"></div>
                 </div>
 
                 <!-- BƯỚC 2: GÕ CÂU TỎ TÌNH ➔ BẤM XONG ➔ COPY ➔ NHẢY SANG FB -->
@@ -2044,8 +2045,9 @@
                     <!-- Khung hiện câu tỏ tình lên màn hình sau khi bấm "Xong" -->
                     <div id="normalConfessDisplayWrap" class="hidden space-y-2">
                         <div class="p-2.5 rounded-xl bg-pink-500/15 border border-pink-300/40 text-center">
-                            <span class="text-[10px] text-pink-200/70 uppercase font-black block mb-1">Câu tỏ tình của bạn:</span>
+                            <span class="text-[10px] text-pink-200/70 uppercase font-black block mb-1">Câu tỏ tình kèm mã xác thực:</span>
                             <p id="normalDisplayedConfessText" class="text-xs font-black text-amber-200 italic leading-relaxed break-words"></p>
+                            <span class="text-[10px] text-emerald-300 font-bold block mt-1">💡 Nhớ dán nguyên vẹn cả mã [P-xxxx] này lên Facebook để AI duyệt nhé!</span>
                         </div>
                         <button type="button" id="normalCopyConfessBtn" onclick="copyNormalConfessOnly()" class="w-full bg-gradient-to-r from-amber-400 to-pink-500 hover:brightness-110 text-black font-black py-2 px-3 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow">
                             <span>📋 Copy câu tỏ tình</span>
@@ -2156,8 +2158,9 @@
                         <span id="fastProofFbImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
                     </div>
                     <p class="text-[10px] text-sky-200/60 mt-1.5 italic">
-                        * Phải thấy rõ tên Page <b>Palette Số Hóa</b>, đúng tag của nhân vật và nút đã thả tim (hoặc Like).
+                        * Phải thấy rõ đúng <b>Tag của nhân vật</b> và nút đã thả tim (hoặc Like). Không dùng font chữ kiểu.
                     </p>
+                    <div id="fastFbSampleContainer" class="mt-2 hidden"></div>
                 </div>
 
                 <!-- BƯỚC 2: GÕ CÂU TỎ TÌNH ➔ BẤM XONG ➔ HIỆN RA MÀN HÌNH ➔ BẤM GỬI NHẢY QUA LINK POST FB -->
@@ -2178,8 +2181,9 @@
                     <!-- Khung hiện câu tỏ tình lên màn hình sau khi bấm "Xong" -->
                     <div id="fastConfessDisplayWrap" class="hidden space-y-2">
                         <div class="p-2.5 rounded-xl bg-pink-500/15 border border-pink-300/40 text-center">
-                            <span class="text-[10px] text-pink-200/70 uppercase font-black block mb-1">Câu tỏ tình của bạn:</span>
+                            <span class="text-[10px] text-pink-200/70 uppercase font-black block mb-1">Câu tỏ tình kèm mã xác thực:</span>
                             <p id="fastDisplayedConfessText" class="text-xs font-black text-amber-200 italic leading-relaxed break-words"></p>
+                            <span class="text-[10px] text-emerald-300 font-bold block mt-1">💡 Nhớ dán nguyên vẹn cả mã [P-xxxx] này lên Facebook để AI duyệt nhé!</span>
                         </div>
                         <button type="button" id="fastCopyConfessBtn" onclick="copyFastConfessOnly()" class="w-full bg-gradient-to-r from-amber-400 to-pink-500 hover:brightness-110 text-black font-black py-2 px-3 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow">
                             <span>📋 Copy câu tỏ tình</span>
@@ -3741,7 +3745,7 @@
             if (sharedOcrWorkerPromise) return sharedOcrWorkerPromise;
 
             sharedOcrWorkerPromise = (async () => {
-                const worker = await Tesseract.createWorker('vie', 1, {
+                const opts = {
                     cacheMethod: useNoCache ? 'none' : 'write',
                     logger: (m) => {
                         if (typeof activeOcrLoggerCb === 'function') activeOcrLoggerCb(m);
@@ -3749,9 +3753,20 @@
                     errorHandler: (err) => {
                         if (typeof activeOcrErrorCb === 'function') activeOcrErrorCb(err);
                     }
-                });
-                sharedOcrWorker = worker;
-                return worker;
+                };
+                try {
+                    // Nếu gói 'vie' (15MB) tải quá 14s do mạng yếu -> chuyển ngay sang 'eng' (1.9MB) siêu nhanh
+                    const worker = await Promise.race([
+                        Tesseract.createWorker('vie', 1, opts),
+                        new Promise((_, rej) => setTimeout(() => rej(new Error('VIE_TIMEOUT')), 14000))
+                    ]);
+                    sharedOcrWorker = worker;
+                    return worker;
+                } catch (_) {
+                    const fallbackWorker = await Tesseract.createWorker('eng', 1, opts);
+                    sharedOcrWorker = fallbackWorker;
+                    return fallbackWorker;
+                }
             })();
 
             try {
@@ -3789,8 +3804,8 @@
                         };
 
                         timerId = setTimeout(() => {
-                            fail(new Error("Quá thời gian xử lý ảnh (mạng yếu hoặc trình duyệt trong app chặn AI). Bạn hãy thử mở bằng Chrome/Safari hoặc bấm Help bên dưới nhé!"));
-                        }, 45000);
+                            fail(new Error("Quá thời gian xử lý ảnh (mạng yếu hoặc trình duyệt chặn AI). Bạn hãy thử mở bằng Chrome/Safari hoặc bấm SOS bên dưới nhé!"));
+                        }, 20000);
 
                         activeOcrErrorCb = (err) => fail(err || new Error("Bộ đọc AI bị gián đoạn trên thiết bị này"));
                         activeOcrLoggerCb = (m) => {
@@ -5558,7 +5573,7 @@
                         if (luma > maxLuma) maxLuma = luma;
                     }
                 }
-                return hasOpaque && (maxLuma - minLuma) >= 4 && minLuma < 250;
+                return hasOpaque && (maxLuma - minLuma) >= 6 && minLuma < 246;
             } catch (_) {
                 return true;
             } finally {
@@ -5577,7 +5592,11 @@
 
             let width = rawW;
             let height = rawH;
-            if (width > maxDim || height > maxDim) {
+            if (maxDim >= 1500) {
+                const scale = Math.min(1, 860 / rawW, maxDim / rawH);
+                width = Math.max(1, Math.round(rawW * scale));
+                height = Math.max(1, Math.round(rawH * scale));
+            } else if (width > maxDim || height > maxDim) {
                 if (width > height) {
                     height = Math.round((height * maxDim) / width);
                     width = maxDim;
@@ -5704,20 +5723,20 @@
 
             const isHeic = await isHeicBlob(file);
             if (!isHeic) {
-                const nativeResult = await decodeBlobNativelyToJpeg(file, 1100, 0.85);
+                const nativeResult = await decodeBlobNativelyToJpeg(file, 1750, 0.86);
                 if (nativeResult) return nativeResult;
             }
 
             try {
                 const jpgBlob = await convertHeicBlobToJpeg(file);
                 if (jpgBlob) {
-                    const heicResult = await decodeBlobNativelyToJpeg(jpgBlob, 1100, 0.85);
+                    const heicResult = await decodeBlobNativelyToJpeg(jpgBlob, 1750, 0.86);
                     if (heicResult) return heicResult;
                 }
             } catch (_) {}
 
             if (isHeic) {
-                const nativeFallback = await decodeBlobNativelyToJpeg(file, 1100, 0.85);
+                const nativeFallback = await decodeBlobNativelyToJpeg(file, 1750, 0.86);
                 if (nativeFallback) return nativeFallback;
             }
 
@@ -5880,7 +5899,14 @@
             if (!username) return 0;
             if (isOwnerUsername(username)) return 10;
             const key = getUserStorageKey(username);
-            return Math.max(0, Number(userPencilsData[key]?.count) || 0);
+            if (userPencilsData[key] && typeof userPencilsData[key].count !== 'undefined') {
+                return Math.max(0, Number(userPencilsData[key].count) || 0);
+            }
+            const localSaved = Number(localStorage.getItem(`palette_hard_lock_pencils_${key}`));
+            if (!isNaN(localSaved) && localSaved > 0) {
+                return localSaved;
+            }
+            return 0;
         }
 
         async function adjustUserPencilsSafely(username, delta) {
@@ -5939,6 +5965,75 @@
                 triggerNotification("Nhận Bút Chì Màu Mới!", `Bạn vừa nhận được +${amount} Bút Chì Màu (${reason})! Hiện có: ${nextCount} chì.`, username);
             }
             return nextCount;
+        }
+
+        // TỰ ĐỘNG ÂM THẦM HOÀN TRẢ CHÌ BỊ MẤT VÔ LÝ (CHỈ TÍNH TỪ 00:00 HÔM QUA ĐẾN HÔM NAY, 0 TỐN THÊM QUOTA FIREBASE)
+        async function silentlyReconcileUserPencilsFromYesterday(username) {
+            if (!username || isOwnerUsername(username)) return;
+            const uKey = getUserStorageKey(username) || username.toLowerCase();
+            const curPencils = getUserPencilCount(username);
+            const hardKey = `palette_hard_lock_pencils_${uKey}`;
+            const localSaved = Number(localStorage.getItem(hardKey)) || 0;
+
+            // Mốc tính: 00:00 sáng ngày hôm qua
+            const now = new Date();
+            const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0, 0);
+            const yesterdayStartMs = yesterdayDate.getTime();
+
+            // Đọc trực tiếp từ bộ nhớ đệm thông báo hiện có (tốn đúng 0 read Firebase)
+            const logs = Array.isArray(userNotificationLogs[uKey]) ? userNotificationLogs[uKey] : [];
+            let verifiedBalance = 0;
+            let verifiedTime = 0;
+
+            // 1. Tìm thông báo có số dư gần nhất từ hôm qua đến hôm nay
+            for (const log of logs) {
+                const ts = Number(log.createdAt) || 0;
+                if (ts >= yesterdayStartMs) {
+                    const body = String(log.body || '');
+                    const m = body.match(/(?:Hiện có|Hiện còn|Túi còn|thành)\s*:?\s*(\d+)\s*chì/i);
+                    if (m) {
+                        const val = parseInt(m[1], 10);
+                        if (ts > verifiedTime) {
+                            verifiedTime = ts;
+                            verifiedBalance = val;
+                        }
+                    }
+                }
+            }
+
+            // 2. Tính các khoản chi hợp lệ sau mốc thông báo đó (nếu có)
+            let netAfter = 0;
+            if (verifiedTime > 0) {
+                for (const log of logs) {
+                    const ts = Number(log.createdAt) || 0;
+                    if (ts > verifiedTime) {
+                        const b = String(log.body || '').toLowerCase();
+                        if (b.includes('10 chì') || b.includes('đổi 10 bút chì')) netAfter -= 10;
+                        else if (b.includes('6 chì') || b.includes('bỏ qua đếm ngược')) netAfter -= 6;
+                        else if (b.includes('bị trừ')) {
+                            const minusM = b.match(/trừ\s*(\d+)\s*chì/);
+                            if (minusM) netAfter -= parseInt(minusM[1], 10);
+                        } else if (b.includes('nhận được +') || b.includes('thưởng')) {
+                            const plusM = b.match(/\+(\d+)\s*chì/);
+                            if (plusM) netAfter += parseInt(plusM[1], 10);
+                        }
+                    }
+                }
+            }
+
+            const expectedBalance = verifiedTime > 0 ? Math.max(0, verifiedBalance + netAfter) : 0;
+            const targetBalance = Math.max(curPencils, localSaved, expectedBalance);
+
+            // 3. Nếu số chì hiện tại bị hụt vô lý so với mốc hôm qua đến nay -> âm thầm hoàn trả bù lại
+            if (targetBalance > curPencils) {
+                userPencilsData[uKey] = {
+                    ...(userPencilsData[uKey] || {}),
+                    count: targetBalance
+                };
+                try { localStorage.setItem(hardKey, String(targetBalance)); } catch (_) {}
+                await db.collection("pencils").doc(uKey).set({ count: targetBalance }, { merge: true }).catch(() => {});
+                updatePencilUI();
+            }
         }
 
         function updatePencilUI() {
@@ -6910,12 +7005,50 @@
             const isOwner = checkIsOwnerAccount();
             const overlay = document.getElementById('quotaLimitOverlay');
             const showOverlay = !isOwner && (window.maintenanceMode || window._quotaBlocked);
+
             if (overlay) {
-                overlay.classList.toggle('hidden', !showOverlay);
-                if (!showOverlay) overlay.style.zIndex = '';
+                if (showOverlay) {
+                    overlay.classList.remove('hidden');
+                    overlay.style.display = 'flex';
+                    overlay.style.zIndex = '99999';
+                    document.body.classList.add('overflow-hidden');
+
+                    // 1. Tự động đóng tất cả các bảng/modal đang mở để không ai bấm lén được
+                    const openModals = [
+                        'pencilModal', 'miniRedeemCharModal', 'guidePopup', 'proofPopup',
+                        'fastProofPopup', 'cmtRewardModal', 'userAccountModal', 'registeredUsersModal',
+                        'favoritesPopup', 'luckyGamesHubModal', 'xoGameModal', 'cuocMauModal',
+                        'xiDachModal', 'matchmakingModal', 'roomChatModal', 'luckyWheelModal',
+                        'sailorCardModal', 'userSosModal'
+                    ];
+                    openModals.forEach(mId => {
+                        const mEl = document.getElementById(mId);
+                        if (mEl) mEl.classList.add('hidden');
+                    });
+
+                    // 2. Dừng tất cả âm thanh đang phát
+                    const nativeBg = document.getElementById('nativeBgAudio');
+                    if (nativeBg && !nativeBg.paused) {
+                        try { nativeBg.pause(); } catch (_) {}
+                    }
+                    if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+                        try { ytPlayer.pauseVideo(); } catch (_) {}
+                    }
+                } else {
+                    overlay.classList.add('hidden');
+                    overlay.style.display = 'none';
+                    overlay.style.zIndex = '';
+                    if (!document.getElementById('authModal')?.classList.contains('hidden')) {
+                        document.body.classList.add('overflow-hidden');
+                    } else {
+                        document.body.classList.remove('overflow-hidden');
+                    }
+                }
             }
+
             const peekBtn = document.getElementById('ownerPeekLoginBtn');
             if (peekBtn) peekBtn.classList.toggle('hidden', !!currentUser);
+
             const btn = document.getElementById('ownerMaintenanceBtn');
             if (btn) {
                 btn.classList.toggle('hidden', !isOwner);
@@ -6933,21 +7066,21 @@
             if (!checkIsOwnerAccount()) return;
             const next = !window.maintenanceMode;
             const msg = next
-                ? "Chặn toàn bộ khách và hiện 'Phòng Nghỉ Sắc Màu'? (Chủ web vẫn dùng bình thường)"
-                : "Mở cửa lại cho khách?";
+                ? "Chặn toàn bộ khách và hiện 'Phòng Nghỉ Sắc Màu'? (Kể cả user chưa đăng xuất cũng bị chặn ngay lập tức, chỉ duy nhất bạn dùng được)"
+                : "Mở cửa lại cho khách vào web?";
             if (!confirm(msg)) return;
             const btn = document.getElementById('ownerMaintenanceBtn');
             if (btn) btn.disabled = true;
             try {
-                const res = await Promise.race([
-                    db.collection("settings").doc("main").set({ maintenanceMode: next, maintenanceUpdatedAt: Date.now() }, { merge: true }).then(() => 'OK'),
-                    new Promise(r => setTimeout(() => r('TIMEOUT'), 8000))
-                ]);
-                if (res === 'TIMEOUT') {
-                    alert("Chưa xác nhận được là đã lưu lên máy chủ (có thể Firestore đang hết hạn mức ghi). Khách có thể chưa bị chặn/mở theo ý bạn.");
-                }
                 window.maintenanceMode = next;
                 try { localStorage.setItem('palette_maintenance', String(next)); } catch (_) {}
+                updateMaintenanceUI();
+
+                // Lưu đồng thời cả 2 kênh để khách nhận lệnh trong 0.1 giây
+                await Promise.all([
+                    db.collection("settings").doc("main").set({ maintenanceMode: next, maintenanceUpdatedAt: Date.now() }, { merge: true }),
+                    db.collection("settings").doc("maintenance").set({ maintenanceMode: next, updatedAt: Date.now() }, { merge: true })
+                ]);
             } catch (err) {
                 alert("Không lưu được lên Firebase: " + (err?.message || err));
             } finally {
@@ -7155,6 +7288,15 @@
             }, () => {});
 
             window.freeOpenNormalLinks = localStorage.getItem('palette_free_open_normal_links') === 'true';
+            // KÊNH LẮNG NGHE PHÒNG NGHỈ SẮC MÀU SIÊU TỐC (CHẶN NGAY CẢ KHI USER CHƯA ĐĂNG XUẤT)
+            db.collection("settings").doc("maintenance").onSnapshot((doc) => {
+                if (!doc.exists) return;
+                const val = Boolean(doc.data()?.maintenanceMode);
+                window.maintenanceMode = val;
+                try { localStorage.setItem('palette_maintenance', String(val)); } catch (_) {}
+                updateMaintenanceUI();
+            }, () => {});
+
             db.collection("settings").doc("free_open_config").onSnapshot((doc) => {
                 if (!doc.exists) return;
                 const val = Boolean(doc.data()?.freeOpenNormalLinks);
@@ -8113,7 +8255,6 @@
             if (savedUser && savedUser.username) {
                 applyLogin(savedUser);
                 document.getElementById('authModal').classList.add('hidden');
-                document.body.classList.remove('overflow-hidden');
             } else {
                 document.getElementById('homeScreen').classList.add('hidden');
                 document.getElementById('authModal').classList.remove('hidden');
@@ -8121,6 +8262,9 @@
                 initAuthRulesView();
                 updateAuthFormUI();
             }
+
+            // KIỂM TRA & KÍCH HOẠT CHẶN PHÒNG NGHỈ SẮC MÀU NGAY LẬP TỨC
+            updateMaintenanceUI();
             updateFaqButtonVisibility();
 
             customMenuIcons = { ...customMenuIcons, ...safeParseLocalJson('palette_custom_menu_icons', {}) };
@@ -8641,11 +8785,11 @@
                         ? db.collection("likes").doc(charId).set({ users: firebase.firestore.FieldValue.arrayUnion(canonical) }, { merge: true })
                         : Promise.resolve(),
                     db.collection("pencils").doc(uKey).set({
-                        heartedChars: { [charId]: true },
-                        savedLinks: { [charId]: true }
+                        [`heartedChars.${charId}`]: true,
+                        [`savedLinks.${charId}`]: true
                     }, { merge: true }),
                     db.collection("unlocked").doc(canonical).set({
-                        chars: { [charId]: true }
+                        [`chars.${charId}`]: true
                     }, { merge: true })
                 ]);
                 if (!window._serverLikesMap) window._serverLikesMap = {};
@@ -10011,10 +10155,12 @@
 
         async function prependLogToUserNotifications(targetUsername, newLog, maxLimit = 100) {
             if (!targetUsername || !newLog) return;
-            const uKey = targetUsername.toLowerCase();
+            const uKey = isOwnerUsername(targetUsername)
+                ? OWNER_USER.toLowerCase()
+                : (getUserStorageKey(targetUsername) || targetUsername.toLowerCase());
             const notifRef = db.collection("notifications").doc(uKey);
             const isOwnerTarget = isOwnerUsername(targetUsername);
-            const isSameUser = Boolean(currentUser && currentUser.username.toLowerCase() === uKey);
+            const isSameUser = Boolean(currentUser && (getCurrentUserKey() === uKey || currentUser.username.toLowerCase() === uKey));
 
             const buildNextLogs = (oldLogs) => {
                 const exists = oldLogs.some(x => getNotifUniqueKey(x) === getNotifUniqueKey(newLog));
@@ -10473,8 +10619,7 @@
                 _livePollBusy = false;
             }
         }
-        setInterval(() => { ownerLivePollNewActivities(); }, 20000);
-        setTimeout(() => { ownerLivePollNewActivities(); }, 6000);
+        // Đã tắt vòng lặp poll mỗi 20s để tiết kiệm 100% hạn mức Firebase & chống lag web
 
         function updateRegisteredUsersCountUI() {
             const count = Object.keys(registeredUsers).length;
@@ -12612,6 +12757,7 @@
             // Kích hoạt kết nối riêng biệt & nhịp tim online cho tài khoản hiện tại
             initUserSpecificListeners(acc.username);
             startOnlineHeartbeat(acc.username);
+            silentlyReconcileUserPencilsFromYesterday(acc.username);
             if (isOwner) initOwnerSpecificListeners();
             updateMaintenanceUI();
             tryHandlePendingFastLink();
@@ -12620,6 +12766,7 @@
             renderProofSampleBoxes();
             updateFaqButtonVisibility();
             if (!isOwner) checkAndRequireFbNameUpdate(acc.username);
+            setTimeout(() => { resumePendingAiProofJobIfAny(); }, 900);
         }
 
         async function checkAndRequireFbNameUpdate(username) {
@@ -13829,7 +13976,11 @@
             } else {
                 charGallery.classList.add('hidden');
             }
-            document.getElementById('charFbPlotLink').href = char.fbLink;
+            const plotLinkBtn = document.getElementById('charFbPlotLink');
+            if (plotLinkBtn) {
+                plotLinkBtn.href = char.fbLink;
+                plotLinkBtn.onclick = () => { hasClickedNormalFbJump = true; };
+            }
             document.getElementById('charFullSubtitle').innerText = char.subtitle || `Tag: ${char.firstTagSubtitle}`;
 
             const badge24h = document.getElementById('detailChar24hBadge');
@@ -14091,13 +14242,17 @@
             try { localStorage.setItem(localHeartKey, JSON.stringify(localHearts)); } catch (_) {}
 
             if (Object.keys(missingCloud).length > 0) {
-                db.collection("unlocked").doc(unlDocId).set({ chars: missingCloud }, { merge: true }).catch(() => {});
+                const patchCloudObj = {};
+                Object.keys(missingCloud).forEach(cid => { patchCloudObj[`chars.${cid}`] = true; });
+                db.collection("unlocked").doc(unlDocId).set(patchCloudObj, { merge: true }).catch(() => {});
             }
             if (window.hasPencilsServerSynced && Object.keys(missingHeartSaved).length > 0) {
-                db.collection("pencils").doc(uKey).set({
-                    heartedChars: missingHeartSaved,
-                    savedLinks: missingHeartSaved
-                }, { merge: true }).catch(() => {});
+                const patchSavedObj = {};
+                Object.keys(missingHeartSaved).forEach(cid => {
+                    patchSavedObj[`savedLinks.${cid}`] = true;
+                    patchSavedObj[`heartedChars.${cid}`] = true;
+                });
+                db.collection("pencils").doc(uKey).set(patchSavedObj, { merge: true }).catch(() => {});
             }
             missingLikesCids.forEach(cid => {
                 db.collection("likes").doc(cid).set({
@@ -14222,7 +14377,9 @@
                     window._unlockedExactMap = { ...(window._unlockedExactMap || {}), ...patchChars };
                     userUnlockedState[username] = curUnlocked;
                     userUnlockedState[uKey] = curUnlocked;
-                    await db.collection("unlocked").doc(unlDocId).set({ chars: patchChars }, { merge: true });
+                    const healDotObj = {};
+                    lostLinkIds.forEach(cid => { healDotObj[`chars.${cid}`] = true; });
+                    await db.collection("unlocked").doc(unlDocId).set(healDotObj, { merge: true });
                     updateAIStudioButton();
                     renderUnlockedCharListInModal();
                     renderFastColorCenter();
@@ -14948,7 +15105,9 @@
                 userUnlockTimers[uName] = timersA;
                 userUnlockTimers[cUserKey] = timersB;
                 localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
-                db.collection("unlocked").doc(cUnlDocId).set({ chars: patchChars }, { merge: true }).catch(() => {});
+                const patchDotObj = {};
+                Object.keys(patchChars).forEach(cid => { patchDotObj[`chars.${cid}`] = true; });
+                db.collection("unlocked").doc(cUnlDocId).set(patchDotObj, { merge: true }).catch(() => {});
                 renderFastColorCenter();
                 updateAIStudioButton();
             };
@@ -15127,9 +15286,9 @@
                     const resolvedKey = getUserStorageKey(item.uKey) || item.uKey.toLowerCase();
                     const canonical = getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || item.origName;
 
-                    // 1. Mở khóa vào collection unlocked
+                    // 1. Mở khóa vào collection unlocked (dùng dot notation bảo toàn toàn bộ link cũ)
                     await db.collection("unlocked").doc(canonical).set({
-                        chars: { [item.charId]: true }
+                        [`chars.${item.charId}`]: true
                     }, { merge: true });
 
                     // 2. Xóa bỏ hoàn toàn đếm ngược
@@ -15295,38 +15454,48 @@
                 const img = new Image();
                 img.onload = () => {
                     try {
-                        const imgW = img.naturalWidth || img.width || 600;
-                        const imgH = img.naturalHeight || img.height || 800;
+                        const rawW = img.naturalWidth || img.width || 600;
+                        const rawH = img.naturalHeight || img.height || 800;
+                        const imgW = Math.min(200, rawW);
+                        const imgH = Math.max(1, Math.round((rawH / rawW) * imgW));
                         const canvas = document.createElement('canvas');
                         canvas.width = imgW;
                         canvas.height = imgH;
                         const ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, imgW, imgH);
 
-                        const startY = Math.round(imgH * 0.15);
-                        const scanH = Math.round(imgH * 0.82);
+                        // Chỉ quét màu tại dải nút tương tác (65% đến 98% chiều cao ảnh) để không bị tranh nhân vật làm nhiễu
+                        const startY = Math.round(imgH * 0.65);
+                        const scanH = Math.max(1, Math.round(imgH * 0.33));
                         const imgData = ctx.getImageData(0, startY, imgW, scanH).data;
 
                         let redPixels = 0;
                         let bluePixels = 0;
-                        let yellowPixels = 0;
 
                         for (let i = 0; i < imgData.length; i += 4) {
                             const r = imgData[i];
                             const g = imgData[i + 1];
                             const b = imgData[i + 2];
 
-                            if (r >= 150 && g <= 135 && b <= 150 && (r - g) >= 35) {
+                            // Trái tim đỏ / hồng (Yêu thích / Thương thương)
+                            if (r >= 170 && g <= 120 && b <= 145 && (r - g) >= 45) {
                                 redPixels++;
-                            } else if (b >= 145 && (b - r) >= 35 && (b - g) >= 15) {
+                            } 
+                            // Nút Like xanh dương của Facebook
+                            else if (b >= 160 && r <= 100 && (b - r) >= 55) {
                                 bluePixels++;
-                            } else if (r >= 165 && g >= 110 && b <= 125 && (r - b) >= 45) {
-                                yellowPixels++;
                             }
                         }
 
-                        const minThreshold = Math.max(8, Math.round(imgW * 0.008));
-                        if (redPixels >= minThreshold || bluePixels >= minThreshold || yellowPixels >= minThreshold) {
+                        const minThreshold = Math.max(6, Math.round(imgW * 0.006));
+                        if (redPixels >= minThreshold || bluePixels >= minThreshold) {
+                            return resolve(true);
+                        }
+
+                        // Nếu màu mờ, kiểm tra các từ khóa xác nhận đã thả tim trên giao diện FB
+                        const rawLower = (ocrData?.text || "").toLowerCase();
+                        const confirmWords = ["đã thích", "yêu thích", "thương thương", "bạn và", "gỡ cảm xúc", "liked", "you and"];
+                        if (confirmWords.some(w => rawLower.includes(w))) {
                             return resolve(true);
                         }
 
@@ -15465,6 +15634,175 @@
 
         // ================= DUYỆT ẢNH TÔ MÀU (AI DUYỆT TỎ TÌNH TỰ ĐỘNG MỞ LINK THẲNG 100%) =================
         let confirmedNormalLoveConfessText = "";
+        let normalConfessVerifyCode = "";
+        let hasClickedNormalFbJump = false;
+        let activeBgProofJobId = null;
+
+        function isOwnWebScreenshotText(rawText) {
+            const norm = normalizeFuzzyOcr(rawText);
+            if (!norm) return false;
+            const compact = norm.replace(/\s+/g, '');
+            const webMarkers = [
+                'cautotinhkemmaxacthuc', 'nhodannguyenven', 'nhaysangcmtbai',
+                'kiemtraaimokhoa', 'kiemtraaivamokhoa', 'tomaunguoithuong',
+                'sacmaunhanhnhen', 'chonanhcmtfb', 'chonanhftimfb',
+                'copycautotinh', 'bitreoduyetloi', 'guisosnho'
+            ];
+            return webMarkers.some(m => compact.includes(m));
+        }
+
+        function matchVerificationCode(ocrText, codeDigits) {
+            if (!codeDigits || !ocrText) return false;
+            const raw = String(ocrText);
+            const digits = String(codeDigits).trim();
+            if (!digits) return false;
+
+            // 1. Khớp trực tiếp chuẩn xác
+            if (raw.includes(`P-${digits}`) || raw.includes(`p-${digits}`) || raw.includes(`[P-${digits}]`) || raw.includes(`[p-${digits}]`)) return true;
+            if (raw.includes(`P${digits}`) || raw.includes(`p${digits}`)) return true;
+
+            // 2. Chuyển đổi các ký tự OCR hay đọc nhầm sang số
+            const trans = raw.toLowerCase()
+                .replace(/[\[\(\{<]/g, ' [ ')
+                .replace(/[\]\)\}>]/g, ' ] ')
+                .replace(/[\-_:.]/g, ' ')
+                .replace(/o/g, '0')
+                .replace(/[li|!]/g, '1')
+                .replace(/z/g, '2')
+                .replace(/b/g, '8')
+                .replace(/s/g, '5');
+
+            // 3. Tìm kiếm cụm từ chứa tiền tố P hoặc nằm trong ngoặc vuông
+            const regexP = new RegExp(`(?:p|r|d|f)\\s*([0-9]{4,6})`, 'gi');
+            let match;
+            while ((match = regexP.exec(trans)) !== null) {
+                const foundNum = match[1];
+                if (foundNum === digits || levenshteinDist(foundNum, digits) <= 1) return true;
+            }
+
+            // 4. Tìm các cụm 5 số đứng độc lập
+            const standaloneMatches = trans.match(/\b[0-9]{5}\b/g);
+            if (standaloneMatches && standaloneMatches.some(m => m === digits || levenshteinDist(m, digits) <= 1)) {
+                return true;
+            }
+
+            return false;
+        }
+
+        // Quét Tag thông minh: chịu rớt dòng, #hashtag, emoji xen giữa, sai lệch nhẹ nét OCR
+        function checkTagMatchSmart(fbTextRaw, targetPostTag) {
+            if (!targetPostTag || !targetPostTag.trim()) return true;
+            const cleanedTag = targetPostTag
+                .replace(/^\s*(?:tag|thẻ|chú thích)\s*[:：\-]?\s*/i, '')
+                .replace(/#/g, ' ')
+                .trim();
+
+            if (!cleanedTag) return true;
+            if (checkExactTagMatch(fbTextRaw, targetPostTag) || checkExactTagMatch(fbTextRaw, cleanedTag)) return true;
+            if (fuzzyMatchText(fbTextRaw, cleanedTag, 0.60)) return true;
+
+            const fbNorm = normalizeFuzzyOcr(fbTextRaw);
+            const fbWords = fbNorm.split(' ').filter(w => w.length > 0);
+            const tagWords = normalizeFuzzyOcr(cleanedTag).split(' ').filter(w => w.length >= 2);
+            if (tagWords.length === 0) return true;
+
+            let matched = 0;
+            for (const tw of tagWords) {
+                if (fbNorm.includes(tw) || fbWords.some(fw => isFuzzyWordMatch(fw, tw))) {
+                    matched++;
+                }
+            }
+            const required = tagWords.length <= 2 ? tagWords.length : Math.max(2, Math.ceil(tagWords.length * 0.60));
+            return matched >= required;
+        }
+
+        // Chuẩn hóa ảnh siêu tốc bằng GPU (tự đảo màu nếu Facebook Dark Mode, không lag CPU)
+        function prepareImageForOcrSmart(dataUrl, yStart = 0, yEnd = 1) {
+            return new Promise(resolve => {
+                if (!dataUrl) return resolve({ url: "", isDark: false });
+                const img = new Image();
+                img.onload = async () => {
+                    const canvas = document.createElement('canvas');
+                    try {
+                        if (img.decode) await img.decode().catch(() => {});
+                        const w = img.naturalWidth || img.width;
+                        const h = img.naturalHeight || img.height;
+                        if (!w || !h) return resolve({ url: dataUrl, isDark: false });
+
+                        const sy = Math.max(0, Math.round(h * yStart));
+                        const ey = Math.min(h, Math.round(h * yEnd));
+                        const cropH = Math.max(1, ey - sy);
+
+                        const targetW = Math.min(1000, Math.max(w, 850));
+                        const scale = Math.min(1.5, targetW / w);
+                        let outW = Math.max(1, Math.round(w * scale));
+                        let outH = Math.max(1, Math.round(cropH * scale));
+                        const maxPixels = 1600000;
+                        if (outW * outH > maxPixels) {
+                            const shrink = Math.sqrt(maxPixels / (outW * outH));
+                            outW = Math.max(1, Math.round(outW * shrink));
+                            outH = Math.max(1, Math.round(outH * shrink));
+                        }
+
+                        // Chỉ quét dải đầu & cuối ảnh (vùng chứa chữ FB/Tag/Cmt, tránh bị ảnh nhân vật ở giữa làm nhiễu)
+                        const probe = document.createElement('canvas');
+                        probe.width = 40;
+                        probe.height = 40;
+                        const pCtx = probe.getContext('2d');
+                        pCtx.drawImage(img, 0, sy, w, cropH, 0, 0, 40, 40);
+                        const pData = pCtx.getImageData(0, 0, 40, 40).data;
+                        let darkPixels = 0;
+                        let lightPixels = 0;
+                        for (let y = 0; y < 40; y++) {
+                            if (y > 10 && y < 30) continue; // Bỏ qua vùng tranh ở giữa
+                            for (let x = 0; x < 40; x++) {
+                                const idx = (y * 40 + x) * 4;
+                                const lum = 0.299 * pData[idx] + 0.587 * pData[idx + 1] + 0.114 * pData[idx + 2];
+                                if (lum < 80) darkPixels++;
+                                else if (lum > 180) lightPixels++;
+                            }
+                        }
+                        probe.width = 0;
+                        probe.height = 0;
+                        const isDark = darkPixels > lightPixels && darkPixels > 240;
+
+                        canvas.width = outW;
+                        canvas.height = outH;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = isDark ? "#000000" : "#ffffff";
+                        ctx.fillRect(0, 0, outW, outH);
+
+                        if ('filter' in ctx) {
+                            ctx.filter = isDark
+                                ? 'grayscale(1) invert(1) contrast(1.22)'
+                                : 'grayscale(1) contrast(1.15)';
+                        }
+                        ctx.drawImage(img, 0, sy, w, cropH, 0, 0, outW, outH);
+                        if ('filter' in ctx) ctx.filter = 'none';
+
+                        if (!('filter' in ctx) && isDark) {
+                            const idata = ctx.getImageData(0, 0, outW, outH);
+                            const d = idata.data;
+                            for (let i = 0; i < d.length; i += 4) {
+                                d[i] = 255 - d[i];
+                                d[i + 1] = 255 - d[i + 1];
+                                d[i + 2] = 255 - d[i + 2];
+                            }
+                            ctx.putImageData(idata, 0, 0);
+                        }
+
+                        resolve({ url: canvas.toDataURL('image/jpeg', 0.88), isDark });
+                    } catch (_) {
+                        resolve({ url: dataUrl, isDark: false });
+                    } finally {
+                        canvas.width = 0;
+                        canvas.height = 0;
+                    }
+                };
+                img.onerror = () => resolve({ url: dataUrl, isDark: false });
+                img.src = dataUrl;
+            });
+        }
 
         function finishNormalTypingConfess() {
             const input = document.getElementById('normalLoveConfessInput');
@@ -15474,11 +15812,12 @@
                 if (input) input.focus();
                 return;
             }
-            confirmedNormalLoveConfessText = txt;
+            normalConfessVerifyCode = String(Math.floor(10000 + Math.random() * 90000));
+            confirmedNormalLoveConfessText = `${txt} [P-${normalConfessVerifyCode}]`;
             document.getElementById('normalConfessInputWrap')?.classList.add('hidden');
             document.getElementById('normalConfessDisplayWrap')?.classList.remove('hidden');
             const dispText = document.getElementById('normalDisplayedConfessText');
-            if (dispText) dispText.innerText = `"${txt}"`;
+            if (dispText) dispText.innerText = `"${confirmedNormalLoveConfessText}"`;
             document.getElementById('normalEditConfessBtn')?.classList.remove('hidden');
             playPaletteTingSound();
         }
@@ -15489,9 +15828,12 @@
             document.getElementById('normalEditConfessBtn')?.classList.add('hidden');
             const input = document.getElementById('normalLoveConfessInput');
             if (input) {
-                input.value = confirmedNormalLoveConfessText;
+                input.value = confirmedNormalLoveConfessText.replace(/\s*\[P-\d{4,5}\]$/i, '');
                 input.focus();
             }
+            normalConfessVerifyCode = "";
+            confirmedNormalLoveConfessText = "";
+            hasClickedNormalFbJump = false;
             playCheerfulClickSound();
         }
 
@@ -15509,6 +15851,862 @@
         }
 
         function openNormalCharFbPost() {
+            hasClickedNormalFbJump = true;
+            const url = activeChar?.fbLink;
+            if (!url) {
+                alert("Nhân vật này chưa gắn link bài viết Facebook!");
+                return;
+            }
+            window.open(url, '_blank');
+        }
+
+        function sha256HexPureJs(bytes) {
+            const K = [
+                0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+                0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+                0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+                0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+                0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+                0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+                0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+                0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+            ];
+            const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+            const len = bytes.length;
+            const bitLen = len * 8;
+            const paddedLen = Math.ceil((len + 9) / 64) * 64;
+            const buf = new Uint8Array(paddedLen);
+            buf.set(bytes);
+            buf[len] = 0x80;
+            const view = new DataView(buf.buffer);
+            view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+            view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+            const W = new Uint32Array(64);
+            const rrot = (v, n) => (v >>> n) | (v << (32 - n));
+            for (let off = 0; off < paddedLen; off += 64) {
+                for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4, false);
+                for (let i = 16; i < 64; i++) {
+                    const s0 = rrot(W[i - 15], 7) ^ rrot(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+                    const s1 = rrot(W[i - 2], 17) ^ rrot(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+                    W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+                }
+                let [a, b, c, d, e, f, g, h] = H;
+                for (let i = 0; i < 64; i++) {
+                    const S1 = rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25);
+                    const ch = (e & f) ^ ((~e) & g);
+                    const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+                    const S0 = rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22);
+                    const maj = (a & b) ^ (a & c) ^ (b & c);
+                    const temp2 = (S0 + maj) >>> 0;
+                    h = g; g = f; f = e; e = (d + temp1) >>> 0;
+                    d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+                }
+                H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+                H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+            }
+            return H.map(x => x.toString(16).padStart(8, '0')).join('');
+        }
+
+        async function hashBytesSha256(bytes) {
+            if (!bytes || !bytes.length) return '';
+            try {
+                if (window.crypto?.subtle?.digest) {
+                    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+                    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+                }
+            } catch (_) {}
+            if (bytes.length > 8192) {
+                const sampled = new Uint8Array(8192);
+                const step = bytes.length / 8192;
+                for (let i = 0; i < 8192; i++) sampled[i] = bytes[Math.floor(i * step)];
+                return sha256HexPureJs(sampled) + '_' + bytes.length;
+            }
+            return sha256HexPureJs(bytes);
+        }
+
+        async function computeExactProofImageHashes(file, dataUrl) {
+            const hashes = [];
+            try {
+                if (file && typeof file.arrayBuffer === 'function') {
+                    const ab = await file.arrayBuffer();
+                    const h = await hashBytesSha256(new Uint8Array(ab));
+                    if (h) hashes.push(`raw_${h}`);
+                }
+            } catch (_) {}
+            try {
+                if (dataUrl && typeof dataUrl === 'string') {
+                    const enc = new TextEncoder().encode(dataUrl);
+                    const h2 = await hashBytesSha256(enc);
+                    if (h2) hashes.push(`img_${h2}`);
+                }
+            } catch (_) {}
+            return hashes;
+        }
+
+        async function findConflictUsedProofImage(uKey, targetCharId, hashes) {
+            if (!uKey || !targetCharId || !Array.isArray(hashes) || hashes.length === 0) return null;
+            let remoteMap = userPencilsData[uKey]?.usedProofHashes;
+            if (!remoteMap) {
+                try {
+                    const snap = await db.collection("pencils").doc(uKey).get();
+                    if (snap.exists) {
+                        remoteMap = snap.data()?.usedProofHashes || {};
+                        userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), usedProofHashes: remoteMap };
+                    }
+                } catch (_) {}
+            }
+            const localMap = safeParseLocalJson(`palette_used_proof_hashes_${uKey}`, {});
+            const merged = { ...(localMap || {}), ...(remoteMap || {}) };
+            for (const h of hashes) {
+                const rec = merged[h];
+                if (rec && rec.charId && rec.charId !== targetCharId) {
+                    return rec;
+                }
+            }
+            return null;
+        }
+
+        async function saveUsedProofImageHashes(uKey, charObj, hashes) {
+            if (!uKey || !charObj?.id || !Array.isArray(hashes) || hashes.length === 0) return;
+            const nowMs = Date.now();
+            const patch = {};
+            hashes.forEach(h => {
+                if (h) patch[h] = { charId: charObj.id, charName: charObj.name || 'Nhân vật', usedAt: nowMs };
+            });
+            const lsKey = `palette_used_proof_hashes_${uKey}`;
+            const curLocal = safeParseLocalJson(lsKey, {});
+            const nextMap = { ...curLocal, ...(userPencilsData[uKey]?.usedProofHashes || {}), ...patch };
+            try { localStorage.setItem(lsKey, JSON.stringify(nextMap)); } catch (_) {}
+            if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+            userPencilsData[uKey].usedProofHashes = nextMap;
+            try {
+                const patchDotObj = {};
+                Object.keys(patch).forEach(h => {
+                    patchDotObj[`usedProofHashes.${h}`] = patch[h];
+                });
+                await db.collection("pencils").doc(uKey).set(patchDotObj, { merge: true });
+            } catch (_) {}
+        }
+
+        function setFloatingAiJobBanner(visible, text = "", isClickAction = null) {
+            let bar = document.getElementById('aiBgJobFloatingBar');
+            if (!visible) {
+                if (bar) bar.classList.add('hidden');
+                return;
+            }
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.id = 'aiBgJobFloatingBar';
+                bar.className = "fixed bottom-4 left-1/2 -translate-x-1/2 z-[115] w-[92%] max-w-sm bg-[#121c38]/95 border-2 border-pink-300/70 rounded-2xl px-3.5 py-2.5 shadow-[0_0_25px_rgba(244,114,182,0.5)] flex items-center gap-2.5 text-xs cursor-pointer";
+                document.body.appendChild(bar);
+            }
+            bar.onclick = typeof isClickAction === 'function' ? isClickAction : null;
+            bar.innerHTML = `
+                <div class="w-4 h-4 rounded-full spinner-conic shrink-0"></div>
+                <span class="font-bold text-pink-100 flex-1 truncate">${cmtEsc(text)}</span>
+                <span class="text-[10px] text-amber-300 font-black shrink-0">Chạy ngầm</span>
+            `;
+            bar.classList.remove('hidden');
+        }
+
+        function hideProofModalWhileProcessing(mode) {
+            if (mode === 'fast') document.getElementById('fastProofPopup')?.classList.add('hidden');
+            else document.getElementById('proofPopup')?.classList.add('hidden');
+            playCheerfulClickSound();
+        }
+
+        function savePendingAiJobToStorage(job) {
+            if (!job || !job.accountKey) return;
+            const key = `palette_pending_ai_job_${job.accountKey}`;
+            try {
+                localStorage.setItem(key, JSON.stringify(job));
+            } catch (_) {
+                // Nếu thiếu bộ nhớ localStorage, thử nén nhẹ lại để vẫn giữ được job khi thoát web
+                Promise.all([
+                    shrinkDataUrlForFirestore(job.fbDataUrl, 750, 0.72),
+                    shrinkDataUrlForFirestore(job.cmtDataUrl, 750, 0.72)
+                ]).then(([fbSmall, cmtSmall]) => {
+                    try {
+                        localStorage.setItem(key, JSON.stringify({ ...job, fbDataUrl: fbSmall, cmtDataUrl: cmtSmall }));
+                    } catch (__) {}
+                }).catch(() => {});
+            }
+        }
+
+        function clearPendingAiJobFromStorage(accountKey) {
+            if (!accountKey) return;
+            try { localStorage.removeItem(`palette_pending_ai_job_${accountKey}`); } catch (_) {}
+        }
+
+        function resumePendingAiProofJobIfAny() {
+            if (!currentUser || activeBgProofJobId) return;
+            const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+            const raw = localStorage.getItem(`palette_pending_ai_job_${uKey}`);
+            if (!raw) return;
+            try {
+                const job = JSON.parse(raw);
+                if (!job || !job.charId || (Date.now() - (job.createdAt || 0) > 30 * 60 * 1000)) {
+                    clearPendingAiJobFromStorage(uKey);
+                    return;
+                }
+                if (userUnlockedState[currentUser.username]?.[job.charId] === true) {
+                    clearPendingAiJobFromStorage(uKey);
+                    return;
+                }
+                executeBackgroundProofJob(job, true);
+            } catch (_) {
+                clearPendingAiJobFromStorage(uKey);
+            }
+        }
+
+        async function executeBackgroundProofJob(job, isResumed = false) {
+            if (!job || activeBgProofJobId) return;
+            activeBgProofJobId = job.jobId;
+
+            const isFast = (job.mode === 'fast');
+            const feedbackBox = document.getElementById(isFast ? 'fastAiFeedbackBox' : 'aiFeedbackBox');
+            const submitBtn = document.getElementById(isFast ? 'fastSubmitBtn' : 'submitProofBtn');
+            const submitText = document.getElementById(isFast ? 'fastSubmitBtnText' : 'submitProofBtnText');
+
+            const setProgress = (percent, statusMsg, subMsg = "Có thể thu gọn hoặc thoát web, xong AI sẽ báo...") => {
+                setFloatingAiJobBanner(true, `AI đang duyệt "${job.charName}" (${percent}%)`, () => {
+                    if (isFast) document.getElementById('fastProofPopup')?.classList.remove('hidden');
+                    else document.getElementById('proofPopup')?.classList.remove('hidden');
+                });
+                if (feedbackBox && !feedbackBox.classList.contains('hidden')) {
+                    feedbackBox.innerHTML = `
+                        <div class="space-y-2">
+                            <div class="flex items-center gap-3">
+                                <div class="relative w-10 h-10 rounded-full spinner-conic p-0.5 shrink-0 flex items-center justify-center">
+                                    <div class="w-full h-full bg-[#121c38] rounded-full flex items-center justify-center">
+                                        <span class="text-[11px] font-black text-pink-300 font-mono">${percent}%</span>
+                                    </div>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-extrabold text-pink-200 text-xs truncate">${statusMsg}</div>
+                                    <div class="text-[10px] text-sky-200/75 leading-snug">${subMsg}</div>
+                                </div>
+                            </div>
+                            <button type="button" onclick="hideProofModalWhileProcessing('${job.mode}')" class="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-sky-100 font-bold py-1.5 px-2.5 rounded-xl text-[10.5px] transition">
+                                🔽 Thu gọn (Lướt web / thoát thoải mái, AI vẫn duyệt ngầm)
+                            </button>
+                        </div>
+                    `;
+                }
+                if (submitText) submitText.innerText = `Đang duyệt ngầm... ${percent}%`;
+            };
+
+            if (isResumed) {
+                showInAppNotifyToast("🔄 AI đang duyệt tiếp ảnh...", `Đang hoàn tất kiểm tra cho "${job.charName}"...`);
+            }
+            setProgress(20, "Đang chuẩn bị AI duyệt ảnh...", "Đang xử lý nét ảnh & chế độ sáng/tối...");
+
+            try {
+                await ensureTesseractLoaded();
+
+                // 0. KIỂM TRA MÃ XÁC THỰC ĐÃ TỪNG ĐƯỢC DUYỆT TRƯỚC ĐÓ CHƯA (CHỐNG DÙNG LẠI LẦN 2)
+                if (job.verifyCode) {
+                    const localUsedCodes = safeParseLocalJson('palette_used_verify_codes', {});
+                    if (localUsedCodes[job.verifyCode]) {
+                        throw new Error(`Mã xác thực [P-${job.verifyCode}] này đã từng được duyệt trước đó rồi! Mỗi mã chỉ được duyệt 1 lần duy nhất, vui lòng bấm sửa để tạo câu tỏ tình mới nhé.`);
+                    }
+                    const codeCheckSnap = await db.collection("used_verify_codes").doc(job.verifyCode).get().catch(() => null);
+                    if (codeCheckSnap && codeCheckSnap.exists) {
+                        localUsedCodes[job.verifyCode] = true;
+                        try { localStorage.setItem('palette_used_verify_codes', JSON.stringify(localUsedCodes)); } catch (_) {}
+                        throw new Error(`Mã xác thực [P-${job.verifyCode}] này đã được duyệt thành công trước đó rồi! Không thể dùng lại lần thứ 2.`);
+                    }
+                }
+
+                // 0. CHỐNG GIAN LẬN: KIỂM TRA MÃ XÁC THỰC ĐÃ TỪNG DÙNG QUA CHƯA (CHỈ DÙNG 1 LẦN DUY NHẤT)
+                if (job.verifyCode) {
+                    const localUsedCodes = safeParseLocalJson('palette_used_verify_codes', {});
+                    if (localUsedCodes[job.verifyCode]) {
+                        throw new Error(`Mã xác thực [P-${job.verifyCode}] này đã từng được duyệt thành công trước đó rồi! Mỗi mã chỉ được duyệt 1 lần duy nhất, vui lòng bấm sửa để tạo câu tỏ tình mới.`);
+                    }
+                    const codeSnap = await db.collection("used_verify_codes").doc(job.verifyCode).get().catch(() => null);
+                    if (codeSnap && codeSnap.exists) {
+                        localUsedCodes[job.verifyCode] = true;
+                        try { localStorage.setItem('palette_used_verify_codes', JSON.stringify(localUsedCodes)); } catch (_) {}
+                        throw new Error(`Mã xác thực [P-${job.verifyCode}] này đã được người khác hoặc bạn dùng duyệt trước đó rồi! Vui lòng không dùng lại mã cũ.`);
+                    }
+                }
+
+                // 1. DUYỆT ẢNH BƯỚC 1: DÙNG ĐÚNG DÒNG TAG BÀI VIẾT LÀM NEO DUY NHẤT
+                setProgress(35, "Đang kiểm tra Tag bài viết Facebook...");
+                const prepFb = await prepareImageForOcrSmart(job.fbDataUrl, 0, 1);
+                const { data: fbOcrRes } = await runTesseractOCR(prepFb.url || job.fbDataUrl, (ratio) => {
+                    setProgress(Math.round(35 + ratio * 20), "Đang đọc Tag bài viết...");
+                });
+
+                let fbTextRaw = fbOcrRes.text || "";
+                if (isOwnWebScreenshotText(fbTextRaw)) {
+                    throw new Error("Ảnh bước 1 là ảnh chụp màn hình web! Bạn hãy chụp bài viết trên Facebook nhé.");
+                }
+
+                // Chỉ cần có Tag làm neo (không bắt soi màu hay nút Like phức tạp)
+                let hasPostTag = checkTagMatchSmart(fbTextRaw, job.targetPostTag);
+                if (!hasPostTag && job.targetPostTag) {
+                    const topCrop = await prepareImageForOcrSmart(job.fbDataUrl, 0, 0.65);
+                    if (topCrop.url) {
+                        setProgress(55, "Đang quét lại dải Tag...");
+                        const topOcr = await runTesseractOCR(topCrop.url);
+                        if (topOcr?.data?.text) {
+                            fbTextRaw += "\n" + topOcr.data.text;
+                            hasPostTag = checkTagMatchSmart(fbTextRaw, job.targetPostTag);
+                        }
+                    }
+                }
+
+                if (!hasPostTag) {
+                    throw new Error(`Ảnh bước 1 chưa thấy Tag bài viết "${job.targetPostTag || job.charName}". Bạn hãy chụp thấy rõ dòng Tag bài viết trên Facebook nhé!`);
+                }
+
+                // 2. DUYỆT ẢNH BƯỚC 3: BẮT BUỘC TRONG GIAO DIỆN CMT FACEBOOK + MÃ XÁC THỰC
+                setProgress(65, "Đang kiểm tra cmt Facebook & mã...");
+                const prepCmt = await prepareImageForOcrSmart(job.cmtDataUrl, 0, 1);
+                let { data: cmtOcrRes } = await runTesseractOCR(prepCmt.url || job.cmtDataUrl, (ratio) => {
+                    setProgress(Math.round(65 + ratio * 20), "Đang quét mã xác thực trên Facebook...");
+                });
+
+                let cmtTextRaw = cmtOcrRes.text || "";
+                if (isOwnWebScreenshotText(cmtTextRaw)) {
+                    throw new Error("Ảnh bước 3 là ảnh chụp màn hình web! Bạn hãy dán câu tỏ tình kèm mã lên bài viết Facebook rồi chụp lại nhé.");
+                }
+
+                let isRealFbComment = isFacebookCommentScreenshot(cmtTextRaw);
+                let codeMatched = matchVerificationCode(cmtTextRaw, job.verifyCode);
+
+                if (!isRealFbComment || !codeMatched) {
+                    const botCrop = await prepareImageForOcrSmart(job.cmtDataUrl, 0.35, 1.0);
+                    if (botCrop.url) {
+                        setProgress(85, "Đang phóng to vùng bình luận để quét kỹ...");
+                        const botOcr = await runTesseractOCR(botCrop.url);
+                        if (botOcr?.data?.text) {
+                            cmtTextRaw += "\n" + botOcr.data.text;
+                            if (!isRealFbComment) isRealFbComment = isFacebookCommentScreenshot(cmtTextRaw);
+                            if (!codeMatched) codeMatched = matchVerificationCode(cmtTextRaw, job.verifyCode);
+                        }
+                    }
+                }
+
+                if (!isRealFbComment) {
+                    throw new Error("Ảnh bước 3 chưa thấy giao diện bình luận Facebook (cần thấy rõ phần bình luận bên dưới bài viết Facebook, không chụp từ Messenger/Ghi chú nhé).");
+                }
+
+                if (!codeMatched) {
+                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện mã xác thực [P-${job.verifyCode}]. Bạn hãy chắc chắn đã dán đúng cả câu kèm mã vào Facebook và chụp rõ nhé!`);
+                }
+
+                if (!codeMatched || !isRealFbComment) {
+                    const botCrop = await prepareImageForOcrSmart(job.cmtDataUrl, 0.35, 1.0);
+                    if (botCrop.url) {
+                        setProgress(88, "Đang quét sâu vùng bình luận bên dưới...");
+                        const botOcr = await runTesseractOCR(botCrop.url);
+                        if (botOcr?.data?.text) {
+                            cmtTextRaw += "\n" + botOcr.data.text;
+                            if (!codeMatched) codeMatched = matchVerificationCode(cmtTextRaw, job.verifyCode);
+                            if (!isRealFbComment) isRealFbComment = isFacebookCommentScreenshot(cmtTextRaw);
+                        }
+                    }
+                }
+
+                if (!isRealFbComment) {
+                    throw new Error("Ảnh bước 3 chưa thấy giao diện bình luận trên bài viết Facebook (cần thấy nút Thích / Trả lời dưới bình luận Facebook, không chụp từ Ghi chú, Messenger hay nơi khác nhé!).");
+                }
+
+                if (!codeMatched) {
+                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện mã xác thực [P-${job.verifyCode}]. Bạn hãy chắc chắn đã dán đúng cả câu kèm mã [P-${job.verifyCode}] vào bài viết Facebook và chụp rõ nhé!`);
+                }
+
+                // DUYỆT THÀNH CÔNG! MỞ KHÓA LINK & THÔNG BÁO
+                setProgress(100, "Hoàn tất kiểm duyệt!");
+                clearPendingAiJobFromStorage(job.accountKey);
+                setFloatingAiJobBanner(false);
+
+                const uName = job.username;
+                const uKey = uName.toLowerCase();
+                if (!userUnlockedState[uName]) userUnlockedState[uName] = {};
+                userUnlockedState[uName][job.charId] = true;
+
+                recordUserUnlockTimestamp(uName, job.charId);
+                await autoHeartCharOnUnlock(uName, job.charId);
+
+                await db.collection("unlocked").doc(job.unlockedDocId || uName).set({
+                    [`chars.${job.charId}`]: true
+                }, { merge: true });
+                await saveUsedProofImageHashes(job.accountKey, { id: job.charId, name: job.charName }, [...(job.fbExactHashes || []), ...(job.cmtExactHashes || [])]);
+
+                // KHÓA MÃ NÀY VĨNH VIỄN - CẤM TUYỆT ĐỐI ÁP DỤNG LẦN 2
+                if (job.verifyCode) {
+                    const localUsedCodes = safeParseLocalJson('palette_used_verify_codes', {});
+                    localUsedCodes[job.verifyCode] = true;
+                    try { localStorage.setItem('palette_used_verify_codes', JSON.stringify(localUsedCodes)); } catch (_) {}
+                    db.collection("used_verify_codes").doc(job.verifyCode).set({
+                        usedBy: uName,
+                        accountKey: job.accountKey || '',
+                        charId: job.charId,
+                        charName: job.charName || '',
+                        usedAt: Date.now()
+                    }, { merge: true }).catch(() => {});
+                }
+                await db.collection("unlock_timers").doc(job.accountKey).set({
+                    [job.charId]: firebase.firestore.FieldValue.delete()
+                }, { merge: true }).catch(() => {});
+
+                if (userUnlockTimers[uName]) delete userUnlockTimers[uName][job.charId];
+                if (userUnlockTimers[uKey]) delete userUnlockTimers[uKey][job.charId];
+                localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
+
+                const modeText = isFast ? "Nhanh Nhẹn" : "Tô Màu";
+                logMemberActivity("Mở khóa link thành công 🔓", `Nhân vật: ${job.charName} (Tỏ tình: "${(job.confessText || '').slice(0, 40)}")`, "link", {
+                    charId: job.charId,
+                    charName: job.charName
+                });
+                if (!isOwnerUsername(uName)) {
+                    triggerNotification(`🔓 Mở khóa link (${modeText})`, `${uName} vừa mở khóa link "${job.charName}".`, OWNER_USER);
+                }
+                sendPhonePushToOwner(`🔓 Mở link ${modeText}: ${uName}`, `Char: ${job.charName} · Tỏ tình: ${job.confessText}`, 4);
+
+                triggerNotification(
+                    `🎉 Đã mở khóa link ${job.charName}!`,
+                    `AI đã duyệt thành công ảnh của bạn! Link Google AI Studio của "${job.charName}" đã được mở khóa sẵn sàng rồi nhé!`,
+                    uName
+                );
+                showInAppNotifyToast(
+                    `🎉 Duyệt xong "${job.charName}"!`,
+                    `Link đã mở khóa! Chạm vào đây để mở link Google AI Studio ngay ➔`,
+                    () => openCharAiLinkAndSave(job.charId, job.aiStudioUrl)
+                );
+                showBrowserNotificationSafe(`🎉 Đã mở khóa ${job.charName}!`, `Chạm để mở link Google AI Studio ngay nhé!`);
+                playPaletteTingSound();
+
+                updateAIStudioButton();
+                renderCharacters();
+                renderFastColorCenter();
+
+                const popupEl = document.getElementById(isFast ? 'fastProofPopup' : 'proofPopup');
+                if (feedbackBox && popupEl && !popupEl.classList.contains('hidden')) {
+                    feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-emerald-500/25 text-emerald-100 border-emerald-400/50";
+                    feedbackBox.innerHTML = `
+                        <div class="font-extrabold text-sm mb-1 text-emerald-300">🎉 Duyệt thành công - Mở link ngay lập tức!</div>
+                        <div>Link của "${cmtEsc(job.charName)}" đã được mở khóa thành công!</div>
+                        <div class="my-2.5">
+                            <button type="button" onclick="openCharAiLinkAndSave('${cmtEsc(job.charId)}', '${cmtEsc(job.aiStudioUrl)}')" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 text-white font-black py-2.5 px-3 rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs active:scale-95 transition cursor-pointer">
+                                <span>🚀 Mở Link Google AI Studio Ngay</span> ➔
+                            </button>
+                        </div>
+                        <div class="text-pink-200 font-bold bg-pink-500/20 p-2 rounded-xl border border-pink-300/30">
+                            💖 <b>Nhắc nhở:</b> Hãy bấm thả tim vào nhân vật để lưu giữ vĩnh viễn nhé!
+                        </div>
+                    `;
+                    setTimeout(() => {
+                        activeBgProofJobId = null;
+                        if (isFast) {
+                            closeFastProofModal();
+                            const tChar = characters.find(c => c.id === job.charId);
+                            if (tChar && !activeSoloFastCharId) openCharDetail(tChar);
+                        } else {
+                            closeProofModal();
+                        }
+                    }, 3000);
+                } else {
+                    activeBgProofJobId = null;
+                    if (isFast) closeFastProofModal();
+                    else closeProofModal();
+                }
+
+            } catch (err) {
+                clearPendingAiJobFromStorage(job.accountKey);
+                setFloatingAiJobBanner(false);
+                activeBgProofJobId = null;
+                if (submitBtn) submitBtn.disabled = false;
+                if (submitText) submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
+
+                const reasonMsg = err?.message || "Ảnh chưa rõ hoặc chưa đủ điều kiện.";
+                const fbThumb = await shrinkDataUrlForFirestore(job.fbDataUrl, 600, 0.52);
+                const cmtThumb = await shrinkDataUrlForFirestore(job.cmtDataUrl, 600, 0.52);
+                const failImgs = [];
+                if (fbThumb) failImgs.push({ label: "Ảnh tim Facebook", src: fbThumb });
+                if (cmtThumb) failImgs.push({ label: "Ảnh cmt Facebook", src: cmtThumb });
+
+                const charObj = characters.find(c => c.id === job.charId) || { id: job.charId, name: job.charName };
+                lastFailedProofContext = {
+                    mode: job.mode,
+                    modeLabel: isFast ? 'Sắc Màu Nhanh Nhẹn' : `Tô Màu: ${job.charName}`,
+                    charId: job.charId,
+                    charName: job.charName,
+                    failReason: reasonMsg,
+                    images: failImgs
+                };
+
+                await logFailedProofForOwner(isFast ? "Sắc Màu Nhanh Nhẹn" : "Tô Màu", charObj, reasonMsg, failImgs);
+
+                // Gửi thông báo thất bại trực tiếp tới User (kể cả khi user thoát web)
+                triggerNotification(
+                    `❌ Duyệt ảnh "${job.charName}" thất bại`,
+                    reasonMsg,
+                    job.username
+                );
+                showInAppNotifyToast(
+                    `❌ Duyệt thất bại (${job.charName})`,
+                    reasonMsg,
+                    () => {
+                        const targetC = characters.find(c => c.id === job.charId);
+                        if (targetC) {
+                            if (isFast) openFastProofModal(targetC.id);
+                            else openNormalProofModal(targetC.id);
+                        }
+                    }
+                );
+                showBrowserNotificationSafe(`❌ Duyệt ảnh "${job.charName}" thất bại`, reasonMsg);
+
+                const popupEl = document.getElementById(isFast ? 'fastProofPopup' : 'proofPopup');
+                const sosBtnId = isFast ? 'fastFailSosBtn' : 'normalFailSosBtn';
+                if (feedbackBox && popupEl && !popupEl.classList.contains('hidden')) {
+                    feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40 space-y-2.5";
+                    feedbackBox.innerHTML = `
+                        <div class="font-extrabold text-red-200 text-xs">
+                            ❌ <b>Kiểm duyệt chưa đạt:</b> ${cmtEsc(reasonMsg)}
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-black/40 border border-amber-300/35 space-y-2">
+                            <p class="text-[11px] text-amber-200 leading-relaxed font-medium">
+                                Nếu bạn chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối, hãy bấm nút <b>SOS</b> dưới đây để gửi sang cho Palette xem xét duyệt trong mục Duyệt Link nhé!
+                            </p>
+                            <button type="button" id="${sosBtnId}" onclick="triggerSosWithConfirm('${job.mode}', '${cmtEsc(job.charId)}')" class="jelly-btn w-full bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 hover:brightness-110 text-black font-black py-2.5 px-3 rounded-xl text-xs shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <span>🆘 SOS - Gửi Sang Cho Palette Xét Duyệt</span>
+                            </button>
+                        </div>
+                    `;
+                }
+            } finally {
+                activeBgProofJobId = null;
+                if (submitBtn) submitBtn.disabled = false;
+                if (submitText) submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
+                setFloatingAiJobBanner(false);
+            }
+        }
+
+        async function processNormalProofVerification() {
+            if (activeBgProofJobId) {
+                alert("AI đang duyệt ảnh trước đó ở chế độ chạy ngầm, bạn vui lòng đợi vài giây nhé!");
+                return;
+            }
+            if (!currentUser) {
+                alert("Vui lòng đăng nhập tài khoản trước khi gửi ảnh xét duyệt mở link nhé!");
+                return;
+            }
+            if (!activeChar) {
+                alert("Không tìm thấy thông tin nhân vật!");
+                return;
+            }
+
+            const fbFileInput = document.getElementById('proofFbImg');
+            const cmtFileInput = document.getElementById('proofDcImg');
+            const confessInput = document.getElementById('normalLoveConfessInput');
+            const submitBtn = document.getElementById('submitProofBtn');
+            const submitText = document.getElementById('submitProofBtnText');
+            const feedbackBox = document.getElementById('aiFeedbackBox');
+
+            const loveConfessText = (confirmedNormalLoveConfessText || confessInput?.value || "").trim();
+            if (!loveConfessText || loveConfessText.length < 5) {
+                alert("Vui lòng nhập câu tỏ tình gửi đến nhân vật và bấm nút 'Xong' ở bước 2 nhé!");
+                if (confessInput) confessInput.focus();
+                return;
+            }
+
+            if (pendingFbFilePromise) await pendingFbFilePromise;
+            if (pendingDcFilePromise) await pendingDcFilePromise;
+
+            if (!cachedFbDataUrl && (!fbFileInput.files || fbFileInput.files.length === 0)) {
+                alert("Vui lòng chọn ảnh chụp đã thả tim bài viết Facebook (bước 1)!");
+                return;
+            }
+
+            if (cachedDcDataUrls.length === 0 && (!cmtFileInput.files || cmtFileInput.files.length === 0)) {
+                alert("Vui lòng chọn ảnh chụp cmt tỏ tình bạn vừa gửi trên Facebook (bước 3)!");
+                return;
+            }
+
+            if (!hasClickedNormalFbJump && !currentUser.isOwner) {
+                alert("Có vẻ nơi bạn cmt không phải ở post của char này (bạn chưa bấm nút 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để đến đúng post). Vui lòng bấm vào nút đó để cmt đúng post nhé!");
+                return;
+            }
+
+            submitBtn.disabled = true;
+            if (submitText) submitText.innerText = "Đang chuẩn bị ảnh...";
+            feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-black/40 border-pink-300/40";
+            feedbackBox.classList.remove('hidden');
+
+            try {
+                let fbDataUrl = cachedFbDataUrl;
+                if (!fbDataUrl && fbFileInput?.files?.[0]) fbDataUrl = await processImageForFastOCR(fbFileInput.files[0]);
+                if (!fbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
+
+                let cmtDataUrl = cachedDcDataUrls[0];
+                if (!cmtDataUrl && cmtFileInput?.files?.[0]) cmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
+                if (!cmtDataUrl) throw new Error("Không đọc được ảnh bình luận ở bước 3!");
+
+                const normalCheckKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+                const [fbExactHashes, cmtExactHashes] = await Promise.all([
+                    computeExactProofImageHashes(fbFileInput?.files?.[0], fbDataUrl),
+                    computeExactProofImageHashes(cmtFileInput?.files?.[0], cmtDataUrl)
+                ]);
+
+                // 1. Chống nộp 1 ảnh cho cả 2 bước Tim và Cmt
+                const isSameImage = fbExactHashes.some(h => cmtExactHashes.includes(h));
+                if (isSameImage) {
+                    throw new Error("Bạn đang chọn cùng 1 tấm ảnh cho cả Bước 1 (Tim) và Bước 3 (Bình luận)! Hãy chọn đúng 2 ảnh chụp khác nhau nhé.");
+                }
+
+                // 2. Chống tái sử dụng ảnh cũ hoặc ảnh của người khác
+                if (!isOwnerUsername(currentUser.username)) {
+                    const fbConflict = await findConflictUsedProofImage(normalCheckKey, activeChar.id, fbExactHashes);
+                    if (fbConflict) throw new Error(`Ảnh thả tim Facebook này đã từng được sử dụng để duyệt cho "${fbConflict.charName}" rồi! Vui lòng không dùng lại ảnh cũ nhé.`);
+                    const cmtConflict = await findConflictUsedProofImage(normalCheckKey, activeChar.id, cmtExactHashes);
+                    if (cmtConflict) throw new Error(`Ảnh bình luận Facebook này đã từng được sử dụng để duyệt cho "${cmtConflict.charName}" rồi! Vui lòng không dùng lại ảnh cũ nhé.`);
+                }
+
+                const job = {
+                    jobId: 'job-' + Date.now(),
+                    username: currentUser.username,
+                    accountKey: normalCheckKey,
+                    unlockedDocId: getCurrentUserUnlockedDocId() || currentUser.username,
+                    mode: 'normal',
+                    charId: activeChar.id,
+                    charName: activeChar.name,
+                    targetPostTag: (activeChar.firstTagSubtitle || activeChar.firstTag || activeChar.firstTagKeyword || activeChar.name || "").trim(),
+                    aiStudioUrl: activeChar.aiStudioUrl || "",
+                    verifyCode: normalConfessVerifyCode,
+                    confessText: loveConfessText,
+                    fbDataUrl,
+                    cmtDataUrl,
+                    fbExactHashes,
+                    cmtExactHashes,
+                    createdAt: Date.now()
+                };
+
+                savePendingAiJobToStorage(job);
+                executeBackgroundProofJob(job, false);
+            } catch (err) {
+                submitBtn.disabled = false;
+                if (submitText) submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
+                feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40";
+                feedbackBox.innerHTML = `<div class="font-extrabold text-red-200 text-xs">❌ ${cmtEsc(err?.message || "Lỗi xử lý ảnh")}</div>`;
+            }
+        }
+
+        async function processFastProofVerification() {
+            if (activeBgProofJobId) {
+                alert("AI đang duyệt ảnh trước đó ở chế độ chạy ngầm, bạn vui lòng đợi vài giây nhé!");
+                return;
+            }
+            if (!currentUser) {
+                alert("Vui lòng đăng nhập tài khoản trước khi gửi ảnh xét duyệt mở link nhé!");
+                return;
+            }
+
+            const fbFileInput = document.getElementById('fastProofFbImg');
+            const cmtFileInput = document.getElementById('fastProofCmtImg');
+            const confessInput = document.getElementById('fastLoveConfessInput');
+            const submitBtn = document.getElementById('fastSubmitBtn');
+            const submitText = document.getElementById('fastSubmitBtnText');
+            const feedbackBox = document.getElementById('fastAiFeedbackBox');
+
+            const loveConfessText = (confirmedLoveConfessText || confessInput?.value || "").trim();
+            if (!loveConfessText || loveConfessText.length < 5) {
+                alert("Vui lòng nhập câu tỏ tình gửi đến nhân vật và bấm nút 'Xong' ở bước 2 nhé!");
+                if (confessInput) confessInput.focus();
+                return;
+            }
+
+            if (pendingFastFbPromise) await pendingFastFbPromise;
+            if (pendingFastCmtPromise) await pendingFastCmtPromise;
+
+            if (!cachedFastFbDataUrl && (!fbFileInput.files || fbFileInput.files.length === 0)) {
+                alert("Vui lòng chọn ảnh chụp đã thả tim bài viết Facebook (bước 1)!");
+                return;
+            }
+
+            if (!cachedFastCmtDataUrl && (!cmtFileInput.files || cmtFileInput.files.length === 0)) {
+                alert("Vui lòng chọn ảnh chụp cmt tỏ tình bạn vừa gửi trên Facebook (bước 3)!");
+                return;
+            }
+
+            if (!hasClickedFastFbJump && !currentUser.isOwner) {
+                alert("Có vẻ nơi bạn cmt không phải ở post của char này (bạn chưa bấm nút 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để đến đúng post). Vui lòng bấm vào nút đó để cmt đúng post nhé!");
+                return;
+            }
+
+            submitBtn.disabled = true;
+            if (submitText) submitText.innerText = "Đang chuẩn bị ảnh...";
+            feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-black/40 border-fuchsia-300/40";
+            feedbackBox.classList.remove('hidden');
+
+            try {
+                if (!fastTargetChar) fastTargetChar = characters.find(c => isFastCharActive(c)) || activeChar;
+                if (!fastTargetChar) throw new Error("Không tìm thấy dữ liệu nhân vật!");
+
+                let fastFbDataUrl = cachedFastFbDataUrl;
+                if (!fastFbDataUrl && fbFileInput?.files?.[0]) fastFbDataUrl = await processImageForFastOCR(fbFileInput.files[0]);
+                if (!fastFbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
+
+                let fastCmtDataUrl = cachedFastCmtDataUrl;
+                if (!fastCmtDataUrl && cmtFileInput?.files?.[0]) fastCmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
+                if (!fastCmtDataUrl) throw new Error("Không đọc được ảnh bình luận ở bước 3!");
+
+                const fastCheckKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+                const [fastFbExactHashes, fastCmtExactHashes] = await Promise.all([
+                    computeExactProofImageHashes(fbFileInput?.files?.[0], fastFbDataUrl),
+                    computeExactProofImageHashes(cmtFileInput?.files?.[0], fastCmtDataUrl)
+                ]);
+
+                // Chống chọn cùng 1 ảnh cho cả 2 bước
+                const isSameFastImage = fastFbExactHashes.some(h => fastCmtExactHashes.includes(h));
+                if (isSameFastImage) {
+                    throw new Error("Bạn đang chọn cùng 1 tấm ảnh cho cả Bước 1 (Tim) và Bước 3 (Bình luận)! Hãy chọn 2 ảnh chụp khác nhau nhé.");
+                }
+
+                if (!isOwnerUsername(currentUser.username)) {
+                    const fastFbConflict = await findConflictUsedProofImage(fastCheckKey, fastTargetChar.id, fastFbExactHashes);
+                    if (fastFbConflict) throw new Error(`Ảnh thả tim Facebook này đã từng được sử dụng để duyệt cho "${fastFbConflict.charName}" rồi! Vui lòng không dùng lại ảnh cũ nhé.`);
+                    const fastCmtConflict = await findConflictUsedProofImage(fastCheckKey, fastTargetChar.id, fastCmtExactHashes);
+                    if (fastCmtConflict) throw new Error(`Ảnh bình luận Facebook này đã từng được sử dụng để duyệt cho "${fastCmtConflict.charName}" rồi! Vui lòng không dùng lại ảnh cũ nhé.`);
+                }
+
+                const job = {
+                    jobId: 'job-' + Date.now(),
+                    username: currentUser.username,
+                    accountKey: fastCheckKey,
+                    unlockedDocId: getCurrentUserUnlockedDocId() || currentUser.username,
+                    mode: 'fast',
+                    charId: fastTargetChar.id,
+                    charName: fastTargetChar.name,
+                    targetPostTag: (fastTargetChar.firstTagSubtitle || fastTargetChar.firstTag || fastTargetChar.firstTagKeyword || fastTargetChar.name || "").trim(),
+                    aiStudioUrl: fastTargetChar.aiStudioUrl || "",
+                    verifyCode: fastConfessVerifyCode,
+                    confessText: loveConfessText,
+                    fbDataUrl: fastFbDataUrl,
+                    cmtDataUrl: fastCmtDataUrl,
+                    fbExactHashes: fastFbExactHashes,
+                    cmtExactHashes: fastCmtExactHashes,
+                    createdAt: Date.now()
+                };
+
+                savePendingAiJobToStorage(job);
+                executeBackgroundProofJob(job, false);
+            } catch (err) {
+                submitBtn.disabled = false;
+                if (submitText) submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
+                feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40";
+                feedbackBox.innerHTML = `<div class="font-extrabold text-red-200 text-xs">❌ ${cmtEsc(err?.message || "Lỗi xử lý ảnh")}</div>`;
+            }
+        }
+
+        function isFacebookCommentScreenshot(rawText) {
+            const norm = normalizeFuzzyOcr(rawText);
+            if (!norm) return false;
+            const compact = norm.replace(/\s+/g, '');
+
+            const forbiddenApps = [
+                'discord', 'gui tin nhan toi', 'zalo', 'messenger', 'tiktok',
+                'instagram', 'telegram', 'ghi chu', 'apple notes', 'samsung notes',
+                'tin nhan', 'gui tin nhan'
+            ];
+            if (forbiddenApps.some(bad => norm.includes(bad))) {
+                return false;
+            }
+
+            const hasLike = /\b(thich|thlch|like|da thich|liked)\b/.test(norm) || compact.includes('thich') || compact.includes('thlch');
+            const hasReply = /\b(tra loi|tra lol|phan hoi|phan hol|reply)\b/.test(norm) || compact.includes('traloi') || compact.includes('tralol') || compact.includes('phanhoi');
+            const hasTimeMark = /\b(vua xong|just now|phut|gio|mins?|hrs?)\b/.test(norm) || compact.includes('vuaxong') || compact.includes('justnow');
+            const hasFbCommentBox = norm.includes('viet binh luan') || norm.includes('write a comment')
+                || norm.includes('tat ca binh luan') || norm.includes('all comments')
+                || norm.includes('phu hop nhat') || norm.includes('most relevant')
+                || norm.includes('binh luan duoi ten') || norm.includes('commenting as')
+                || norm.includes('binh luan') || norm.includes('comments')
+                || norm.includes('top fan') || norm.includes('fan cung')
+                || norm.includes('palette');
+
+            return (hasLike && hasReply) || (hasLike && hasTimeMark) || (hasReply && hasTimeMark) || (hasFbCommentBox && (hasLike || hasReply || hasTimeMark));
+        }
+        function matchVerificationCode(ocrText, codeDigits) {
+            if (!codeDigits || !ocrText) return false;
+            const raw = String(ocrText);
+            const digits = String(codeDigits).trim();
+            if (!digits) return false;
+
+            if (raw.includes(digits) || raw.includes(`P-${digits}`) || raw.includes(`p-${digits}`)) return true;
+
+            const clean = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (clean.includes(digits) || clean.includes('p' + digits)) return true;
+
+            const ocrDigitsOnly = raw.toLowerCase()
+                .replace(/o/g, '0')
+                .replace(/[li|]/g, '1')
+                .replace(/z/g, '2')
+                .replace(/b/g, '8')
+                .replace(/s/g, '5')
+                .replace(/[^0-9]/g, '');
+            if (ocrDigitsOnly.includes(digits)) return true;
+
+            // Chịu lỗi mờ 1 ký tự số
+            if (ocrDigitsOnly.length >= 4) {
+                for (let i = 0; i <= ocrDigitsOnly.length - 4; i++) {
+                    const sub = ocrDigitsOnly.slice(i, i + 4);
+                    if (levenshteinDist(sub, digits) <= 1) return true;
+                }
+            }
+            return false;
+        }
+
+        function finishNormalTypingConfess() {
+            const input = document.getElementById('normalLoveConfessInput');
+            const txt = (input ? input.value : "").trim();
+            if (!txt || txt.length < 5) {
+                alert("Vui lòng nhập câu tỏ tình gửi đến nhân vật ít nhất 5 ký tự nhé!");
+                if (input) input.focus();
+                return;
+            }
+            normalConfessVerifyCode = String(Math.floor(1000 + Math.random() * 9000));
+            confirmedNormalLoveConfessText = `${txt} [P-${normalConfessVerifyCode}]`;
+            document.getElementById('normalConfessInputWrap')?.classList.add('hidden');
+            document.getElementById('normalConfessDisplayWrap')?.classList.remove('hidden');
+            const dispText = document.getElementById('normalDisplayedConfessText');
+            if (dispText) dispText.innerText = `"${confirmedNormalLoveConfessText}"`;
+            document.getElementById('normalEditConfessBtn')?.classList.remove('hidden');
+            playPaletteTingSound();
+        }
+
+        function editNormalLoveConfessText() {
+            document.getElementById('normalConfessInputWrap')?.classList.remove('hidden');
+            document.getElementById('normalConfessDisplayWrap')?.classList.add('hidden');
+            document.getElementById('normalEditConfessBtn')?.classList.add('hidden');
+            const input = document.getElementById('normalLoveConfessInput');
+            if (input) {
+                input.value = confirmedNormalLoveConfessText.replace(/\s*\[P-\d{4}\]$/i, '');
+                input.focus();
+            }
+            normalConfessVerifyCode = "";
+            confirmedNormalLoveConfessText = "";
+            playCheerfulClickSound();
+        }
+
+        async function copyNormalConfessOnly() {
+            const txt = confirmedNormalLoveConfessText || document.getElementById('normalLoveConfessInput')?.value?.trim();
+            if (!txt || txt.length < 5) {
+                alert("Vui lòng hoàn thành câu tỏ tình trước nhé!");
+                return;
+            }
+            await copyTextToClipboard(txt);
+            document.getElementById('normalJumpToFbBtn')?.classList.remove('hidden');
+            const copyBtn = document.getElementById('normalCopyConfessBtn');
+            if (copyBtn) copyBtn.innerHTML = "<span>✓ Đã Copy câu tỏ tình</span>";
+            playPaletteTingSound();
+        }
+
+        function openNormalCharFbPost() {
+            hasClickedNormalFbJump = true;
             const url = activeChar?.fbLink;
             if (!url) {
                 alert("Nhân vật này chưa gắn link bài viết Facebook!");
@@ -15631,7 +16829,11 @@
             if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
             userPencilsData[uKey].usedProofHashes = nextMap;
             try {
-                await db.collection("pencils").doc(uKey).set({ usedProofHashes: patch }, { merge: true });
+                const patchDotObj = {};
+                Object.keys(patch).forEach(h => {
+                    patchDotObj[`usedProofHashes.${h}`] = patch[h];
+                });
+                await db.collection("pencils").doc(uKey).set(patchDotObj, { merge: true });
             } catch (_) {}
         }
 
@@ -15749,7 +16951,11 @@
             if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
             userPencilsData[uKey].usedProofHashes = nextMap;
             try {
-                await db.collection("pencils").doc(uKey).set({ usedProofHashes: patch }, { merge: true });
+                const patchDotObj = {};
+                Object.keys(patch).forEach(h => {
+                    patchDotObj[`usedProofHashes.${h}`] = patch[h];
+                });
+                await db.collection("pencils").doc(uKey).set(patchDotObj, { merge: true });
             } catch (_) {}
         }
 
@@ -15787,6 +16993,12 @@
 
             if (cachedDcDataUrls.length === 0 && (!cmtFileInput.files || cmtFileInput.files.length === 0)) {
                 alert("Vui lòng chọn ảnh chụp cmt tỏ tình bạn vừa gửi trên Facebook (bước 3)!");
+                return;
+            }
+
+            // BẮT BUỘC BẤM NÚT NHẢY SANG FACEBOOK MỚI CHO DUYỆT
+            if (!hasClickedNormalFbJump && !currentUser.isOwner) {
+                alert("Có vẻ nơi bạn cmt không phải ở post của char này (bạn chưa bấm nút 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để đến đúng post). Vui lòng bấm vào nút đó để cmt đúng post nhé!");
                 return;
             }
 
@@ -15897,12 +17109,25 @@
                 const charNameWords = normalizeFuzzyOcr(activeChar.name).split(' ').filter(w => w.length >= 2);
                 const matchedCharName = charNameWords.some(w => cmtNorm.includes(w));
 
-                const matchConfess = (matchedWordCount >= 1) || 
-                                     fuzzyMatchText(cmtTextRaw, loveConfessText, 0.15) || 
-                                     (isFbCmtUi && (matchedWordCount >= 1 || matchedCharName || isAnyFacebookScreenshotText(loveConfessText)));
+                // Quét ngầm mã xác thực 4 số
+                let codeMatched = matchVerificationCode(cmtTextRaw, normalConfessVerifyCode);
 
-                if (!matchConfess && !isFbCmtUi) {
-                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện câu tỏ tình của bạn. Hãy chụp rõ hơn đoạn bạn vừa cmt nhé!`);
+                if (!codeMatched) {
+                    try {
+                        const bottomStripUrl = await enhanceDiscordStripForOCR(cmtDataUrl, 0.45, 1.0, 1200);
+                        if (bottomStripUrl) {
+                            setNormalProgressUI(88, "Đang quét sâu vùng cmt để tìm mã xác thực...");
+                            const stripOcr = await runTesseractOCR(bottomStripUrl);
+                            if (stripOcr?.data?.text) {
+                                cmtTextRaw += "\n" + stripOcr.data.text;
+                                codeMatched = matchVerificationCode(cmtTextRaw, normalConfessVerifyCode);
+                            }
+                        }
+                    } catch (_) {}
+                }
+
+                if (!codeMatched) {
+                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện mã xác thực [P-${normalConfessVerifyCode}]. Bạn hãy chắc chắn đã dán đúng cả câu kèm mã [P-${normalConfessVerifyCode}] vào Facebook và chụp rõ nhé!`);
                 }
 
                 setNormalProgressUI(100, "Hoàn tất kiểm duyệt!");
@@ -16043,6 +17268,12 @@
                 return;
             }
 
+            // BẮT BUỘC BẤM NÚT NHẢY SANG FACEBOOK MỚI CHO DUYỆT
+            if (!hasClickedFastFbJump && !currentUser.isOwner) {
+                alert("Có vẻ nơi bạn cmt không phải ở post của char này (bạn chưa bấm nút 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để đến đúng post). Vui lòng bấm vào nút đó để cmt đúng post nhé!");
+                return;
+            }
+
             submitBtn.disabled = true;
             feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-black/40 border-fuchsia-300/40";
             feedbackBox.classList.remove('hidden');
@@ -16160,12 +17391,25 @@
                 const charNameWords = normalizeFuzzyOcr(fastTargetChar.name).split(' ').filter(w => w.length >= 2);
                 const matchedCharName = charNameWords.some(w => cmtNorm.includes(w));
 
-                const matchConfess = (matchedWordCount >= 1) ||
-                                     fuzzyMatchText(cmtTextRaw, loveConfessText, 0.18) ||
-                                     (isFbCmtUi && (matchedWordCount >= 1 || matchedCharName || isAnyFacebookScreenshotText(loveConfessText)));
+                // Quét ngầm mã xác thực 4 số
+                let codeMatched = matchVerificationCode(cmtTextRaw, fastConfessVerifyCode);
 
-                if (!matchConfess && !isFbCmtUi) {
-                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện câu tỏ tình của bạn. Hãy chụp rõ hơn đoạn bạn vừa cmt nhé!`);
+                if (!codeMatched) {
+                    try {
+                        const bottomStripUrl = await enhanceDiscordStripForOCR(fastCmtDataUrl, 0.45, 1.0, 1200);
+                        if (bottomStripUrl) {
+                            setFastProgressUI(88, "Đang quét sâu vùng cmt để tìm mã xác thực...");
+                            const stripOcr = await runTesseractOCR(bottomStripUrl);
+                            if (stripOcr?.data?.text) {
+                                cmtTextRaw += "\n" + stripOcr.data.text;
+                                codeMatched = matchVerificationCode(cmtTextRaw, fastConfessVerifyCode);
+                            }
+                        }
+                    } catch (_) {}
+                }
+
+                if (!codeMatched) {
+                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện mã xác thực [P-${fastConfessVerifyCode}]. Bạn hãy chắc chắn đã dán đúng cả câu kèm mã [P-${fastConfessVerifyCode}] vào Facebook và chụp rõ nhé!`);
                 }
 
                 setFastProgressUI(100, "Hoàn tất kiểm duyệt!");
@@ -17897,8 +19141,11 @@
                 subEl.innerHTML = `Đang duyệt mở khóa nhanh cho <b class="text-pink-300">[${target.name}]</b>. Tải ảnh Facebook đã thả tim bên dưới:`;
             }
 
+            hasClickedNormalFbJump = false;
             updateDirectSosButtonUI('normal', target.id);
             document.getElementById('proofPopup')?.classList.remove('hidden');
+            // Tải sẵn bộ đọc AI ngầm từ lúc vừa mở bảng để bấm duyệt là chạy ngay 0 giây chờ
+            ensureTesseractLoaded().then(() => getOrCreateOcrWorker()).catch(() => {});
             playPaletteTingSound();
         }
 
@@ -17913,8 +19160,14 @@
         }
 
         function closeProofModal() {
+            if (activeBgProofJobId) {
+                document.getElementById('proofPopup')?.classList.add('hidden');
+                return;
+            }
             clearSosWaitBox('normal');
             confirmedNormalLoveConfessText = "";
+            normalConfessVerifyCode = "";
+            hasClickedNormalFbJump = false;
             const confessInp = document.getElementById('normalLoveConfessInput');
             if (confessInp) confessInp.value = '';
             const inputWrap = document.getElementById('normalConfessInputWrap');
@@ -18096,8 +19349,9 @@
                 fastScreenBox.classList.toggle('hidden', !html);
             }
             if (normalFbBox) {
-                normalFbBox.innerHTML = '';
-                normalFbBox.classList.add('hidden');
+                const html = buildProofSampleBoxHtml('normalFb', 'Facebook chuẩn', 'normal-modal-fb', false);
+                normalFbBox.innerHTML = html;
+                normalFbBox.classList.toggle('hidden', !html);
             }
             if (normalDcBox) {
                 normalDcBox.innerHTML = '';
@@ -18233,6 +19487,8 @@
         }
 
         let confirmedLoveConfessText = "";
+        let fastConfessVerifyCode = "";
+        let hasClickedFastFbJump = false;
 
         // Bấm "Xong": khóa ô nhập, hiện câu tỏ tình lên màn hình
         function finishTypingConfess() {
@@ -18244,7 +19500,8 @@
                 return;
             }
 
-            confirmedLoveConfessText = txt;
+            fastConfessVerifyCode = String(Math.floor(10000 + Math.random() * 90000));
+            confirmedLoveConfessText = `${txt} [P-${fastConfessVerifyCode}]`;
             const inputWrap = document.getElementById('fastConfessInputWrap');
             const displayWrap = document.getElementById('fastConfessDisplayWrap');
             const dispText = document.getElementById('fastDisplayedConfessText');
@@ -18252,7 +19509,7 @@
 
             if (inputWrap) inputWrap.classList.add('hidden');
             if (displayWrap) displayWrap.classList.remove('hidden');
-            if (dispText) dispText.innerText = `"${txt}"`;
+            if (dispText) dispText.innerText = `"${confirmedLoveConfessText}"`;
             if (editBtn) editBtn.classList.remove('hidden');
 
             playPaletteTingSound();
@@ -18276,9 +19533,12 @@
 
             const input = document.getElementById('fastLoveConfessInput');
             if (input) {
-                input.value = confirmedLoveConfessText;
+                input.value = confirmedLoveConfessText.replace(/\s*\[P-\d{4,5}\]$/i, '');
                 input.focus();
             }
+            fastConfessVerifyCode = "";
+            confirmedLoveConfessText = "";
+            hasClickedFastFbJump = false;
             playCheerfulClickSound();
         }
 
@@ -18304,6 +19564,7 @@
 
         // Bấm nút "Nhảy sang cmt bài viết Facebook ➔": mở đúng bài viết FB của char
         function openFastCharFbPost() {
+            hasClickedFastFbJump = true;
             const targetChar = fastTargetChar || activeChar;
             const fbPostUrl = targetChar?.fbLink;
             if (!fbPostUrl) {
@@ -18349,18 +19610,25 @@
                 feedbackBox.innerHTML = '';
             }
 
+            hasClickedFastFbJump = false;
             renderProofSampleBoxes();
             updateDirectSosButtonUI('fast', target.id);
             const modal = document.getElementById('fastProofPopup');
             if (modal) modal.classList.remove('hidden');
+            ensureTesseractLoaded().then(() => getOrCreateOcrWorker()).catch(() => {});
             playPaletteTingSound();
         }
 
         function closeFastProofModal() {
+            if (activeBgProofJobId) {
+                document.getElementById('fastProofPopup')?.classList.add('hidden');
+                return;
+            }
             cachedFastFbDataUrl = "";
             pendingFastFbPromise = null;
             cachedFastCmtDataUrl = "";
             pendingFastCmtPromise = null;
+            hasClickedFastFbJump = false;
 
             const modal = document.getElementById('fastProofPopup');
             if (modal) modal.classList.add('hidden');
@@ -18382,6 +19650,7 @@
             }
 
             confirmedLoveConfessText = "";
+            fastConfessVerifyCode = "";
             const confessInput = document.getElementById('fastLoveConfessInput');
             if (confessInput) confessInput.value = '';
             const inputWrap = document.getElementById('fastConfessInputWrap');
