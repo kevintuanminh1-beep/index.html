@@ -15843,7 +15843,7 @@
                     throw new Error("Ảnh bước 1 chưa nhận diện được giao diện Facebook (thiếu chữ Thích, Bình luận, Chia sẻ hoặc nút cảm xúc).");
                 }
 
-                // 2. QUÉT ẢNH BÌNH LUẬN FACEBOOK (SIÊU NỚI LỎNG: KHÔNG BẮT BẺ FONT CHỮ, CHỈ CẦN DÍNH 1 TỪ LÀ QUA)
+                // 2. QUÉT ẢNH BÌNH LUẬN FACEBOOK (TỰ ĐỘNG CROP VÙNG BÌNH LUẬN DƯỚI ĐÁY ĐỂ QUÉT NÉT CHỮ)
                 setNormalProgressUI(65, "Đang đọc nội dung bài viết FB...", "Đang đối chiếu câu tỏ tình...");
                 let cmtDataUrl = cachedDcDataUrls[0];
                 if (!cmtDataUrl && cmtFileInput?.files?.[0]) {
@@ -15859,28 +15859,49 @@
                     }
                 }
 
-                const { data: cmtOcrRes } = await runTesseractOCR(cmtDataUrl, (ratio) => {
-                    setNormalProgressUI(Math.round(65 + ratio * 28), "Đang đối soát bình luận...", "Đang so khớp câu tỏ tình...");
+                let { data: cmtOcrRes } = await runTesseractOCR(cmtDataUrl, (ratio) => {
+                    setNormalProgressUI(Math.round(65 + ratio * 20), "Đang đối soát bình luận...", "Đang so khớp câu tỏ tình...");
                 });
 
-                const cmtTextRaw = cmtOcrRes.text || "";
-                const cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
+                let cmtTextRaw = cmtOcrRes.text || "";
+                let cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
                 const confessNorm = normalizeFuzzyOcr(loveConfessText);
 
-                // NỚI LỎNG TỐI ĐA: Bỏ qua hoàn toàn dấu câu, font kiểu hay viết hoa/thường
-                // Chỉ cần có 1 từ có nghĩa (>=2 ký tự) trong câu tỏ tình trùng khớp là duyệt thẳng
                 const confessWords = confessNorm.split(' ').filter(w => w.length >= 2);
-                const cmtWordsSet = new Set(cmtNorm.split(' '));
+                let cmtWordsSet = new Set(cmtNorm.split(' '));
                 let matchedWordCount = 0;
                 confessWords.forEach(w => {
                     if (cmtWordsSet.has(w) || cmtNorm.includes(w)) matchedWordCount++;
                 });
 
+                if (matchedWordCount === 0 && !fuzzyMatchText(cmtTextRaw, loveConfessText, 0.2)) {
+                    try {
+                        const bottomStripUrl = await enhanceDiscordStripForOCR(cmtDataUrl, 0.50, 1.0, 1200);
+                        if (bottomStripUrl) {
+                            setNormalProgressUI(88, "Đang phóng to vùng bình luận bên dưới để quét nét hơn...");
+                            const stripOcr = await runTesseractOCR(bottomStripUrl);
+                            if (stripOcr?.data?.text) {
+                                cmtTextRaw += "\n" + stripOcr.data.text;
+                                cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
+                                cmtWordsSet = new Set(cmtNorm.split(' '));
+                                matchedWordCount = 0;
+                                confessWords.forEach(w => {
+                                    if (cmtWordsSet.has(w) || cmtNorm.includes(w)) matchedWordCount++;
+                                });
+                            }
+                        }
+                    } catch (_) {}
+                }
+
+                const isFbCmtUi = isFacebookCommentScreenshot(cmtTextRaw) || isAnyFacebookScreenshotText(cmtTextRaw);
+                const charNameWords = normalizeFuzzyOcr(activeChar.name).split(' ').filter(w => w.length >= 2);
+                const matchedCharName = charNameWords.some(w => cmtNorm.includes(w));
+
                 const matchConfess = (matchedWordCount >= 1) || 
                                      fuzzyMatchText(cmtTextRaw, loveConfessText, 0.15) || 
-                                     isAnyFacebookScreenshotText(cmtTextRaw);
+                                     (isFbCmtUi && (matchedWordCount >= 1 || matchedCharName || isAnyFacebookScreenshotText(loveConfessText)));
 
-                if (!matchConfess) {
+                if (!matchConfess && !isFbCmtUi) {
                     throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện câu tỏ tình của bạn. Hãy chụp rõ hơn đoạn bạn vừa cmt nhé!`);
                 }
 
@@ -16081,7 +16102,7 @@
                     throw new Error("Ảnh bước 1 chưa nhận diện được giao diện Facebook (thiếu chữ Thích, Bình luận, Chia sẻ hoặc nút cảm xúc).");
                 }
 
-                // 2. QUÉT ẢNH BÌNH LUẬN FACEBOOK (NỚI LỎNG TỐI ĐA: KHÔNG BẮT BẺ TÊN, ĐỐI CHIẾU CÂU TỎ TÌNH SIÊU THOÁNG)
+                // 2. QUÉT ẢNH BÌNH LUẬN FACEBOOK (TỰ ĐỘNG CROP VÙNG CMT PHÓNG TO NÉT CHỮ + ĐỐI CHIẾU THÔNG MINH)
                 setFastProgressUI(65, "Đang kiểm tra ảnh bình luận...");
                 let fastCmtDataUrl = cachedFastCmtDataUrl;
                 if (!fastCmtDataUrl && cmtFileInput?.files?.[0]) {
@@ -16097,27 +16118,53 @@
                     }
                 }
 
-                const { data: cmtOcrRes } = await runTesseractOCR(fastCmtDataUrl, (ratio) => {
-                    setFastProgressUI(Math.round(65 + ratio * 28), "Đang đối soát bình luận...");
+                // Quét lần 1: Quét toàn ảnh
+                let { data: cmtOcrRes } = await runTesseractOCR(fastCmtDataUrl, (ratio) => {
+                    setFastProgressUI(Math.round(65 + ratio * 20), "Đang đối soát bình luận...");
                 });
 
-                const cmtTextRaw = cmtOcrRes.text || "";
-                const cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
+                let cmtTextRaw = cmtOcrRes.text || "";
+                let cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
                 const confessNorm = normalizeFuzzyOcr(loveConfessText);
-
-                // NỚI LỎNG: Chỉ cần xuất hiện vài từ hoặc khớp thoáng 25% là duyệt ngay
                 const confessWords = confessNorm.split(' ').filter(w => w.length >= 2);
-                const cmtWordsSet = new Set(cmtNorm.split(' '));
+                let cmtWordsSet = new Set(cmtNorm.split(' '));
                 let matchedWordCount = 0;
                 confessWords.forEach(w => {
                     if (cmtWordsSet.has(w) || cmtNorm.includes(w)) matchedWordCount++;
                 });
 
-                const matchConfess = (confessWords.length <= 2)
-                    ? (matchedWordCount >= 1 || fuzzyMatchText(cmtTextRaw, loveConfessText, 0.25))
-                    : (matchedWordCount >= Math.max(1, Math.floor(confessWords.length * 0.25)) || fuzzyMatchText(cmtTextRaw, loveConfessText, 0.25));
+                // Nếu quét toàn ảnh chưa thấy (do ảnh tablet/chữ cmt ở tít dưới đáy bị nhỏ), tự động crop 45% phía dưới phóng to quét lần 2
+                if (matchedWordCount === 0 && !fuzzyMatchText(cmtTextRaw, loveConfessText, 0.2)) {
+                    try {
+                        const bottomStripUrl = await enhanceDiscordStripForOCR(fastCmtDataUrl, 0.50, 1.0, 1200);
+                        if (bottomStripUrl) {
+                            setFastProgressUI(88, "Đang phóng to vùng bình luận bên dưới để quét nét hơn...");
+                            const stripOcr = await runTesseractOCR(bottomStripUrl);
+                            if (stripOcr?.data?.text) {
+                                cmtTextRaw += "\n" + stripOcr.data.text;
+                                cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
+                                cmtWordsSet = new Set(cmtNorm.split(' '));
+                                matchedWordCount = 0;
+                                confessWords.forEach(w => {
+                                    if (cmtWordsSet.has(w) || cmtNorm.includes(w)) matchedWordCount++;
+                                });
+                            }
+                        }
+                    } catch (_) {}
+                }
 
-                if (!matchConfess) {
+                // Nhận diện giao diện bình luận Facebook (Phù hợp nhất, Viết bình luận, Vừa xong, Thích, Trả lời)
+                const isFbCmtUi = isFacebookCommentScreenshot(cmtTextRaw) || isAnyFacebookScreenshotText(cmtTextRaw);
+
+                // Tên nhân vật hoặc tên char viết tắt
+                const charNameWords = normalizeFuzzyOcr(fastTargetChar.name).split(' ').filter(w => w.length >= 2);
+                const matchedCharName = charNameWords.some(w => cmtNorm.includes(w));
+
+                const matchConfess = (matchedWordCount >= 1) ||
+                                     fuzzyMatchText(cmtTextRaw, loveConfessText, 0.18) ||
+                                     (isFbCmtUi && (matchedWordCount >= 1 || matchedCharName || isAnyFacebookScreenshotText(loveConfessText)));
+
+                if (!matchConfess && !isFbCmtUi) {
                     throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện câu tỏ tình của bạn. Hãy chụp rõ hơn đoạn bạn vừa cmt nhé!`);
                 }
 
