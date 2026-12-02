@@ -830,8 +830,12 @@
             </button>
         </div>
 
-        <!-- BÊN PHẢI: NÚT THÀNH VIÊN DÀNH CHO CHỦ WEB -->
+        <!-- BÊN PHẢI: NÚT BÁO LỖI WEB CHO USER & NÚT THÀNH VIÊN CHO CHỦ WEB -->
         <div class="pointer-events-auto shrink-0 flex items-center gap-1 sm:gap-2 z-10">
+            <button id="userBugReportBtn" type="button" onclick="openUserSosModal()" class="hidden h-8 sm:h-9 px-2 sm:px-3 rounded-full border border-amber-300/55 bg-[#121c38]/90 backdrop-blur-md shadow-md text-xs font-extrabold items-center gap-1 active:scale-95 transition text-amber-200 hover:text-white hover:border-amber-200" title="Báo lỗi web & gửi ảnh lỗi cho Palette">
+                <span>🐞</span>
+                <span id="userBugReportLabel">Báo lỗi</span>
+            </button>
             <button id="ownerOnlyUsersBtn" onclick="openUsersListModal(ownerUnreadActivitiesCount > 0 ? 'activities' : null)" class="hidden h-8 sm:h-9 px-2 sm:px-3 rounded-full border border-sky-300/40 bg-[#121c38]/90 backdrop-blur-md shadow-md text-xs font-bold items-center gap-1 sm:gap-1.5 active:scale-95 transition text-sky-200 hover:text-white" title="Chỉ chủ web mới thấy">
                 <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -3588,10 +3592,10 @@
         <div class="bg-[#121c38] border-2 border-amber-300/60 p-5 rounded-3xl max-w-sm w-full text-left shadow-[0_0_40px_rgba(251,191,36,0.35)] max-h-[88vh] custom-scroll my-auto space-y-3">
             <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
                 <div class="flex items-center gap-2">
-                    <span class="text-lg">🆘</span>
+                    <span class="text-lg">🐞</span>
                     <div>
-                        <h3 class="text-sm font-extrabold text-amber-200">SOS · Báo Lỗi Web</h3>
-                        <p class="text-[10px] text-sky-200/65">Gửi ảnh & mô tả lỗi trực tiếp về cho Palette</p>
+                        <h3 class="text-sm font-extrabold text-amber-200">Báo Lỗi Web</h3>
+                        <p class="text-[10px] text-sky-200/65">Chỉ dùng báo lỗi kỹ thuật của web (riêng biệt với lấy link)</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeUserSosModal()" class="text-sky-200 text-lg p-1 hover:text-white">✕</button>
@@ -7324,6 +7328,21 @@
                             activityId: act.id, targetUsername: u,
                             charId: act.charId || '', charName, modeLabel: act.proofMode || ''
                         });
+                    } else if (cat === 'web_bug') {
+                        if (act.sourceReqId && currentLogs.some(x => x.sourceReqId === act.sourceReqId)) return;
+                        const id = `act-bug-${act.id}`;
+                        if (haveIds.has(id) || dismissed.has(id)) return;
+                        toAdd.push({
+                            id,
+                            activityId: act.id,
+                            sourceReqId: act.sourceReqId || '',
+                            createdAt: ts,
+                            title: "🐞 Báo lỗi web mới!",
+                            body: `${u}${act.details ? `: ${act.details}` : ''}`,
+                            time: fmt(ts),
+                            isWebBug: true,
+                            targetUsername: u
+                        });
                     } else {
                         const id = `act-live-${act.id}`;
                         if (haveIds.has(id) || dismissed.has(id)) return;
@@ -7901,7 +7920,7 @@
                     const newReports = pendingSosReports.filter(r => !prevIds.has(r.id));
                     if (newReports.length > 0) {
                         playPaletteTingSound();
-                        showInAppNotifyToast("🆘 Có thông báo SOS mới!", `${newReports[0].username}: ${newReports[0].message || 'Vừa gửi báo lỗi'}`);
+                        showInAppNotifyToast("🐞 Có báo lỗi web mới!", `${newReports[0].username}: ${newReports[0].message || 'Vừa gửi ảnh báo lỗi web'}`, () => openLinkReviewModal('web_bug'));
                     }
                 }
                 knownSosReportIds = currIds;
@@ -7950,6 +7969,8 @@
         function updateFaqButtonVisibility() {
             const isOwner = checkIsOwnerAccount();
             const ownerBtn = document.getElementById('ownerOnlyUsersBtn');
+            const bugBtn = document.getElementById('userBugReportBtn');
+            const bugLabel = document.getElementById('userBugReportLabel');
             if (ownerBtn) {
                 if (isOwner) {
                     ownerBtn.classList.remove('hidden');
@@ -7957,6 +7978,16 @@
                 } else {
                     ownerBtn.classList.add('hidden');
                     ownerBtn.classList.remove('flex');
+                }
+            }
+            if (bugBtn) {
+                if (currentUser) {
+                    bugBtn.classList.remove('hidden');
+                    bugBtn.classList.add('flex');
+                    if (bugLabel) bugLabel.className = isOwner ? "hidden sm:inline" : "inline";
+                } else {
+                    bugBtn.classList.add('hidden');
+                    bugBtn.classList.remove('flex');
                 }
             }
         }
@@ -8025,18 +8056,36 @@
             if (btn) { btn.disabled = true; btn.innerText = "⏳ Đang gửi báo lỗi..."; }
             try {
                 const now = new Date();
-                await db.collection("sos_bug_reports").add({
+                const cleanMsg = msg || "(Kèm ảnh lỗi không ghi chú)";
+                const bugImgsForAct = userSosSelectedImages.map((src, i) => ({ label: `Ảnh lỗi ${i + 1}`, src }));
+                const bugReportRef = await db.collection("sos_bug_reports").add({
                     type: "user_bug",
                     username: currentUser.username,
+                    accountKey: getCurrentUserKey(),
                     avatar: getUserAvatarOrDefault(currentUser.username),
-                    message: msg || "(Kèm ảnh lỗi không ghi chú)",
+                    message: cleanMsg,
                     images: [...userSosSelectedImages],
                     dateKey: getLocalDateKey(),
                     createdAt: now.getTime(),
                     timestamp: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN')
                 });
-                triggerNotification("🆘 Có báo lỗi web mới!", `${currentUser.username}: ${msg.slice(0, 80)}`, OWNER_USER);
-                sendPhonePushToOwner(`🆘 SOS BÁO LỖI WEB: ${currentUser.username}`, msg || "User gửi kèm ảnh báo lỗi", 5);
+                const bugActId = await logMemberActivity("🐞 Báo lỗi web", cleanMsg, "web_bug", {
+                    sourceReqId: bugReportRef.id,
+                    bugMsg: cleanMsg,
+                    images: bugImgsForAct
+                });
+                await prependLogToUserNotifications(OWNER_USER, {
+                    id: `webbug-${now.getTime()}-${Math.random().toString(36).slice(2, 6)}`,
+                    createdAt: now.getTime(),
+                    title: "🐞 Báo lỗi web mới!",
+                    body: `${currentUser.username}: ${cleanMsg.slice(0, 120)}`,
+                    time: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN'),
+                    isWebBug: true,
+                    activityId: bugActId || "",
+                    sourceReqId: bugReportRef.id,
+                    targetUsername: currentUser.username
+                }, 200);
+                sendPhonePushToOwner(`🐞 BÁO LỖI WEB: ${currentUser.username}`, cleanMsg, 5);
                 closeUserSosModal();
                 playPaletteTingSound();
                 alert("✓ Đã gửi báo lỗi tới Palette! Cảm ơn bạn đã đóng góp giúp web hoàn thiện hơn 💖");
@@ -8180,7 +8229,9 @@
             const logs = userNotificationLogs[getCurrentUserKey()] || [];
             countEl.innerText = logs.length;
 
-            const isFailLog = (item) => Boolean(item.isFail || (item.title || '').toLowerCase().includes('thất bại'));
+            const isWebBugLog = (item) => Boolean(item.isWebBug || (item.title || '').toLowerCase().includes('báo lỗi web'));
+            const isLinkFailLog = (item) => !isWebBugLog(item) && Boolean(item.isFail || (item.title || '').toLowerCase().includes('thất bại'));
+            const isFailLog = (item) => isWebBugLog(item) || isLinkFailLog(item);
 
             if (filterBar) {
                 if (currentUser.isOwner) {
@@ -8270,11 +8321,35 @@
             const pagedLogs = visibleLogs.slice(0, notifLimit);
 
             pagedLogs.forEach(item => {
-                const isFail = isFailLog(item);
+                const isWebBug = isWebBugLog(item);
+                const isFail = isLinkFailLog(item);
                 let imagesHtml = '';
                 let quickApproveHtml = '';
 
-                if (isFail && currentUser.isOwner) {
+                if (isWebBug && currentUser.isOwner) {
+                    const matchedAct = item.activityId
+                        ? memberActivities.find(a => a.id === item.activityId)
+                        : memberActivities.find(a => getActivityCategory(a) === 'web_bug' && Array.isArray(a.images) && a.images.length > 0 && (item.body || '').includes(a.username));
+                    const matchedBug = item.sourceReqId ? pendingSosReports.find(r => r.id === item.sourceReqId) : null;
+                    const bugImgs = Array.isArray(matchedAct?.images) && matchedAct.images.length > 0
+                        ? matchedAct.images
+                        : (Array.isArray(matchedBug?.images) ? matchedBug.images.map((src, i) => ({ label: `Ảnh lỗi ${i + 1}`, src })) : []);
+
+                    if (bugImgs.length > 0) {
+                        imagesHtml = `<div class="flex flex-wrap gap-2 pt-1.5">` + bugImgs.map(imgObj => `
+                            <div class="flex flex-col items-center">
+                                <img src="${imgObj.src}" onclick="openLightboxImage(this.src)" title="Bấm phóng to ${imgObj.label || 'ảnh lỗi'}" class="w-16 h-20 object-cover rounded-xl border border-amber-300/50 cursor-pointer hover:brightness-110 active:scale-95 transition">
+                                <span class="text-[9px] text-amber-200/80 mt-0.5">${imgObj.label || 'Ảnh lỗi'}</span>
+                            </div>
+                        `).join('') + `</div>`;
+                    }
+                    quickApproveHtml = `
+                        <div class="pt-1 flex items-center justify-between gap-2">
+                            <span class="text-[9.5px] bg-amber-500/20 text-amber-200 border border-amber-300/40 px-2 py-0.5 rounded-full font-bold">🐞 Báo lỗi web (riêng với lấy link)</span>
+                            <button type="button" onclick="closeUserAccountModal(); openLinkReviewModal('web_bug');" class="text-[10px] text-amber-300 hover:text-white underline font-bold">Mở mục Lỗi Web ➔</button>
+                        </div>
+                    `;
+                } else if (isFail && currentUser.isOwner) {
                     const matchedAct = item.activityId
                         ? memberActivities.find(a => a.id === item.activityId)
                         : memberActivities.find(a => getActivityCategory(a) === 'fail' && Array.isArray(a.images) && a.images.length > 0 && (item.body || '').includes(a.username));
@@ -8313,12 +8388,14 @@
 
                 const ntfKeyEnc = encodeURIComponent(getNotifUniqueKey(item)).replace(/'/g, '%27');
                 const el = document.createElement('div');
-                el.className = isFail
-                    ? "bg-red-500/10 border border-red-400/35 p-2.5 rounded-xl text-xs space-y-1"
-                    : "bg-white/5 border border-white/10 p-2.5 rounded-xl text-xs space-y-1";
+                el.className = isWebBug
+                    ? "bg-amber-500/10 border border-amber-300/45 p-2.5 rounded-xl text-xs space-y-1"
+                    : (isFail
+                        ? "bg-red-500/10 border border-red-400/35 p-2.5 rounded-xl text-xs space-y-1"
+                        : "bg-white/5 border border-white/10 p-2.5 rounded-xl text-xs space-y-1");
                 el.innerHTML = `
                     <div class="flex items-center justify-between gap-2">
-                        <span class="font-extrabold ${isFail ? 'text-red-300' : 'text-pink-300'} truncate">${cmtEsc(item.title)}</span>
+                        <span class="font-extrabold ${isWebBug ? 'text-amber-300' : (isFail ? 'text-red-300' : 'text-pink-300')} truncate">${cmtEsc(item.title)}</span>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <span class="text-[10px] text-sky-200/50">${cmtEsc(item.time)}</span>
                             <button type="button" onclick="deleteSingleUserNotification(decodeURIComponent('${ntfKeyEnc}'))" class="w-4 h-4 rounded-full bg-white/10 hover:bg-red-500/50 text-sky-200 hover:text-white text-[9px] font-black flex items-center justify-center transition" title="Xóa thông báo này">✕</button>
@@ -8954,23 +9031,44 @@
             }
 
             try {
+                const sosFbFile = document.getElementById(mode === 'fast' ? 'fastProofFbImg' : 'proofFbImg')?.files?.[0];
+                const sosCmtFile = document.getElementById(mode === 'fast' ? 'fastProofCmtImg' : 'proofDcImg')?.files?.[0];
+                const sosRawFb = mode === 'fast' ? cachedFastFbDataUrl : cachedFbDataUrl;
+                const sosRawCmt = mode === 'fast' ? cachedFastCmtDataUrl : cachedDcDataUrls[0];
+                const sosHashes = [
+                    ...(await computeExactProofImageHashes(sosFbFile, sosRawFb)),
+                    ...(await computeExactProofImageHashes(sosCmtFile, sosRawCmt))
+                ];
+                const sosUserKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+
+                if (!currentUser.isOwner && sosHashes.length > 0) {
+                    const sosConflict = await findConflictUsedProofImage(sosUserKey, targetChar.id, sosHashes);
+                    if (sosConflict) {
+                        alert(`❌ Ảnh này bạn đã từng tải lên để duyệt cho "${sosConflict.charName}" rồi!\nKhông thể dùng lại ảnh cũ cho "${targetChar.name}", vui lòng chụp ảnh mới nhé.`);
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.innerText = "🆘 Bị treo / Duyệt lỗi? Gửi SOS nhờ Palette duyệt tay";
+                        }
+                        return;
+                    }
+                }
+
                 let imagesList = [];
                 if (lastFailedProofContext && lastFailedProofContext.charId === targetChar.id && Array.isArray(lastFailedProofContext.images) && lastFailedProofContext.images.length > 0) {
                     imagesList = [...lastFailedProofContext.images];
                 } else {
-                    const fbFile = document.getElementById(mode === 'fast' ? 'fastProofFbImg' : 'proofFbImg')?.files?.[0];
-                    const cmtFile = document.getElementById(mode === 'fast' ? 'fastProofCmtImg' : 'proofDcImg')?.files?.[0];
-                    const rawFb = mode === 'fast' ? cachedFastFbDataUrl : cachedFbDataUrl;
-                    const rawCmt = mode === 'fast' ? cachedFastCmtDataUrl : cachedDcDataUrls[0];
-
-                    const fbThumb = rawFb
-                        ? await shrinkDataUrlForFirestore(rawFb, 600, 0.52)
-                        : await readFileAsSmallThumb(fbFile);
-                    const cmtThumb = rawCmt
-                        ? await shrinkDataUrlForFirestore(rawCmt, 600, 0.52)
-                        : await readFileAsSmallThumb(cmtFile);
+                    const fbThumb = sosRawFb
+                        ? await shrinkDataUrlForFirestore(sosRawFb, 600, 0.52)
+                        : await readFileAsSmallThumb(sosFbFile);
+                    const cmtThumb = sosRawCmt
+                        ? await shrinkDataUrlForFirestore(sosRawCmt, 600, 0.52)
+                        : await readFileAsSmallThumb(sosCmtFile);
                     if (fbThumb) imagesList.push({ label: "Ảnh tim Facebook", src: fbThumb });
                     if (cmtThumb) imagesList.push({ label: "Ảnh cmt Facebook", src: cmtThumb });
+                }
+
+                if (sosHashes.length > 0) {
+                    await saveUsedProofImageHashes(sosUserKey, targetChar, sosHashes);
                 }
 
                 const now = new Date();
@@ -9211,12 +9309,14 @@
             }
         }
 
-        function openLinkReviewModal() {
+        function openLinkReviewModal(initialTab = null) {
             if (!checkIsOwnerAccount()) {
                 alert("Mục này chỉ dành riêng cho Chủ Web (Bibi 0304)!");
                 return;
             }
-            activeLinkReviewTab = 'sos';
+            if (initialTab) activeLinkReviewTab = initialTab;
+            else if (pendingSosReports.length > 0 && pendingManualLinkRequests.length === 0) activeLinkReviewTab = 'web_bug';
+            else activeLinkReviewTab = 'link_review';
             updateFreeOpenToggleUI();
             renderAdminPendingLinkReviews();
             const modal = document.getElementById('adminLinkReviewModal');
@@ -9229,7 +9329,7 @@
             if (modal) modal.classList.add('hidden');
         }
 
-        let activeLinkReviewTab = 'sos'; // 'sos' | 'help' | 'all_failed'
+        let activeLinkReviewTab = 'link_review'; // 'link_review' | 'web_bug' | 'all_failed'
 
         function switchLinkReviewTab(tab) {
             activeLinkReviewTab = tab;
@@ -9272,17 +9372,83 @@
             if (!container) return;
 
             container.innerHTML = `
-                <div class="grid grid-cols-2 gap-1.5 p-1 bg-black/40 rounded-2xl border border-white/10 mb-2 sticky top-0 z-10 backdrop-blur-md">
-                    <button type="button" onclick="switchLinkReviewTab('sos')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition ${activeLinkReviewTab !== 'all_failed' ? 'bg-rose-500/35 text-rose-200 border border-rose-300/60 shadow' : 'text-sky-200/70 hover:text-white'}">
-                        🚨 SOS (${totalSosTabCount})
+                <div class="grid grid-cols-3 gap-1 p-1 bg-black/40 rounded-2xl border border-white/10 mb-2 sticky top-0 z-10 backdrop-blur-md">
+                    <button type="button" onclick="switchLinkReviewTab('link_review')" class="py-1.5 px-1 rounded-xl text-[10.5px] font-extrabold transition ${activeLinkReviewTab === 'link_review' ? 'bg-pink-500/35 text-pink-100 border border-pink-300/60 shadow' : 'text-sky-200/70 hover:text-white'}">
+                        🔗 Duyệt Link (${pendingManualLinkRequests.length})
                     </button>
-                    <button type="button" onclick="switchLinkReviewTab('all_failed')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition ${activeLinkReviewTab === 'all_failed' ? 'bg-red-500/35 text-red-200 border border-red-400/60 shadow' : 'text-sky-200/70 hover:text-white'}">
-                        ❌ Lỗi (${failedActs.length})
+                    <button type="button" onclick="switchLinkReviewTab('web_bug')" class="py-1.5 px-1 rounded-xl text-[10.5px] font-extrabold transition ${activeLinkReviewTab === 'web_bug' ? 'bg-amber-500/35 text-amber-200 border border-amber-300/60 shadow' : 'text-sky-200/70 hover:text-white'}">
+                        🐞 Lỗi Web (${pendingSosReports.length})
+                    </button>
+                    <button type="button" onclick="switchLinkReviewTab('all_failed')" class="py-1.5 px-1 rounded-xl text-[10.5px] font-extrabold transition ${activeLinkReviewTab === 'all_failed' ? 'bg-red-500/35 text-red-200 border border-red-400/60 shadow' : 'text-sky-200/70 hover:text-white'}">
+                        ❌ Lỗi Link (${failedActs.length})
                     </button>
                 </div>
             `;
 
-            if (activeLinkReviewTab !== 'all_failed') {
+            if (activeLinkReviewTab === 'link_review') {
+                if (pendingManualLinkRequests.length === 0) {
+                    const emptyEl = document.createElement('div');
+                    emptyEl.className = "text-[11px] text-sky-200/50 italic py-6 text-center";
+                    emptyEl.innerText = "Hiện chưa có yêu cầu SOS duyệt lấy link nào từ người dùng.";
+                    container.appendChild(emptyEl);
+                    return;
+                }
+
+                const sosLinkHeader = document.createElement('div');
+                sosLinkHeader.className = "flex items-center justify-between gap-2 pt-1 pb-1.5";
+                sosLinkHeader.innerHTML = `
+                    <span class="text-xs font-black text-pink-200">🔗 Duyệt lấy link từ User (${pendingManualLinkRequests.length})</span>
+                    <button type="button" onclick="approveAllManualLinkRequests()" class="jelly-btn bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-[10.5px] py-1 px-2.5 rounded-xl shadow active:scale-95 transition">
+                        ⚡ Duyệt tất cả (${pendingManualLinkRequests.length})
+                    </button>
+                `;
+                container.appendChild(sosLinkHeader);
+
+                pendingManualLinkRequests.forEach(req => {
+                    const avt = req.avatar || PALETTE_DEFAULT_AVATARS[0];
+                    const imgsHtml = (Array.isArray(req.images) ? req.images : []).map(imgObj => `
+                        <div class="flex flex-col items-center">
+                            <img src="${imgObj.src}" onclick="openLightboxImage(this.src)" title="Chạm để phóng to xem rõ" class="w-24 h-28 object-cover rounded-xl border border-pink-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
+                            <span class="text-[10px] text-sky-200/75 mt-1 font-bold">${cmtEsc(imgObj.label || 'Ảnh gửi')}</span>
+                        </div>
+                    `).join('');
+
+                    const card = document.createElement('div');
+                    card.className = "bg-pink-500/10 border border-pink-300/45 rounded-2xl p-3 space-y-2.5 mb-2";
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <img src="${avt}" alt="" class="w-7 h-7 rounded-full object-cover border border-pink-300/40 shrink-0">
+                                <div class="truncate">
+                                    <div class="font-extrabold text-pink-200 truncate">${cmtEsc(req.username)}</div>
+                                    <div class="text-[10px] text-sky-200/60">${cmtEsc(req.charName || 'Nhân vật')} · ${cmtEsc(req.timestamp || '')}</div>
+                                </div>
+                            </div>
+                            <span class="text-[9.5px] bg-pink-400/25 text-pink-200 border border-pink-300/40 px-2 py-0.5 rounded-full font-black shrink-0">Duyệt Link</span>
+                        </div>
+
+                        <div class="text-[11px] text-amber-200 bg-black/30 border border-pink-300/25 p-2 rounded-xl">
+                            • <b>Nhân vật muốn lấy:</b> ${cmtEsc(req.charName || 'Chưa rõ')}<br>
+                            • <b>Ghi chú / Lý do:</b> <span class="text-pink-300 font-bold">${cmtEsc(req.feedbackCharName || req.failReason || 'Xem trong ảnh')}</span>
+                        </div>
+
+                        ${imgsHtml ? `<div class="flex flex-wrap gap-2.5 justify-center bg-black/30 p-2.5 rounded-xl border border-white/10">${imgsHtml}</div>` : '<div class="text-[11px] text-sky-200/50 italic text-center">Không có ảnh đính kèm</div>'}
+
+                        <div class="flex items-center gap-2 pt-1">
+                            <button type="button" onclick="approveManualLinkRequest('${req.id}')" class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-2 rounded-xl text-xs active:scale-95 transition shadow">
+                                ✓ Duyệt & Mở Link Cho User
+                            </button>
+                            <button type="button" onclick="rejectManualLinkRequest('${req.id}')" class="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 border border-red-400/30 font-bold text-xs active:scale-95 transition" title="Từ chối">
+                                Từ chối
+                            </button>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+                return;
+            }
+
+            if (activeLinkReviewTab === 'web_bug') {
                 const todayKey = getLocalDateKey();
                 const todayAlerts = pendingSosReports.filter(r => r.type === 'integrity_alert' && r.dateKey === todayKey);
                 const statusBanner = document.createElement('div');
@@ -9291,10 +9457,10 @@
                     statusBanner.className = "bg-emerald-500/15 border border-emerald-300/45 rounded-2xl p-3 space-y-1.5 mb-2";
                     statusBanner.innerHTML = `
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-black text-emerald-300 text-xs">✓ Hôm nay vẫn ổn</span>
+                            <span class="font-black text-emerald-300 text-xs">✓ Link & Tim hệ thống ổn</span>
                             <button type="button" onclick="runManualIntegrityAuditToSos()" class="text-[10px] bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/50 text-emerald-100 font-bold px-2 py-0.5 rounded-lg active:scale-95 transition">🔍 Rà soát ngay</button>
                         </div>
-                        <p class="text-[11px] text-emerald-100/85">Chưa phát hiện tài khoản nào bị mất Link hay Tim trong ngày hôm nay.</p>
+                        <p class="text-[11px] text-emerald-100/85">Chưa phát hiện tài khoản nào bị mất Link hay Tim hôm nay.</p>
                     `;
                 } else {
                     const accNames = [...new Set(todayAlerts.map(a => a.username))].join(', ');
@@ -9304,111 +9470,54 @@
                             <span class="font-black text-red-300 text-xs">🚨 Phát hiện mất Link/Tim hôm nay!</span>
                             <button type="button" onclick="runManualIntegrityAuditToSos()" class="text-[10px] bg-red-500/25 hover:bg-red-500/40 border border-red-300/50 text-red-100 font-bold px-2 py-0.5 rounded-lg active:scale-95 transition">🔍 Rà soát lại</button>
                         </div>
-                        <p class="text-[11px] text-red-100">Các acc gặp sự cố tự động: <b>${cmtEsc(accNames)}</b> (Xem chi tiết bên dưới).</p>
+                        <p class="text-[11px] text-red-100">Các acc gặp sự cố tự động: <b>${cmtEsc(accNames)}</b>.</p>
                     `;
                 }
                 container.appendChild(statusBanner);
 
-                // PHẦN 1 TRONG TAB SOS: YÊU CẦU SOS DUYỆT LINK TỪ USER
-                if (pendingManualLinkRequests.length > 0) {
-                    const sosLinkHeader = document.createElement('div');
-                    sosLinkHeader.className = "flex items-center justify-between gap-2 pt-1 pb-1.5";
-                    sosLinkHeader.innerHTML = `
-                        <span class="text-xs font-black text-amber-300">🆘 SOS Duyệt Link từ User (${pendingManualLinkRequests.length})</span>
-                        <button type="button" onclick="approveAllManualLinkRequests()" class="jelly-btn bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-[10.5px] py-1 px-2.5 rounded-xl shadow active:scale-95 transition">
-                            ⚡ Duyệt tất cả (${pendingManualLinkRequests.length})
-                        </button>
-                    `;
-                    container.appendChild(sosLinkHeader);
-
-                    pendingManualLinkRequests.forEach(req => {
-                        const avt = req.avatar || PALETTE_DEFAULT_AVATARS[0];
-                        const imgsHtml = (Array.isArray(req.images) ? req.images : []).map(imgObj => `
-                            <div class="flex flex-col items-center">
-                                <img src="${imgObj.src}" onclick="openLightboxImage(this.src)" title="Chạm để phóng to xem rõ" class="w-24 h-28 object-cover rounded-xl border border-amber-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
-                                <span class="text-[10px] text-sky-200/75 mt-1 font-bold">${cmtEsc(imgObj.label || 'Ảnh gửi')}</span>
-                            </div>
-                        `).join('');
-
-                        const card = document.createElement('div');
-                        card.className = "bg-amber-500/10 border border-amber-300/50 rounded-2xl p-3 space-y-2.5 mb-2";
-                        card.innerHTML = `
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    <img src="${avt}" alt="" class="w-7 h-7 rounded-full object-cover border border-pink-300/40 shrink-0">
-                                    <div class="truncate">
-                                        <div class="font-extrabold text-pink-200 truncate">${cmtEsc(req.username)}</div>
-                                        <div class="text-[10px] text-sky-200/60">${cmtEsc(req.charName || 'Nhân vật')} · ${cmtEsc(req.timestamp || '')}</div>
-                                    </div>
-                                </div>
-                                <span class="text-[9.5px] bg-amber-400/25 text-amber-200 border border-amber-300/40 px-2 py-0.5 rounded-full font-black shrink-0">SOS Duyệt Link</span>
-                            </div>
-
-                            <div class="text-[11px] text-amber-200 bg-black/30 border border-amber-300/30 p-2 rounded-xl">
-                                • <b>Nhân vật muốn lấy:</b> ${cmtEsc(req.charName || 'Chưa rõ')}<br>
-                                • <b>Ghi chú / Lý do:</b> <span class="text-pink-300 font-bold">${cmtEsc(req.feedbackCharName || req.failReason || 'Xem trong ảnh')}</span>
-                            </div>
-
-                            ${imgsHtml ? `<div class="flex flex-wrap gap-2.5 justify-center bg-black/30 p-2.5 rounded-xl border border-white/10">${imgsHtml}</div>` : '<div class="text-[11px] text-sky-200/50 italic text-center">Không có ảnh đính kèm</div>'}
-
-                            <div class="flex items-center gap-2 pt-1">
-                                <button type="button" onclick="approveManualLinkRequest('${req.id}')" class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-2 rounded-xl text-xs active:scale-95 transition shadow">
-                                    ✓ Duyệt & Mở Link Cho User
-                                </button>
-                                <button type="button" onclick="rejectManualLinkRequest('${req.id}')" class="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 border border-red-400/30 font-bold text-xs active:scale-95 transition" title="Từ chối">
-                                    Từ chối
-                                </button>
-                            </div>
-                        `;
-                        container.appendChild(card);
-                    });
-                }
-
-                // PHẦN 2 TRONG TAB SOS: BÁO LỖI WEB / CẢNH BÁO TỰ ĐỘNG
-                if (pendingSosReports.length > 0) {
-                    const sosBugHeader = document.createElement('div');
-                    sosBugHeader.className = "flex items-center justify-between gap-2 pt-2 pb-1";
-                    sosBugHeader.innerHTML = `
-                        <span class="text-xs font-black text-rose-300">🚨 Báo lỗi web (${pendingSosReports.length})</span>
-                        <button type="button" onclick="markAllSosReportsRead()" class="jelly-btn bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-[10.5px] py-1 px-2.5 rounded-xl shadow active:scale-95 transition">
-                            ⚡ Đã xem tất cả (${pendingSosReports.length})
-                        </button>
-                    `;
-                    container.appendChild(sosBugHeader);
-
-                    pendingSosReports.forEach(rep => {
-                        const isAuto = (rep.type === 'integrity_alert');
-                        const imgsHtml = (Array.isArray(rep.images) ? rep.images : []).map(src => `
-                            <img src="${src}" onclick="openLightboxImage(this.src)" class="w-20 h-24 object-cover rounded-xl border border-amber-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
-                        `).join('');
-                        const card = document.createElement('div');
-                        card.className = isAuto
-                            ? "bg-red-500/10 border border-red-400/45 rounded-2xl p-3 space-y-2 mb-2"
-                            : "bg-white/5 border border-amber-300/40 rounded-2xl p-3 space-y-2 mb-2";
-                        card.innerHTML = `
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    <img src="${rep.avatar || PALETTE_DEFAULT_AVATARS[0]}" class="w-7 h-7 rounded-full object-cover border border-pink-300/40 shrink-0">
-                                    <div class="truncate">
-                                        <div class="font-extrabold ${isAuto ? 'text-red-300' : 'text-amber-200'} truncate">${cmtEsc(rep.username)}</div>
-                                        <div class="text-[10px] text-sky-200/60">${isAuto ? 'Rà soát tự động' : 'User báo lỗi web'} · ${cmtEsc(rep.timestamp || '')}</div>
-                                    </div>
-                                </div>
-                                <button type="button" onclick="deleteSosReportItem('${rep.id}')" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-emerald-200 text-[10px] font-bold shrink-0">✓ Đã xem</button>
-                            </div>
-                            <p class="text-[11px] text-sky-100/90 bg-black/35 p-2 rounded-xl border border-white/10 leading-relaxed whitespace-pre-line">${cmtEsc(rep.message || '')}</p>
-                            ${imgsHtml ? `<div class="flex flex-wrap gap-2 pt-1">${imgsHtml}</div>` : ''}
-                        `;
-                        container.appendChild(card);
-                    });
-                }
-
-                if (pendingManualLinkRequests.length === 0 && pendingSosReports.length === 0) {
+                if (pendingSosReports.length === 0) {
                     const emptyEl = document.createElement('div');
                     emptyEl.className = "text-[11px] text-sky-200/50 italic py-5 text-center";
-                    emptyEl.innerText = "Hiện chưa có yêu cầu SOS duyệt link hay báo lỗi nào từ người dùng.";
+                    emptyEl.innerText = "Hiện chưa có báo lỗi web nào từ người dùng.";
                     container.appendChild(emptyEl);
+                    return;
                 }
+
+                const sosBugHeader = document.createElement('div');
+                sosBugHeader.className = "flex items-center justify-between gap-2 pt-1 pb-1.5";
+                sosBugHeader.innerHTML = `
+                    <span class="text-xs font-black text-amber-300">🐞 Báo lỗi web từ User (${pendingSosReports.length})</span>
+                    <button type="button" onclick="markAllSosReportsRead()" class="jelly-btn bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-[10.5px] py-1 px-2.5 rounded-xl shadow active:scale-95 transition">
+                        ⚡ Đã xem tất cả (${pendingSosReports.length})
+                    </button>
+                `;
+                container.appendChild(sosBugHeader);
+
+                pendingSosReports.forEach(rep => {
+                    const isAuto = (rep.type === 'integrity_alert');
+                    const imgsHtml = (Array.isArray(rep.images) ? rep.images : []).map(src => `
+                        <img src="${src}" onclick="openLightboxImage(this.src)" title="Chạm phóng to ảnh lỗi" class="w-20 h-24 object-cover rounded-xl border border-amber-300/50 cursor-pointer hover:brightness-110 active:scale-95 transition">
+                    `).join('');
+                    const card = document.createElement('div');
+                    card.className = isAuto
+                        ? "bg-red-500/10 border border-red-400/45 rounded-2xl p-3 space-y-2 mb-2"
+                        : "bg-amber-500/10 border border-amber-300/50 rounded-2xl p-3 space-y-2 mb-2";
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <img src="${rep.avatar || PALETTE_DEFAULT_AVATARS[0]}" class="w-7 h-7 rounded-full object-cover border border-amber-300/50 shrink-0">
+                                <div class="truncate">
+                                    <div class="font-extrabold ${isAuto ? 'text-red-300' : 'text-amber-200'} truncate">${cmtEsc(rep.username)}</div>
+                                    <div class="text-[10px] text-sky-200/60">${isAuto ? 'Rà soát tự động' : '🐞 User báo lỗi web'} · ${cmtEsc(rep.timestamp || '')}</div>
+                                </div>
+                            </div>
+                            <button type="button" onclick="deleteSosReportItem('${rep.id}')" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-emerald-200 text-[10px] font-bold shrink-0">✓ Đã sửa</button>
+                        </div>
+                        <p class="text-[11px] text-sky-100/95 bg-black/35 p-2.5 rounded-xl border border-white/10 leading-relaxed whitespace-pre-line">${cmtEsc(rep.message || '')}</p>
+                        ${imgsHtml ? `<div class="flex flex-wrap gap-2 pt-1">${imgsHtml}</div>` : ''}
+                    `;
+                    container.appendChild(card);
+                });
                 return;
             }
 
@@ -10153,12 +10262,12 @@
                     });
                 });
 
-                // 4. Hồi các báo lỗi web SOS CHƯA XEM trong 12 tiếng
+                // 4. Hồi các báo lỗi web CHƯA XEM từ 1h sáng hôm nay
                 (pendingSosReports || []).forEach(rep => {
                     const ts = Number(rep.createdAt) || 0;
                     if (ts < cutoffMs) return;
                     const id = `restored-sosbug-${rep.id}`;
-                    const title = rep.type === 'integrity_alert' ? "🚨 Cảnh báo mất Link/Tim!" : "🆘 Có báo lỗi web mới!";
+                    const title = rep.type === 'integrity_alert' ? "🚨 Cảnh báo mất Link/Tim!" : "🐞 Báo lỗi web mới!";
                     const body = `${rep.username || 'Thành viên'}: ${String(rep.message || '').slice(0, 120)}`;
                     if (dismissed.has(id) || dismissed.has(`req:${rep.id}`) || existingIds.has(id) || existingReqIds.has(rep.id) || existingBodyKeys.has(`${title}|${body}`)) return;
                     candidates.push({
@@ -10167,6 +10276,7 @@
                         title,
                         body,
                         time: formatTs(ts, rep.timestamp),
+                        isWebBug: true,
                         createdAt: ts
                     });
                 });
@@ -10208,16 +10318,22 @@
 
                     const id = `restored-6h-${act.id}`;
                     if (dismissed.has(id) || dismissed.has(`act:${act.id}`) || existingIds.has(id) || existingActIds.has(act.id)) return;
+                    if (act.sourceReqId && (existingReqIds.has(act.sourceReqId) || candidates.some(x => x.sourceReqId === act.sourceReqId))) return;
                     if (hasSimilarRecentLog(actUser, actTs, act.charName || '', act.title || '', act.details || '', cat)) return;
 
-                    const title = cat === 'link'
-                        ? `🔓 ${act.title || 'Mở khóa link'}`
-                        : (cat === 'comment' ? `💬 ${act.title || 'Bình luận mới'}` : (cat === 'wheel' ? `🎮 ${act.title || 'Mini Game'}` : `✨ ${act.title || 'Hoạt động mới'}`));
+                    const isWebBugAct = (cat === 'web_bug');
+                    const title = isWebBugAct
+                        ? "🐞 Báo lỗi web mới!"
+                        : (cat === 'link'
+                            ? `🔓 ${act.title || 'Mở khóa link'}`
+                            : (cat === 'comment' ? `💬 ${act.title || 'Bình luận mới'}` : (cat === 'wheel' ? `🎮 ${act.title || 'Mini Game'}` : `✨ ${act.title || 'Hoạt động mới'}`)));
                     const body = `${actUser}${act.details ? `: ${act.details}` : ''}`;
 
                     candidates.push({
                         id,
                         activityId: act.id,
+                        ...(act.sourceReqId ? { sourceReqId: act.sourceReqId } : {}),
+                        ...(isWebBugAct ? { isWebBug: true } : {}),
                         createdAt: actTs,
                         title,
                         body,
@@ -10430,7 +10546,12 @@
             const t = (act.title || '').toLowerCase();
             const d = (act.details || '').toLowerCase();
 
-            // 1. SOS: User bấm nhờ duyệt tay / gửi SOS chờ duyệt
+            // 0. Lỗi Web riêng do User báo (tách biệt hoàn toàn với lấy link)
+            if (act.actType === 'web_bug' || t.includes('báo lỗi web') || t.includes('cảnh báo mất link/tim')) {
+                return 'web_bug';
+            }
+
+            // 1. SOS: User bấm nhờ duyệt tay / gửi SOS chờ duyệt lấy link
             if (act.actType === 'sos' || t.includes('sos') || t.includes('help') || t.includes('nhờ duyệt') || act.sourceReqId) {
                 return 'sos';
             }
@@ -10970,7 +11091,7 @@
 
             // ================= MỤC 2: TỔNG HỢP THÔNG BÁO (MỚI NHẤT ➔ CŨ) =================
             else if (activeUsersModalTab === 'activities') {
-                if (!['all', 'link', 'comment', 'fail', 'wheel', 'other'].includes(activeActivitySubFilter)) {
+                if (!['all', 'link', 'comment', 'fail', 'web_bug', 'wheel', 'other'].includes(activeActivitySubFilter)) {
                     activeActivitySubFilter = 'all';
                 }
 
@@ -10978,7 +11099,8 @@
                 const linkCount = trackedActs.filter(a => getActivityCategory(a) === 'link').length;
                 const cmtCount = trackedActs.filter(a => getActivityCategory(a) === 'comment').length;
                 const failCount = trackedActs.filter(a => getActivityCategory(a) === 'fail').length;
-                const sosCount = trackedActs.filter(a => getActivityCategory(a) === 'sos').length + pendingManualLinkRequests.length + pendingSosReports.length;
+                const webBugCount = Math.max(trackedActs.filter(a => getActivityCategory(a) === 'web_bug').length, pendingSosReports.length);
+                const sosCount = pendingManualLinkRequests.length;
                 const wheelCount = trackedActs.filter(a => getActivityCategory(a) === 'wheel').length;
                 const otherCount = trackedActs.filter(a => getActivityCategory(a) === 'other').length;
                 const shopWait = pendingPencilRequests.length + pendingCmtRewards.length;
@@ -11008,10 +11130,13 @@
                             🎮 Mini Game: <b class="text-white">${wheelCount}</b>
                         </button>
                         <button type="button" onclick="setActivitySubFilter('fail')" class="bg-red-500/15 hover:bg-red-500/25 border ${activeActivitySubFilter === 'fail' ? 'border-red-200 ring-2 ring-red-300/60 bg-red-500/30' : 'border-red-300/35'} text-red-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            ❌ Bị từ chối (Lỗi): <b class="text-white">${failCount}</b>
+                            ❌ Lỗi lấy link: <b class="text-white">${failCount}</b>
                         </button>
-                        <button type="button" onclick="closeUsersListModal(); openLinkReviewModal();" class="bg-amber-500/15 hover:bg-amber-500/25 border ${activeActivitySubFilter === 'sos' ? 'border-amber-200 ring-2 ring-amber-300/60 bg-amber-500/30' : 'border-amber-300/40'} text-amber-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            🆘 Chờ duyệt tay (SOS): <b class="text-white">${sosCount}</b>
+                        <button type="button" onclick="setActivitySubFilter('web_bug')" class="bg-amber-500/15 hover:bg-amber-500/25 border ${activeActivitySubFilter === 'web_bug' ? 'border-amber-200 ring-2 ring-amber-300/60 bg-amber-500/30' : 'border-amber-300/40'} text-amber-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            🐞 Báo lỗi web: <b class="text-white">${webBugCount}</b>
+                        </button>
+                        <button type="button" onclick="closeUsersListModal(); openLinkReviewModal('link_review');" class="bg-pink-500/15 hover:bg-pink-500/25 border border-pink-300/40 text-pink-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
+                            🔗 Chờ duyệt link: <b class="text-white">${sosCount}</b>
                         </button>
                         <button type="button" onclick="closeUsersListModal(); openPencilShopModal();" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-300/35 text-purple-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
                             ✏️ Ping/Cmt chờ: <b class="text-white">${shopWait}</b>
@@ -11090,12 +11215,12 @@
                             ? '<span class="text-[9px] bg-red-500/25 text-red-300 border border-red-400/40 px-1.5 py-0.2 rounded-full font-bold shrink-0">❌ Thất Bại</span><span class="text-[9px] bg-emerald-500/25 text-emerald-200 border border-emerald-300/45 px-1.5 py-0.2 rounded-full font-bold shrink-0">🔓 Đã lấy link</span>'
                             : '<span class="text-[9px] bg-red-500/25 text-red-300 border border-red-400/40 px-1.5 py-0.2 rounded-full font-bold shrink-0">❌ Thất Bại</span><span class="text-[9px] bg-amber-500/25 text-amber-200 border border-amber-300/45 px-1.5 py-0.2 rounded-full font-bold shrink-0">🔒 Chưa lấy link</span>';
                         borderClass = gotLinkInAct ? 'border-emerald-300/35 bg-emerald-500/10' : 'border-red-400/35 bg-red-500/10';
+                    } else if (cat === 'web_bug') {
+                        badgeHtml = '<span class="text-[9px] bg-amber-500/25 text-amber-200 border border-amber-300/60 px-1.5 py-0.2 rounded-full font-bold shrink-0">🐞 Báo lỗi web</span>';
+                        borderClass = 'border-amber-300/45 bg-amber-500/10';
                     } else if (cat === 'sos') {
-                        badgeHtml = '<span class="text-[9px] bg-amber-500/25 text-amber-200 border border-amber-300/50 px-1.5 py-0.2 rounded-full font-bold shrink-0">🆘 Chờ duyệt SOS</span>';
-                        borderClass = 'border-amber-300/40 bg-amber-500/10';
-                    } else if (cat === 'sos') {
-                        badgeHtml = '<span class="text-[9px] bg-amber-500/25 text-amber-200 border border-amber-300/50 px-1.5 py-0.2 rounded-full font-bold shrink-0">🆘 Chờ duyệt SOS</span>';
-                        borderClass = 'border-amber-300/40 bg-amber-500/10';
+                        badgeHtml = '<span class="text-[9px] bg-pink-500/25 text-pink-200 border border-pink-300/50 px-1.5 py-0.2 rounded-full font-bold shrink-0">🔗 Chờ duyệt link</span>';
+                        borderClass = 'border-pink-300/40 bg-pink-500/10';
                     }
 
                     const targetChar = findCharForActivity(act);
@@ -11447,19 +11572,20 @@
                     });
                 }
 
-                // Gom SOS báo lỗi web trong 12 tiếng
+                // Gom báo lỗi web từ user trong ngày (tách riêng thành web_bug, không trộn với lấy link)
                 if (sosSnap) {
                     sosSnap.forEach(doc => {
                         const rep = doc.data() || {};
                         const ts = getExactItemTimestampMs(rep);
                         if (ts >= cutoffMs && !freshActs.some(a => a.sourceReqId === doc.id)) {
                             freshActs.push({
-                                id: `rec-sos-${doc.id}`,
+                                id: `rec-bug-${doc.id}`,
                                 username: rep.username || "Thành viên",
                                 avatar: rep.avatar || getUserAvatarOrDefault(rep.username),
-                                title: rep.type === 'integrity_alert' ? "Cảnh báo mất Link/Tim 🚨" : "Báo lỗi web SOS 🆘",
+                                title: rep.type === 'integrity_alert' ? "Cảnh báo mất Link/Tim 🚨" : "🐞 Báo lỗi web",
                                 details: String(rep.message || '').slice(0, 120),
-                                actType: "sos",
+                                images: Array.isArray(rep.images) ? rep.images.map((src, i) => ({ label: `Ảnh lỗi ${i + 1}`, src })) : [],
+                                actType: "web_bug",
                                 sourceReqId: doc.id,
                                 createdAt: ts
                             });
@@ -12296,8 +12422,11 @@
                     const loginSession = { username: existAcc.username, accountKey: accKey, unlockedDocId: unlDocId, pass: existAcc.pass, avatar: finalAvatar };
                     try { localStorage.setItem('palette_persistent_user', JSON.stringify(loginSession)); } catch (_) {}
 
+                    const { deviceUuid: curDevUuid } = await getRegisteredOwnerOnThisDevice();
+                    const loginPatch = { username: existAcc.username, usernameLower: existAcc.username.toLowerCase(), accountKey: accKey, unlockedDocId: unlDocId, avatar: finalAvatar };
+                    if (!existAcc.deviceUuid && curDevUuid) loginPatch.deviceUuid = curDevUuid;
                     // Đồng bộ ngầm để không làm treo nút đăng nhập
-                    db.collection("users").doc(accKey).set({ username: existAcc.username, usernameLower: existAcc.username.toLowerCase(), accountKey: accKey, unlockedDocId: unlDocId, avatar: finalAvatar }, { merge: true }).catch(() => {});
+                    db.collection("users").doc(accKey).set(loginPatch, { merge: true }).catch(() => {});
 
                     document.getElementById('authModal').classList.add('hidden');
                     document.body.classList.remove('overflow-hidden');
@@ -12327,17 +12456,10 @@
                     let targetUnlockedDocId = username;
 
                     if (existingSameName.length > 0) {
-                        if (existingSameName.some(a => a.pass === pass)) {
-                            if (errEl) {
-                                errEl.innerText = `Tên "${username}" đã có người dùng với mật khẩu giống bạn! Vui lòng đặt mật khẩu khác để không bị nhầm tài khoản khi đăng nhập.`;
-                                errEl.classList.remove('hidden');
-                            }
-                            return;
-                        }
-                        const okDup = confirm(`⚠️ Tên tài khoản "${username}" đã có người sử dụng!\n\nBạn có chắc chắn vẫn muốn đăng ký trùng tên này không?`);
+                        const okDup = confirm(`⚠️ Tên tài khoản "${username}" đã có người sử dụng!\n\nBạn có chắc chắn vẫn muốn đăng ký trùng tên này (tạo tài khoản riêng biệt) không?`);
                         if (!okDup) return;
 
-                        const suffix = Date.now().toString(36);
+                        const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
                         targetAccountKey = `${userKey}__${suffix}`;
                         targetUnlockedDocId = `${username}__${suffix}`;
                     }
@@ -12677,12 +12799,7 @@
                     return;
                 }
 
-                const sameNameAccs = await findAccountsByName(currentUser.username);
-                const clashAcc = sameNameAccs.find(a => (a.accountKey || '').toLowerCase() !== accKey && a.pass === newPass);
-                if (clashAcc) {
-                    showErr("Đã có tài khoản trùng tên dùng mật khẩu mới này! Hãy đặt mật khẩu khác nhé.");
-                    return;
-                }
+                // Không kiểm tra/báo trùng mật khẩu để bảo mật tuyệt đối cho tài khoản khác
 
                 await withAuthTimeout(
                     db.collection("users").doc(accKey).set({ pass: newPass, passUpdatedAt: Date.now() }, { merge: true }),
@@ -12843,11 +12960,6 @@
                 }
 
                 const targetKey = (targetAcc.accountKey || username.toLowerCase()).toLowerCase();
-                const clashAcc = matchedAccs.find(a => (a.accountKey || '').toLowerCase() !== targetKey && a.pass === newPass);
-                if (clashAcc) {
-                    showErr("Mật khẩu mới này đang trùng với một tài khoản khác cùng tên! Hãy chọn mật khẩu khác biệt hơn nhé.");
-                    return;
-                }
 
                 await withAuthTimeout(
                     db.collection("users").doc(targetKey).set({ pass: newPass, passUpdatedAt: Date.now() }, { merge: true }),
@@ -15405,6 +15517,242 @@
             window.open(url, '_blank');
         }
 
+        function sha256HexPureJs(bytes) {
+            const K = [
+                0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+                0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+                0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+                0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+                0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+                0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+                0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+                0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+            ];
+            const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+            const len = bytes.length;
+            const bitLen = len * 8;
+            const paddedLen = Math.ceil((len + 9) / 64) * 64;
+            const buf = new Uint8Array(paddedLen);
+            buf.set(bytes);
+            buf[len] = 0x80;
+            const view = new DataView(buf.buffer);
+            view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+            view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+            const W = new Uint32Array(64);
+            const rrot = (v, n) => (v >>> n) | (v << (32 - n));
+            for (let off = 0; off < paddedLen; off += 64) {
+                for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4, false);
+                for (let i = 16; i < 64; i++) {
+                    const s0 = rrot(W[i - 15], 7) ^ rrot(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+                    const s1 = rrot(W[i - 2], 17) ^ rrot(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+                    W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+                }
+                let [a, b, c, d, e, f, g, h] = H;
+                for (let i = 0; i < 64; i++) {
+                    const S1 = rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25);
+                    const ch = (e & f) ^ ((~e) & g);
+                    const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+                    const S0 = rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22);
+                    const maj = (a & b) ^ (a & c) ^ (b & c);
+                    const temp2 = (S0 + maj) >>> 0;
+                    h = g; g = f; f = e; e = (d + temp1) >>> 0;
+                    d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+                }
+                H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+                H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+            }
+            return H.map(x => x.toString(16).padStart(8, '0')).join('');
+        }
+
+        async function hashBytesSha256(bytes) {
+            if (!bytes || !bytes.length) return '';
+            try {
+                if (window.crypto?.subtle?.digest) {
+                    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+                    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+                }
+            } catch (_) {}
+            return sha256HexPureJs(bytes);
+        }
+
+        async function computeExactProofImageHashes(file, dataUrl) {
+            const hashes = [];
+            try {
+                if (file && typeof file.arrayBuffer === 'function') {
+                    const ab = await file.arrayBuffer();
+                    const h = await hashBytesSha256(new Uint8Array(ab));
+                    if (h) hashes.push(`raw_${h}`);
+                }
+            } catch (_) {}
+            try {
+                if (dataUrl && typeof dataUrl === 'string') {
+                    const enc = new TextEncoder().encode(dataUrl);
+                    const h2 = await hashBytesSha256(enc);
+                    if (h2) hashes.push(`img_${h2}`);
+                }
+            } catch (_) {}
+            return hashes;
+        }
+
+        async function findConflictUsedProofImage(uKey, targetCharId, hashes) {
+            if (!uKey || !targetCharId || !Array.isArray(hashes) || hashes.length === 0) return null;
+            let remoteMap = userPencilsData[uKey]?.usedProofHashes;
+            if (!remoteMap) {
+                try {
+                    const snap = await db.collection("pencils").doc(uKey).get();
+                    if (snap.exists) {
+                        remoteMap = snap.data()?.usedProofHashes || {};
+                        userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), usedProofHashes: remoteMap };
+                    }
+                } catch (_) {}
+            }
+            const localMap = safeParseLocalJson(`palette_used_proof_hashes_${uKey}`, {});
+            const merged = { ...(localMap || {}), ...(remoteMap || {}) };
+            for (const h of hashes) {
+                const rec = merged[h];
+                if (rec && rec.charId && rec.charId !== targetCharId) {
+                    return rec;
+                }
+            }
+            return null;
+        }
+
+        async function saveUsedProofImageHashes(uKey, charObj, hashes) {
+            if (!uKey || !charObj?.id || !Array.isArray(hashes) || hashes.length === 0) return;
+            const nowMs = Date.now();
+            const patch = {};
+            hashes.forEach(h => {
+                if (h) patch[h] = { charId: charObj.id, charName: charObj.name || 'Nhân vật', usedAt: nowMs };
+            });
+            const lsKey = `palette_used_proof_hashes_${uKey}`;
+            const curLocal = safeParseLocalJson(lsKey, {});
+            const nextMap = { ...curLocal, ...(userPencilsData[uKey]?.usedProofHashes || {}), ...patch };
+            try { localStorage.setItem(lsKey, JSON.stringify(nextMap)); } catch (_) {}
+            if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+            userPencilsData[uKey].usedProofHashes = nextMap;
+            try {
+                await db.collection("pencils").doc(uKey).set({ usedProofHashes: patch }, { merge: true });
+            } catch (_) {}
+        }
+
+        function sha256HexPureJs(bytes) {
+            const K = [
+                0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+                0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+                0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+                0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+                0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+                0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+                0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+                0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+            ];
+            const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+            const len = bytes.length;
+            const bitLen = len * 8;
+            const paddedLen = Math.ceil((len + 9) / 64) * 64;
+            const buf = new Uint8Array(paddedLen);
+            buf.set(bytes);
+            buf[len] = 0x80;
+            const view = new DataView(buf.buffer);
+            view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+            view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+            const W = new Uint32Array(64);
+            const rrot = (v, n) => (v >>> n) | (v << (32 - n));
+            for (let off = 0; off < paddedLen; off += 64) {
+                for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4, false);
+                for (let i = 16; i < 64; i++) {
+                    const s0 = rrot(W[i - 15], 7) ^ rrot(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+                    const s1 = rrot(W[i - 2], 17) ^ rrot(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+                    W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+                }
+                let [a, b, c, d, e, f, g, h] = H;
+                for (let i = 0; i < 64; i++) {
+                    const S1 = rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25);
+                    const ch = (e & f) ^ ((~e) & g);
+                    const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+                    const S0 = rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22);
+                    const maj = (a & b) ^ (a & c) ^ (b & c);
+                    const temp2 = (S0 + maj) >>> 0;
+                    h = g; g = f; f = e; e = (d + temp1) >>> 0;
+                    d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+                }
+                H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+                H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+            }
+            return H.map(x => x.toString(16).padStart(8, '0')).join('');
+        }
+
+        async function hashBytesSha256(bytes) {
+            if (!bytes || !bytes.length) return '';
+            try {
+                if (window.crypto?.subtle?.digest) {
+                    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+                    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+                }
+            } catch (_) {}
+            return sha256HexPureJs(bytes);
+        }
+
+        async function computeExactProofImageHashes(file, dataUrl) {
+            const hashes = [];
+            try {
+                if (file && typeof file.arrayBuffer === 'function') {
+                    const ab = await file.arrayBuffer();
+                    const h = await hashBytesSha256(new Uint8Array(ab));
+                    if (h) hashes.push(`raw_${h}`);
+                }
+            } catch (_) {}
+            try {
+                if (dataUrl && typeof dataUrl === 'string') {
+                    const enc = new TextEncoder().encode(dataUrl);
+                    const h2 = await hashBytesSha256(enc);
+                    if (h2) hashes.push(`img_${h2}`);
+                }
+            } catch (_) {}
+            return hashes;
+        }
+
+        async function findConflictUsedProofImage(uKey, targetCharId, hashes) {
+            if (!uKey || !targetCharId || !Array.isArray(hashes) || hashes.length === 0) return null;
+            let remoteMap = userPencilsData[uKey]?.usedProofHashes;
+            if (!remoteMap) {
+                try {
+                    const snap = await db.collection("pencils").doc(uKey).get();
+                    if (snap.exists) {
+                        remoteMap = snap.data()?.usedProofHashes || {};
+                        userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), usedProofHashes: remoteMap };
+                    }
+                } catch (_) {}
+            }
+            const localMap = safeParseLocalJson(`palette_used_proof_hashes_${uKey}`, {});
+            const merged = { ...(localMap || {}), ...(remoteMap || {}) };
+            for (const h of hashes) {
+                const rec = merged[h];
+                if (rec && rec.charId && rec.charId !== targetCharId) {
+                    return rec;
+                }
+            }
+            return null;
+        }
+
+        async function saveUsedProofImageHashes(uKey, charObj, hashes) {
+            if (!uKey || !charObj?.id || !Array.isArray(hashes) || hashes.length === 0) return;
+            const nowMs = Date.now();
+            const patch = {};
+            hashes.forEach(h => {
+                if (h) patch[h] = { charId: charObj.id, charName: charObj.name || 'Nhân vật', usedAt: nowMs };
+            });
+            const lsKey = `palette_used_proof_hashes_${uKey}`;
+            const curLocal = safeParseLocalJson(lsKey, {});
+            const nextMap = { ...curLocal, ...(userPencilsData[uKey]?.usedProofHashes || {}), ...patch };
+            try { localStorage.setItem(lsKey, JSON.stringify(nextMap)); } catch (_) {}
+            if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
+            userPencilsData[uKey].usedProofHashes = nextMap;
+            try {
+                await db.collection("pencils").doc(uKey).set({ usedProofHashes: patch }, { merge: true });
+            } catch (_) {}
+        }
+
         async function processNormalProofVerification() {
             if (!currentUser) {
                 alert("Vui lòng đăng nhập tài khoản trước khi gửi ảnh xét duyệt mở link nhé!");
@@ -15477,6 +15825,15 @@
                 }
                 if (!fbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
 
+                const normalCheckKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+                const fbExactHashes = await computeExactProofImageHashes(fbFileInput?.files?.[0], fbDataUrl);
+                if (!isOwnerUsername(currentUser.username)) {
+                    const fbConflict = await findConflictUsedProofImage(normalCheckKey, activeChar.id, fbExactHashes);
+                    if (fbConflict) {
+                        throw new Error(`Ảnh thả tim Facebook này bạn đã từng tải lên để duyệt cho "${fbConflict.charName}" rồi! Không thể dùng lại ảnh đó cho nhân vật khác, hãy chụp ảnh mới của "${activeChar.name}" nhé.`);
+                    }
+                }
+
                 const { data: fbOcrRes } = await runTesseractOCR(fbDataUrl, (ratio) => {
                     setNormalProgressUI(Math.round(35 + ratio * 20), "Đang đọc nội dung bài viết FB...", "Đang quét react và đối chiếu câu tỏ tình...");
                 });
@@ -15493,6 +15850,14 @@
                     cmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
                 }
                 if (!cmtDataUrl) throw new Error("Không đọc được ảnh bình luận ở bước 3!");
+
+                const cmtExactHashes = await computeExactProofImageHashes(cmtFileInput?.files?.[0], cmtDataUrl);
+                if (!isOwnerUsername(currentUser.username)) {
+                    const cmtConflict = await findConflictUsedProofImage(normalCheckKey, activeChar.id, cmtExactHashes);
+                    if (cmtConflict) {
+                        throw new Error(`Ảnh bình luận Facebook này bạn đã từng tải lên để duyệt cho "${cmtConflict.charName}" rồi! Không thể dùng lại ảnh đó cho nhân vật khác, hãy chụp ảnh mới của "${activeChar.name}" nhé.`);
+                    }
+                }
 
                 const { data: cmtOcrRes } = await runTesseractOCR(cmtDataUrl, (ratio) => {
                     setNormalProgressUI(Math.round(65 + ratio * 28), "Đang đối soát bình luận...", "Đang so khớp câu tỏ tình...");
@@ -15538,6 +15903,7 @@
                 await db.collection("unlocked").doc(unlDocId).set({
                     chars: { [activeChar.id]: true }
                 }, { merge: true });
+                await saveUsedProofImageHashes(resolvedKey, activeChar, [...fbExactHashes, ...cmtExactHashes]);
 
                 // Xóa timer đếm ngược nếu có trước đó
                 await db.collection("unlock_timers").doc(resolvedKey).set({
@@ -15697,6 +16063,15 @@
                 }
                 if (!fastFbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
 
+                const fastCheckKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+                const fastFbExactHashes = await computeExactProofImageHashes(fbFileInput?.files?.[0], fastFbDataUrl);
+                if (!isOwnerUsername(currentUser.username)) {
+                    const fastFbConflict = await findConflictUsedProofImage(fastCheckKey, fastTargetChar.id, fastFbExactHashes);
+                    if (fastFbConflict) {
+                        throw new Error(`Ảnh thả tim Facebook này bạn đã từng tải lên để duyệt cho "${fastFbConflict.charName}" rồi! Không thể dùng lại ảnh đó cho nhân vật khác, hãy chụp ảnh mới của "${fastTargetChar.name}" nhé.`);
+                    }
+                }
+
                 const { data: fbOcrRes } = await runTesseractOCR(fastFbDataUrl, (ratio) => {
                     setFastProgressUI(Math.round(35 + ratio * 25), "Đang quét ảnh Facebook...");
                 });
@@ -15713,6 +16088,14 @@
                     fastCmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
                 }
                 if (!fastCmtDataUrl) throw new Error("Không đọc được ảnh bình luận ở bước 3!");
+
+                const fastCmtExactHashes = await computeExactProofImageHashes(cmtFileInput?.files?.[0], fastCmtDataUrl);
+                if (!isOwnerUsername(currentUser.username)) {
+                    const fastCmtConflict = await findConflictUsedProofImage(fastCheckKey, fastTargetChar.id, fastCmtExactHashes);
+                    if (fastCmtConflict) {
+                        throw new Error(`Ảnh bình luận Facebook này bạn đã từng tải lên để duyệt cho "${fastCmtConflict.charName}" rồi! Không thể dùng lại ảnh đó cho nhân vật khác, hãy chụp ảnh mới của "${fastTargetChar.name}" nhé.`);
+                    }
+                }
 
                 const { data: cmtOcrRes } = await runTesseractOCR(fastCmtDataUrl, (ratio) => {
                     setFastProgressUI(Math.round(65 + ratio * 28), "Đang đối soát bình luận...");
@@ -15757,6 +16140,7 @@
                 await db.collection("unlocked").doc(unlDocId).set({
                     chars: { [fastTargetChar.id]: true }
                 }, { merge: true });
+                await saveUsedProofImageHashes(resolvedKey, fastTargetChar, [...fastFbExactHashes, ...fastCmtExactHashes]);
 
                 // Xóa timer đếm ngược nếu có trước đó
                 await db.collection("unlock_timers").doc(resolvedKey).set({
