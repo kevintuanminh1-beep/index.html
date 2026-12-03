@@ -16888,6 +16888,16 @@
             return hasActionRowTogether || (actionCount >= 2 && hasFbHeaderOrUi) || (actionCount >= 1 && compact.includes('palettesohoa') && hasFbHeaderOrUi);
         }
 
+        function foldOcrLookalikeChars(normStr) {
+            return String(normStr || '')
+                .replace(/vv/g, 'w')
+                .replace(/rn/g, 'm')
+                .replace(/cl/g, 'd')
+                .replace(/i/g, 'l')
+                .replace(/5/g, 's')
+                .replace(/8/g, 'b');
+        }
+
         const FB_COMMENT_BOX_PHRASES = [
             // Bản tiếng Việt (App Android/iOS, Web Desktop, Mobile Web, FB Lite)
             "binh luan duoi ten",
