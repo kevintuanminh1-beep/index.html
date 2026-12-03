@@ -8001,23 +8001,17 @@
 
             const handleActivitiesSnapshot = (snapshot) => {
                 const prevIds = knownOwnerActivityIds;
-                const cutoffMs = getTodaySixHourCutoffMs();
                 const fresh = [];
                 const seenKeys = new Set();
                 snapshot.forEach(doc => {
                     const act = { id: doc.id, ...doc.data() };
-                    const ts = getExactItemTimestampMs(act);
-                    if (ts >= cutoffMs) {
-                        fresh.push(act);
-                        seenKeys.add(doc.id);
-                        if (act.sourceReqId) seenKeys.add(`req:${act.sourceReqId}`);
-                        if (act.commentId) seenKeys.add(`cmt:${act.commentId}`);
-                    }
+                    fresh.push(act);
+                    seenKeys.add(doc.id);
+                    if (act.sourceReqId) seenKeys.add(`req:${act.sourceReqId}`);
+                    if (act.commentId) seenKeys.add(`cmt:${act.commentId}`);
                 });
                 (memberActivities || []).forEach(oldAct => {
                     if (!oldAct || !String(oldAct.id || '').startsWith('rec-')) return;
-                    const ts = getExactItemTimestampMs(oldAct);
-                    if (ts < cutoffMs) return;
                     if (seenKeys.has(oldAct.id)) return;
                     if (oldAct.sourceReqId && seenKeys.has(`req:${oldAct.sourceReqId}`)) return;
                     if (oldAct.commentId && seenKeys.has(`cmt:${oldAct.commentId}`)) return;
@@ -8120,12 +8114,12 @@
                 window.startCharactersRealtimeForOwner();
             }
 
-            // Lắng nghe hoạt động mới nhất cho Chủ Web (an toàn fallback nếu chưa tạo index)
-            db.collection("activities").orderBy("createdAt", "desc").limit(80).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
+            // Lắng nghe hoạt động liên tục (tăng dung lượng, không đóng khung ở 80)
+            db.collection("activities").orderBy("createdAt", "desc").limit(300).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
                 handleActivitiesSnapshot(snapshot);
             }, (err) => {
                 console.warn("Snapshot activities fallback:", err);
-                db.collection("activities").limit(60).onSnapshot(handleActivitiesSnapshot, () => {});
+                db.collection("activities").limit(200).onSnapshot(handleActivitiesSnapshot, () => {});
             });
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
@@ -10378,14 +10372,14 @@
 
         function trimLogsOnlyAtFirestoreByteCap(logs) {
             const arr = sortLogsNewestFirst(Array.isArray(logs) ? logs : []);
-            // Không giới hạn số lượng thông báo, chỉ giữ vừa dưới trần vật lý 1MB của Firestore để không bị lỗi lưu
-            while (arr.length > 50 && getUtf8ByteLength(JSON.stringify(arr)) > 750000) {
+            // GIỮ TOÀN BỘ THÔNG BÁO CHO ĐẾN KHI CHỦ WEB TỰ TAY BẤM XÓA
+            while (arr.length > 300 && getUtf8ByteLength(JSON.stringify(arr)) > 900000) {
                 arr.pop();
             }
             return arr;
         }
 
-        async function prependLogToUserNotifications(targetUsername, newLog, maxLimit = 100) {
+        async function prependLogToUserNotifications(targetUsername, newLog, maxLimit = 500) {
             if (!targetUsername || !newLog) return;
             const uKey = isOwnerUsername(targetUsername)
                 ? OWNER_USER.toLowerCase()
@@ -10398,7 +10392,7 @@
                 const exists = oldLogs.some(x => getNotifUniqueKey(x) === getNotifUniqueKey(newLog));
                 if (exists) return sortLogsNewestFirst(oldLogs);
                 const combined = sortLogsNewestFirst([newLog, ...oldLogs]);
-                return isOwnerTarget ? trimLogsOnlyAtFirestoreByteCap(combined) : combined.slice(0, maxLimit);
+                return isOwnerTarget ? trimLogsOnlyAtFirestoreByteCap(combined) : combined.slice(0, 500);
             };
 
             try {
@@ -11213,19 +11207,14 @@
         }
 
        function getTrackedActivitiesSinceBaseline() {
-            // Khóa cứng: CHỈ LẤY TỪ 01:00 SÁNG HÔM NAY ĐẾN HIỆN TẠI
-            const cutoffMs = getTodaySixHourCutoffMs();
             const seenIds = new Set();
             const result = [];
 
-            // Ép sắp xếp toán học: MỚI NHẤT VỪA XẢY RA LUÔN NẰM Ở ĐẦU TIÊN
+            // GIỮ NGUYÊN VẸN TOÀN BỘ THÔNG BÁO CHO TỚI KHI BẠN BẤM "XÓA LỊCH SỬ HOẠT ĐỘNG"
             const sorted = [...memberActivities].sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
 
             sorted.forEach(act => {
-                const ts = getExactItemTimestampMs(act);
-                // BỎ QUA TOÀN BỘ CÁC TIN CŨ HƠN 12 TIẾNG
-                if (ts < cutoffMs) return;
-                const uid = act.id || `${act.username}_${act.title}_${ts}`;
+                const uid = act.id || `${act.username}_${act.title}_${getExactItemTimestampMs(act)}`;
                 if (seenIds.has(uid)) return;
                 seenIds.add(uid);
                 result.push(act);
@@ -11526,8 +11515,8 @@
                     return;
                 }
 
-                // Hiển thị trước 25 hoạt động mới nhất để chống đơ máy
-                const displayLimit = window._activitiesDisplayLimit || 25;
+                // Hiển thị đầy đủ thông báo không bị giới hạn nhỏ giọt
+                const displayLimit = window._activitiesDisplayLimit || 100;
                 const visibleActivities = filteredList.slice(0, displayLimit);
 
                 visibleActivities.forEach(act => {
@@ -13614,14 +13603,28 @@
         function buildFastColorCardHtml(c, customImageBlockHtml = null) {
             const isUnlocked = window.hasCurrentUserUnlockedChar(c.id);
 
+            const isOwner = checkIsOwnerAccount();
+            const isAccessedViaSoloLink = Boolean(activeSoloFastCharId);
+
             let actionButtonHtml = '';
+            let noteHtml = '';
+
             if (isUnlocked) {
                 actionButtonHtml = `
                     <button onclick="openCharAiLinkAndSave('${c.id}', '${cmtEsc(c.aiStudioUrl)}')" class="jelly-btn w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 font-black text-xs py-3 px-4 rounded-xl text-white shadow-lg active:scale-95 transition animate-bounce">
                         🔓 ĐÃ MỞ KHÓA - Mở Link ${c.name} Ngay!
                     </button>
                 `;
+            } else if (!isOwner && !isAccessedViaSoloLink) {
+                // Khách xem từ web: Bắt buộc vào kênh Phác Thảo Người Thương trong Discord để lấy link riêng
+                actionButtonHtml = `
+                    <a href="https://discord.gg/N9UyumkewK" target="_blank" rel="noopener noreferrer" class="jelly-btn w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:brightness-110 text-white font-black text-xs py-3 px-4 rounded-2xl shadow-lg active:scale-95 transition text-center">
+                        <span>🚀 Vào Discord Lấy Link Mở Khóa ➔</span>
+                    </a>
+                `;
+                noteHtml = "📌 <b>Vào kênh Phác Thảo Người Thương trong Discord</b> của Palette để bấm link lấy character này nhé!";
             } else {
+                // Chủ web hoặc người mở bằng link riêng Discord
                 actionButtonHtml = `
                     <div class="w-full space-y-2">
                         <button onclick="openFastProofModal('${c.id}')" class="jelly-btn w-full bg-gradient-to-r from-fuchsia-500 via-pink-500 to-rose-500 hover:brightness-110 font-black text-xs py-3 px-4 rounded-xl text-white shadow-lg active:scale-95 transition">
@@ -13629,11 +13632,11 @@
                         </button>
                     </div>
                 `;
+                noteHtml = "✨ Duyệt ảnh Facebook thành công là mở khóa link NGAY LẬP TỨC không cần chờ!";
             }
 
             const inInstantWindow = isFastCharInInstantWindow(c);
             const opensImmediately = isFastCharOpensImmediately(c);
-            const noteHtml = "✨ Duyệt ảnh Facebook thành công là mở khóa link NGAY LẬP TỨC không cần chờ!";
 
             const imageBlockHtml = customImageBlockHtml || buildFastImageStackHtml([c], 0);
             const ownerCopyLinkBtnHtml = checkIsOwnerAccount() ? `
@@ -13725,22 +13728,7 @@
                 return;
             }
 
-            // Người thường KHÔNG đi qua link Discord riêng -> ẩn char, chỉ hiện thông báo mời vào Discord lấy link
-            if (!isOwner && !activeSoloFastCharId) {
-                container.innerHTML = `
-                    <div class="text-center py-10 bg-gradient-to-br from-fuchsia-500/15 via-purple-500/15 to-sky-500/15 border-2 border-pink-300/45 rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-xl">
-                        <div class="text-3xl">✨</div>
-                        <h3 class="text-lg font-black pastel-fast-wave">Đang Có Nhân Vật Mới Nhất Đang Mở!</h3>
-                        <p class="text-xs text-sky-100/90 leading-relaxed">
-                            Hiện tại nhân vật mới nhất chỉ mở khóa thông qua đường link riêng trong Server Discord của Palette. Hãy tham gia Discord để lấy link truy cập nhé!
-                        </p>
-                        <a href="https://discord.gg/N9UyumkewK" target="_blank" rel="noopener noreferrer" class="jelly-btn w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:brightness-110 text-white font-black text-xs py-3 px-4 rounded-2xl shadow-lg active:scale-95 transition">
-                            <span>🚀 Join Discord Để Lấy Link Ngay ➔</span>
-                        </a>
-                    </div>
-                `;
-                return;
-            }
+            // Đã chuyển nút Discord và ghi chú kênh Phác Thảo Người Thương trực tiếp vào khung nhân vật
 
             const newestId = fastChars[0].id;
             if (lastTopFastCharId !== newestId) {
