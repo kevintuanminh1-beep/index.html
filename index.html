@@ -2052,11 +2052,12 @@
                         <button type="button" id="normalCopyConfessBtn" onclick="copyNormalConfessOnly()" class="w-full bg-gradient-to-r from-amber-400 to-pink-500 hover:brightness-110 text-black font-black py-2 px-3 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow">
                             <span>📋 Copy câu tỏ tình</span>
                         </button>
-                        <button type="button" id="normalJumpToFbBtn" onclick="openNormalCharFbPost()" class="hidden w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-white font-extrabold py-2 px-3 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow">
+                        <button type="button" id="normalJumpToFbBtn" onclick="openNormalCharFbPost()" class="hidden w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-white font-extrabold py-2 px-3 rounded-xl text-xs active:scale-95 transition flex flex-col items-center justify-center gap-0.5 shadow">
                             <span>🚀 Nhảy sang cmt bài viết Facebook ➔</span>
+                            <span class="text-[9.5px] font-bold text-amber-200">(Bắt buộc phải cmt thông qua nút này, nếu không AI sẽ từ chối duyệt)</span>
                         </button>
                         <p id="normalCopySuccessMsg" class="hidden text-[10.5px] text-emerald-300 font-bold text-center leading-snug">
-                            ✓ Đã copy! Bấm nút xanh bên trên để nhảy qua bài Facebook dán cmt, rồi chụp ảnh nộp ở Bước 3 nhé.
+                            ✓ Đã copy! Bắt buộc bấm nút xanh bên trên để nhảy qua bài Facebook dán cmt rồi chụp đầy đủ màn hình (đừng cắt ảnh) nộp ở Bước 3 nhé.
                         </p>
                     </div>
                 </div>
@@ -2188,11 +2189,12 @@
                         <button type="button" id="fastCopyConfessBtn" onclick="copyFastConfessOnly()" class="w-full bg-gradient-to-r from-amber-400 to-pink-500 hover:brightness-110 text-black font-black py-2 px-3 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow">
                             <span>📋 Copy câu tỏ tình</span>
                         </button>
-                        <button type="button" id="fastJumpToFbBtn" onclick="openFastCharFbPost()" class="hidden w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-white font-extrabold py-2 px-3 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow">
+                        <button type="button" id="fastJumpToFbBtn" onclick="openFastCharFbPost()" class="hidden w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-white font-extrabold py-2 px-3 rounded-xl text-xs active:scale-95 transition flex flex-col items-center justify-center gap-0.5 shadow">
                             <span>🚀 Nhảy sang cmt bài viết Facebook ➔</span>
+                            <span class="text-[9.5px] font-bold text-amber-200">(Bắt buộc phải cmt thông qua nút này, nếu không AI sẽ từ chối duyệt)</span>
                         </button>
                         <p id="fastCopySuccessMsg" class="hidden text-[10.5px] text-emerald-300 font-bold text-center leading-snug">
-                            ✓ Đã copy! Bấm nút xanh bên trên để nhảy qua bài Facebook dán cmt, rồi chụp ảnh nộp ở Bước 3 nhé.
+                            ✓ Đã copy! Bắt buộc bấm nút xanh bên trên để nhảy qua bài Facebook dán cmt rồi chụp đầy đủ màn hình (đừng cắt ảnh) nộp ở Bước 3 nhé.
                         </p>
                     </div>
                 </div>
@@ -3754,19 +3756,10 @@
                         if (typeof activeOcrErrorCb === 'function') activeOcrErrorCb(err);
                     }
                 };
-                try {
-                    // Nếu gói 'vie' (15MB) tải quá 14s do mạng yếu -> chuyển ngay sang 'eng' (1.9MB) siêu nhanh
-                    const worker = await Promise.race([
-                        Tesseract.createWorker('vie', 1, opts),
-                        new Promise((_, rej) => setTimeout(() => rej(new Error('VIE_TIMEOUT')), 14000))
-                    ]);
-                    sharedOcrWorker = worker;
-                    return worker;
-                } catch (_) {
-                    const fallbackWorker = await Tesseract.createWorker('eng', 1, opts);
-                    sharedOcrWorker = fallbackWorker;
-                    return fallbackWorker;
-                }
+                // Dùng thẳng gói 'eng' (1.9MB) tải & quét nhanh gấp 5-8 lần (bộ lọc chuẩn hóa đã bỏ dấu tiếng Việt nên khớp 100%)
+                const worker = await Tesseract.createWorker('eng', 1, opts);
+                sharedOcrWorker = worker;
+                return worker;
             })();
 
             try {
@@ -5573,7 +5566,7 @@
                         if (luma > maxLuma) maxLuma = luma;
                     }
                 }
-                return hasOpaque && (maxLuma - minLuma) >= 6 && minLuma < 246;
+                return hasOpaque && (maxLuma - minLuma) >= 3 && minLuma < 252;
             } catch (_) {
                 return true;
             } finally {
@@ -5592,8 +5585,8 @@
 
             let width = rawW;
             let height = rawH;
-            if (maxDim >= 1500) {
-                const scale = Math.min(1, 860 / rawW, maxDim / rawH);
+            if (maxDim >= 1200) {
+                const scale = Math.min(1, 720 / rawW, maxDim / rawH);
                 width = Math.max(1, Math.round(rawW * scale));
                 height = Math.max(1, Math.round(rawH * scale));
             } else if (width > maxDim || height > maxDim) {
@@ -5723,27 +5716,27 @@
 
             const isHeic = await isHeicBlob(file);
             if (!isHeic) {
-                const nativeResult = await decodeBlobNativelyToJpeg(file, 1750, 0.86);
+                const nativeResult = await decodeBlobNativelyToJpeg(file, 1200, 0.80);
                 if (nativeResult) return nativeResult;
             }
 
             try {
                 const jpgBlob = await convertHeicBlobToJpeg(file);
                 if (jpgBlob) {
-                    const heicResult = await decodeBlobNativelyToJpeg(jpgBlob, 1750, 0.86);
+                    const heicResult = await decodeBlobNativelyToJpeg(jpgBlob, 1200, 0.80);
                     if (heicResult) return heicResult;
                 }
             } catch (_) {}
 
             if (isHeic) {
-                const nativeFallback = await decodeBlobNativelyToJpeg(file, 1750, 0.86);
+                const nativeFallback = await decodeBlobNativelyToJpeg(file, 1200, 0.80);
                 if (nativeFallback) return nativeFallback;
             }
 
             return "";
         }
 
-        function enhanceDiscordStripForOCR(dataUrl, yStartRatio = 0, yEndRatio = 1, maxOutWidth = 1100) {
+        function enhanceDiscordStripForOCR(dataUrl, yStartRatio = 0, yEndRatio = 1, maxOutWidth = 950) {
             return new Promise(resolve => {
                 if (!dataUrl) return resolve("");
                 const img = new Image();
@@ -5753,14 +5746,14 @@
                         if (img.decode) await img.decode().catch(() => {});
                         const w = img.naturalWidth || img.width;
                         const h = img.naturalHeight || img.height;
-                        if (!w || !h) return resolve("");
+                        if (!w || !h) return resolve(dataUrl);
                         const startY = Math.max(0, Math.round(h * yStartRatio));
                         const endY = Math.min(h, Math.round(h * yEndRatio));
                         const cropH = Math.max(1, endY - startY);
-                        let scale = Math.min(1.5, Math.max(1.0, maxOutWidth / w));
+                        let scale = Math.min(1.35, Math.max(1.0, maxOutWidth / w));
                         let outW = Math.max(1, Math.round(w * scale));
                         let outH = Math.max(1, Math.round(cropH * scale));
-                        const maxPixels = 1800000;
+                        const maxPixels = 1100000;
                         if (outW * outH > maxPixels) {
                             const shrink = Math.sqrt(maxPixels / (outW * outH));
                             outW = Math.max(1, Math.round(outW * shrink));
@@ -5772,43 +5765,48 @@
                         ctx.fillStyle = "#ffffff";
                         ctx.fillRect(0, 0, outW, outH);
                         ctx.drawImage(img, 0, startY, w, cropH, 0, 0, outW, outH);
+                        if (!verifyDrawnCanvasHasContent(ctx, outW, outH)) {
+                            return resolve(dataUrl);
+                        }
                         const imgData = ctx.getImageData(0, 0, outW, outH);
                         const d = imgData.data;
 
-                        let sum = 0;
-                        let count = 0;
-                        const rowStart = Math.floor(outH * 0.15);
-                        const rowEnd = Math.ceil(outH * 0.72);
-                        for (let y = rowStart; y < rowEnd; y += 4) {
-                            for (let x = Math.floor(outW * 0.2); x < Math.ceil(outW * 0.8); x += 8) {
+                        let darkPx = 0;
+                        let lightPx = 0;
+                        for (let y = 0; y < outH; y += 5) {
+                            for (let x = Math.floor(outW * 0.08); x < Math.ceil(outW * 0.92); x += 8) {
                                 const idx = (y * outW + x) * 4;
-                                sum += 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
-                                count++;
+                                const lum = 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+                                if (lum < 85) darkPx++;
+                                else if (lum > 185) lightPx++;
                             }
                         }
-                        const isDarkMode = (sum / Math.max(1, count)) < 128;
+                        const isDarkMode = darkPx > lightPx && darkPx > 120;
 
                         for (let i = 0; i < d.length; i += 4) {
                             let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
                             if (isDarkMode) {
+                                // Đảo nền tối -> nền trắng chữ đen dịu, không cắt xén làm mất chữ xanh/xám
                                 gray = 255 - gray;
-                                gray = Math.max(0, Math.min(255, Math.round((gray - 60) * 1.65)));
+                                gray = gray < 165 ? Math.max(0, Math.round(gray * 0.85)) : Math.min(255, Math.round(gray + 18));
                             } else {
-                                gray = Math.max(0, Math.min(255, Math.round((gray - 70) * 1.55)));
+                                // Nền sáng: giữ nguyên chữ xanh #Tag / xám nhạt, tuyệt đối không làm trắng ảnh
+                                gray = gray < 205 ? Math.max(0, Math.round(gray * 0.92)) : Math.min(255, Math.round(gray + 10));
                             }
                             d[i] = d[i + 1] = d[i + 2] = gray;
                             d[i + 3] = 255;
                         }
                         ctx.putImageData(imgData, 0, 0);
-                        resolve(canvas.toDataURL('image/png'));
+                        const outUrl = canvas.toDataURL('image/jpeg', 0.90);
+                        resolve((outUrl && outUrl.length > 500) ? outUrl : dataUrl);
                     } catch (_) {
-                        resolve("");
+                        resolve(dataUrl);
                     } finally {
                         canvas.width = 0;
                         canvas.height = 0;
                     }
                 };
-                img.onerror = () => resolve("");
+                img.onerror = () => resolve(dataUrl);
                 img.src = dataUrl;
             });
         }
@@ -7156,30 +7154,26 @@
             window.applyRecentStatusOverrideToChar = function(c) { return c; };
             window.saveRecentCharStatusOverride = function() {};
 
-            // 1. Tải nhân vật trực tiếp từ máy chủ - KHÓA CỨNG ĐÚNG TRẠNG THÁI CHỦ WEB LƯU
-            db.collection("characters").onSnapshot((snapshot) => {
+            // 1. Tải nhân vật: Chủ Web dùng realtime, khách dùng cache 5 phút + đọc 1 lần .get() (giảm ~85% reads)
+            const applyCharactersSnapshotData = (snapshot) => {
                 const nextCharacters = [];
                 snapshot.forEach(doc => {
                     const data = { id: doc.id, ...doc.data() };
-                    if (!data.status) {
-                        data.status = 'locked';
-                    }
+                    if (!data.status) data.status = 'locked';
                     nextCharacters.push(data);
                 });
-
                 characters = nextCharacters;
-                if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+                if (!snapshot.metadata?.fromCache && !snapshot.metadata?.hasPendingWrites) {
                     charactersSyncedFromServer = true;
                     window.saveCharactersCacheSafely(characters);
+                    try { localStorage.setItem('palette_chars_cache_ts', String(Date.now())); } catch (_) {}
                 }
                 if (activeChar) {
                     const updatedActive = characters.find(c => c.id === activeChar.id);
                     if (updatedActive) {
                         activeChar = updatedActive;
                         const badge24h = document.getElementById('detailChar24hBadge');
-                        if (badge24h) {
-                            badge24h.classList.toggle('hidden', !isFastCharInInstantWindow(activeChar));
-                        }
+                        if (badge24h) badge24h.classList.toggle('hidden', !isFastCharInInstantWindow(activeChar));
                         updateAIStudioButton();
                     }
                 }
@@ -7189,7 +7183,9 @@
                 updateFastColorSubtitle();
                 updateGuide24hText();
                 tryHandlePendingFastLink();
-            }, (error) => {
+            };
+
+            const handleCharactersLoadError = (error) => {
                 if (error && (error.code === 'resource-exhausted' || String(error).includes('Quota exceeded'))) {
                     handleQuotaExceededError();
                 } else if (checkIsOwnerAccount()) {
@@ -7204,91 +7200,72 @@
                         renderAdminExistingChars();
                     } catch (_) {}
                 }
-            });
+            };
 
-            window.hasLikesSynced = false;
-            window.hasLikesServerSynced = false;
-            window._serverLikesMap = {};
-            db.collection("likes").onSnapshot((snapshot) => {
-                const nextLikes = {};
-                const serverLikes = {};
-                snapshot.forEach(doc => {
-                    const arr = Array.isArray(doc.data().users) ? [...doc.data().users] : [];
-                    nextLikes[doc.id] = arr;
-                    serverLikes[doc.id] = [...arr];
-                });
-                if (!snapshot.metadata.fromCache) {
-                    window._serverLikesMap = serverLikes;
+            window.startCharactersRealtimeForOwner = () => {
+                if (window._ownerCharsUnsub) return;
+                window._ownerCharsUnsub = db.collection("characters").onSnapshot(applyCharactersSnapshotData, handleCharactersLoadError);
+            };
+
+            if (checkIsOwnerAccount()) {
+                window.startCharactersRealtimeForOwner();
+            } else {
+                const charsCacheTs = Number(localStorage.getItem('palette_chars_cache_ts')) || 0;
+                const hasValidCache = Array.isArray(characters) && characters.length > 0 && (Date.now() - charsCacheTs < 5 * 60 * 1000);
+                if (hasValidCache && !pendingFastLinkCharId) {
+                    charactersSyncedFromServer = true;
+                    updateFastColorSubtitle();
+                    updateGuide24hText();
+                } else if (hasValidCache && pendingFastLinkCharId) {
+                    charactersSyncedFromServer = true;
+                    db.collection("characters").doc(pendingFastLinkCharId).get().then(doc => {
+                        if (doc.exists) {
+                            const updated = { id: doc.id, ...doc.data(), status: doc.data().status || 'locked' };
+                            const idx = characters.findIndex(c => c.id === doc.id);
+                            if (idx !== -1) characters[idx] = updated;
+                            else characters.push(updated);
+                            window.saveCharactersCacheSafely(characters);
+                        }
+                        tryHandlePendingFastLink();
+                    }).catch(() => tryHandlePendingFastLink());
+                } else {
+                    db.collection("characters").get().then(applyCharactersSnapshotData).catch(handleCharactersLoadError);
                 }
+            }
 
-                // Giữ lại các tim đã khóa cứng cho những char user đang mở khóa để không bao giờ bị mất
-                if (currentUser?.username) {
-                    const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
-                    const canonical = getCurrentUserUnlockedDocId() || currentUser.username;
-                    const hardHearts = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
-                    const unlockedLocal = userUnlockedState[currentUser.username] || {};
-                    Object.keys({ ...hardHearts, ...unlockedLocal }).forEach(cid => {
-                        if (hardHearts[cid] === true || unlockedLocal[cid] === true) {
-                            if (!nextLikes[cid]) nextLikes[cid] = [];
-                            const exists = nextLikes[cid].some(u => {
+            window.hasLikesSynced = true;
+            window.hasLikesServerSynced = true;
+            window._serverLikesMap = {};
+            window._fetchedLikeCharIds = new Set();
+            window.loadLikesForSingleChar = async (charId) => {
+                if (!charId || window._fetchedLikeCharIds.has(charId)) return;
+                window._fetchedLikeCharIds.add(charId);
+                try {
+                    const doc = await db.collection("likes").doc(charId).get();
+                    const arr = (doc.exists && Array.isArray(doc.data()?.users)) ? [...doc.data().users] : [];
+                    window._serverLikesMap[charId] = [...arr];
+                    if (currentUser?.username) {
+                        const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+                        const canonical = getCurrentUserUnlockedDocId() || currentUser.username;
+                        const hardHearts = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
+                        const unlockedLocal = userUnlockedState[currentUser.username] || {};
+                        if (hardHearts[charId] === true || unlockedLocal[charId] === true) {
+                            const exists = arr.some(u => {
                                 const low = String(u || '').toLowerCase();
                                 return low === uKey || low === currentUser.username.toLowerCase() || low === canonical.toLowerCase();
                             });
-                            if (!exists) nextLikes[cid].push(canonical);
+                            if (!exists) arr.push(canonical);
                         }
-                    });
-                }
-
-                charLikesData = nextLikes;
-                if (!snapshot.metadata.fromCache || snapshot.docs.length > 0) {
-                    window.hasLikesSynced = true;
-                }
-                if (!snapshot.metadata.fromCache) {
-                    window.hasLikesServerSynced = true;
-                    if (currentUser?.username) {
-                        applyMergedUnlockedForUser();
-                        checkAndLockExpiredUnheartedLinks(currentUser.username);
-                        autoHealUserUnlockedOnLogin(currentUser.username);
                     }
-                    if (checkIsOwnerAccount()) {
-                        ownerSyncAllUnlockedHeartsOnce();
-                    }
-                }
-                updateHeartUI();
-            }, (error) => {
-                if (error && error.code === 'resource-exhausted') handleQuotaExceededError();
-            });
+                    charLikesData[charId] = arr;
+                    if (activeChar && activeChar.id === charId) updateHeartUI();
+                } catch (_) {}
+            };
 
             window._menuIconsDocUpdatedAt = 0;
-            db.collection("settings").doc("menu_icons").onSnapshot((doc) => {
-                if (doc.exists && doc.data()?.customMenuIcons) {
-                    window._menuIconsDocUpdatedAt = Number(doc.data().updatedAt) || Date.now();
-                    customMenuIcons = { ...customMenuIcons, ...doc.data().customMenuIcons };
-                    try { localStorage.setItem('palette_custom_menu_icons', JSON.stringify(customMenuIcons)); } catch (_) {}
-                    applyCustomMenuIcons();
-                }
-            }, () => {});
-
-            db.collection("settings").doc("ntfy_config").onSnapshot((doc) => {
-                if (doc.exists && typeof doc.data()?.ownerNtfyTopic === 'string' && doc.data().ownerNtfyTopic.trim()) {
-                    ownerNtfyTopic = doc.data().ownerNtfyTopic.trim();
-                    localStorage.setItem('palette_owner_ntfy_topic', ownerNtfyTopic);
-                }
-            }, () => {});
-
-            db.collection("settings").doc("cuoc_mau").onSnapshot((doc) => {
-                if (doc.exists && Array.isArray(doc.data()?.cuocMauFaces) && doc.data().cuocMauFaces.length === 4) {
-                    cuocMauFaces = doc.data().cuocMauFaces;
-                    try { localStorage.setItem('palette_cuoc_mau_faces', JSON.stringify(cuocMauFaces)); } catch (_) {}
-                    if (!document.getElementById('cuocMauModal')?.classList.contains('hidden') && !isViaRolling) {
-                        renderViaBettingMat();
-                        renderViaDiceTray();
-                    }
-                }
-            }, () => {});
-
             window.freeOpenNormalLinks = localStorage.getItem('palette_free_open_normal_links') === 'true';
-            // KÊNH LẮNG NGHE PHÒNG NGHỈ SẮC MÀU SIÊU TỐC (CHẶN NGAY CẢ KHI USER CHƯA ĐĂNG XUẤT)
+
+            // Chỉ giữ 1 kênh realtime duy nhất cho maintenance (1 doc) để khóa/mở web tức thì
             db.collection("settings").doc("maintenance").onSnapshot((doc) => {
                 if (!doc.exists) return;
                 const val = Boolean(doc.data()?.maintenanceMode);
@@ -7297,32 +7274,8 @@
                 updateMaintenanceUI();
             }, () => {});
 
-            db.collection("settings").doc("free_open_config").onSnapshot((doc) => {
-                if (!doc.exists) return;
-                const val = Boolean(doc.data()?.freeOpenNormalLinks);
-                window.freeOpenNormalLinks = val;
-                try { localStorage.setItem('palette_free_open_normal_links', String(val)); } catch (_) {}
-                updateFreeOpenToggleUI();
-                updateAIStudioButton();
-            }, () => {});
-
-            db.collection("settings").doc("proof_samples").onSnapshot((doc) => {
-                if (doc.exists && doc.data()?.samples) {
-                    const s = doc.data().samples;
-                    proofSamples = {
-                        normalFb: Array.isArray(s.normalFb) ? s.normalFb : [],
-                        normalDcGaoCoi: Array.isArray(s.normalDcGaoCoi) ? s.normalDcGaoCoi : [],
-                        normalDcTanThu: Array.isArray(s.normalDcTanThu) ? s.normalDcTanThu : [],
-                        fastFb: Array.isArray(s.fastFb) ? s.fastFb : []
-                    };
-                    try { localStorage.setItem('palette_proof_samples', JSON.stringify(proofSamples)); } catch (_) {}
-                    renderProofSampleBoxes();
-                    renderAdminProofSamplesPanel();
-                }
-            }, () => {});
-            db.collection("settings").doc("main").onSnapshot((doc) => {
-                if (!doc.exists) return;
-                const data = doc.data() || {};
+            const applyMainSettingsData = (data) => {
+                if (!data) return;
                 if (typeof data.maintenanceMode === 'boolean') {
                     window.maintenanceMode = data.maintenanceMode;
                     try { localStorage.setItem('palette_maintenance', String(data.maintenanceMode)); } catch (_) {}
@@ -7334,11 +7287,14 @@
                     updateFreeOpenToggleUI();
                     updateAIStudioButton();
                 }
-                if (data.availableCategories) availableCategories = data.availableCategories;
+                if (data.availableCategories) {
+                    availableCategories = data.availableCategories;
+                    try { localStorage.setItem('palette_cached_categories', JSON.stringify(availableCategories)); } catch (_) {}
+                }
                 if (data.customMenuIcons && !window._menuIconsDocUpdatedAt) {
                     customMenuIcons = { ...customMenuIcons, ...data.customMenuIcons };
                 }
-                if (typeof data.ownerNtfyTopic === 'string') {
+                if (typeof data.ownerNtfyTopic === 'string' && checkIsOwnerAccount()) {
                     ownerNtfyTopic = data.ownerNtfyTopic;
                     localStorage.setItem('palette_owner_ntfy_topic', ownerNtfyTopic);
                 }
@@ -7351,6 +7307,7 @@
                     }
                 }
                 if (data.bgMusic) {
+                    try { localStorage.setItem('palette_cached_bgmusic', JSON.stringify(data.bgMusic)); } catch (_) {}
                     const nextMusicHash = JSON.stringify(data.bgMusic.playlist || data.bgMusic.musicUrl || data.bgMusic.youtubeUrl || "");
                     if (window._lastBgMusicHash !== nextMusicHash) {
                         window._lastBgMusicHash = nextMusicHash;
@@ -7381,21 +7338,84 @@
                     if (audioInp && !audioInp.matches(':focus')) {
                         audioInp.value = (sailorCardsConfig.audioUrl || "").startsWith('data:') ? "" : (sailorCardsConfig.audioUrl || "");
                     }
-                    if (!document.getElementById('sailorCardModal')?.classList.contains('hidden') && !isSailorCardFlipping) {
-                        renderSailorCardsGrid();
-                    }
-                    if (!document.getElementById('xiDachModal')?.classList.contains('hidden') && !xdIsResolving) {
-                        updateXiDachUI(false);
-                    }
-                    if (!document.getElementById('sailorAdminModal')?.classList.contains('hidden')) {
-                        renderSailorAdminList();
-                    }
+                    if (!document.getElementById('sailorCardModal')?.classList.contains('hidden') && !isSailorCardFlipping) renderSailorCardsGrid();
+                    if (!document.getElementById('xiDachModal')?.classList.contains('hidden') && !xdIsResolving) updateXiDachUI(false);
+                    if (!document.getElementById('sailorAdminModal')?.classList.contains('hidden')) renderSailorAdminList();
                 }
                 applyCustomMenuIcons();
                 renderCategoryTags();
-            }, (error) => {
-                if (error && error.code === 'resource-exhausted') handleQuotaExceededError();
-            });
+            };
+
+            const settingsCacheTs = Number(localStorage.getItem('palette_settings_cache_ts')) || 0;
+            const isSettingsFresh = !checkIsOwnerAccount() && (Date.now() - settingsCacheTs < 10 * 60 * 1000);
+
+            if (isSettingsFresh) {
+                const cachedCats = safeParseLocalJson('palette_cached_categories', null);
+                if (Array.isArray(cachedCats) && cachedCats.length) availableCategories = cachedCats;
+                const cachedMusic = safeParseLocalJson('palette_cached_bgmusic', null);
+                if (cachedMusic) loadSavedBackgroundMusic(cachedMusic);
+                applyCustomMenuIcons();
+                renderCategoryTags();
+            } else {
+                const fetchSettingDoc = (docName, cb) => checkIsOwnerAccount()
+                    ? db.collection("settings").doc(docName).onSnapshot(cb, () => {})
+                    : db.collection("settings").doc(docName).get().then(cb).catch(() => {});
+
+                fetchSettingDoc("menu_icons", (doc) => {
+                    if (doc.exists && doc.data()?.customMenuIcons) {
+                        window._menuIconsDocUpdatedAt = Number(doc.data().updatedAt) || Date.now();
+                        customMenuIcons = { ...customMenuIcons, ...doc.data().customMenuIcons };
+                        try { localStorage.setItem('palette_custom_menu_icons', JSON.stringify(customMenuIcons)); } catch (_) {}
+                        applyCustomMenuIcons();
+                    }
+                });
+                if (checkIsOwnerAccount()) {
+                    fetchSettingDoc("ntfy_config", (doc) => {
+                        if (doc.exists && typeof doc.data()?.ownerNtfyTopic === 'string' && doc.data().ownerNtfyTopic.trim()) {
+                            ownerNtfyTopic = doc.data().ownerNtfyTopic.trim();
+                            localStorage.setItem('palette_owner_ntfy_topic', ownerNtfyTopic);
+                        }
+                    });
+                }
+                fetchSettingDoc("cuoc_mau", (doc) => {
+                    if (doc.exists && Array.isArray(doc.data()?.cuocMauFaces) && doc.data().cuocMauFaces.length === 4) {
+                        cuocMauFaces = doc.data().cuocMauFaces;
+                        try { localStorage.setItem('palette_cuoc_mau_faces', JSON.stringify(cuocMauFaces)); } catch (_) {}
+                        if (!document.getElementById('cuocMauModal')?.classList.contains('hidden') && !isViaRolling) {
+                            renderViaBettingMat();
+                            renderViaDiceTray();
+                        }
+                    }
+                });
+                fetchSettingDoc("free_open_config", (doc) => {
+                    if (!doc.exists) return;
+                    const val = Boolean(doc.data()?.freeOpenNormalLinks);
+                    window.freeOpenNormalLinks = val;
+                    try { localStorage.setItem('palette_free_open_normal_links', String(val)); } catch (_) {}
+                    updateFreeOpenToggleUI();
+                    updateAIStudioButton();
+                });
+                fetchSettingDoc("proof_samples", (doc) => {
+                    if (doc.exists && doc.data()?.samples) {
+                        const s = doc.data().samples;
+                        proofSamples = {
+                            normalFb: Array.isArray(s.normalFb) ? s.normalFb : [],
+                            normalDcGaoCoi: Array.isArray(s.normalDcGaoCoi) ? s.normalDcGaoCoi : [],
+                            normalDcTanThu: Array.isArray(s.normalDcTanThu) ? s.normalDcTanThu : [],
+                            fastFb: Array.isArray(s.fastFb) ? s.fastFb : []
+                        };
+                        try { localStorage.setItem('palette_proof_samples', JSON.stringify(proofSamples)); } catch (_) {}
+                        renderProofSampleBoxes();
+                        renderAdminProofSamplesPanel();
+                    }
+                });
+                fetchSettingDoc("main", (doc) => {
+                    if (doc.exists) {
+                        applyMainSettingsData(doc.data());
+                        try { localStorage.setItem('palette_settings_cache_ts', String(Date.now())); } catch (_) {}
+                    }
+                });
+            }
         }
 
         // Đã được chuẩn hóa thống nhất ở phần trên
@@ -7941,32 +7961,33 @@
                 }
             };
 
-            // Chỉ lắng nghe các hoạt động từ 1h sáng hôm nay đến hiện tại trên Server (nhanh tức thì, không tải tin cũ)
+            if (typeof window.startCharactersRealtimeForOwner === 'function') {
+                window.startCharactersRealtimeForOwner();
+            }
+
+            // Chỉ lắng nghe tối đa 80 hoạt động mới nhất từ 1h sáng hôm nay để tiết kiệm quota
             const actCutoff1Am = getTodaySixHourCutoffMs();
-            db.collection("activities").where("createdAt", ">=", actCutoff1Am).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
+            db.collection("activities").where("createdAt", ">=", actCutoff1Am).orderBy("createdAt", "desc").limit(80).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
                 handleActivitiesSnapshot(snapshot);
-            }, (err) => {
-                console.warn("Lỗi listener activities 12h:", err);
-                db.collection("activities").orderBy("createdAt", "desc").limit(250).onSnapshot(handleActivitiesSnapshot, () => {
-                    db.collection("activities").limit(250).onSnapshot(handleActivitiesSnapshot);
-                });
+            }, () => {
+                db.collection("activities").orderBy("createdAt", "desc").limit(80).onSnapshot(handleActivitiesSnapshot, () => {});
             });
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
 
-            let isFirstUsersSnap = true;
-            db.collection("users").onSnapshot((snapshot) => {
+            // Chỉ nghe thành viên ĐĂNG KÝ MỚI trong ngày (không đọc lại toàn bộ nghìn thành viên cũ mỗi lần mở web)
+            let isFirstNewUsersSnap = true;
+            db.collection("users").where("createdAt", ">=", actCutoff1Am).onSnapshot((snapshot) => {
                 const newlyJoined = [];
                 snapshot.docChanges().forEach(change => {
                     const uData = change.doc.data() || {};
                     const prevExist = Boolean(registeredUsers[change.doc.id]);
                     registeredUsers[change.doc.id] = uData;
-                    if (!isFirstUsersSnap && change.type === 'added' && !prevExist && uData.username && !isOwnerUsername(uData.username)) {
+                    if (!isFirstNewUsersSnap && change.type === 'added' && !prevExist && uData.username && !isOwnerUsername(uData.username)) {
                         newlyJoined.push(uData);
                     }
                 });
-                snapshot.forEach(doc => { registeredUsers[doc.id] = doc.data(); });
-                isFirstUsersSnap = false;
+                isFirstNewUsersSnap = false;
                 updateRegisteredUsersCountUI();
                 if (isUsersModalOpen()) renderUsersModalContent();
 
@@ -7984,71 +8005,56 @@
                         }, 200);
                     });
                 }
-            }, () => {
-                db.collection("users").get({ source: 'server' }).then(snap => {
-                    snap.forEach(doc => { registeredUsers[doc.id] = doc.data(); });
+            }, () => {});
+
+            // Chỉ tải toàn bộ users/pencils/unlocked/unlock_timers KHI Chủ Web bấm vào mục Thành Viên (tối đa 3 phút/lần)
+            window._ownerAdminLoadedAt = 0;
+            window.loadOwnerAdminCollectionsOnce = async (force = false) => {
+                if (!checkIsOwnerAccount()) return;
+                if (!force && (Date.now() - window._ownerAdminLoadedAt < 3 * 60 * 1000)) return;
+                window._ownerAdminLoadedAt = Date.now();
+                try {
+                    const [uSnap, pSnap, unlSnap, tmSnap] = await Promise.all([
+                        db.collection("users").get(),
+                        db.collection("pencils").get(),
+                        db.collection("unlocked").get(),
+                        db.collection("unlock_timers").get()
+                    ]);
+                    uSnap.forEach(doc => { registeredUsers[doc.id] = doc.data(); });
+                    pSnap.forEach(doc => { userPencilsData[doc.id.toLowerCase()] = doc.data() || { count: 0 }; });
+
+                    const groupedByLower = {};
+                    const rawDocsByLower = {};
+                    unlSnap.forEach(doc => {
+                        const low = doc.id.toLowerCase();
+                        const chars = doc.data()?.chars || {};
+                        if (!groupedByLower[low]) groupedByLower[low] = {};
+                        if (!rawDocsByLower[low]) rawDocsByLower[low] = [];
+                        rawDocsByLower[low].push(doc.id);
+                        Object.keys(chars).forEach(cid => { if (chars[cid] === true) groupedByLower[low][cid] = true; });
+                    });
+                    Object.keys(groupedByLower).forEach(low => {
+                        const mergedMap = { ...groupedByLower[low] };
+                        const savedMap = userPencilsData[low]?.savedLinks || {};
+                        Object.keys(savedMap).forEach(cid => { if (savedMap[cid] === true) mergedMap[cid] = true; });
+                        userUnlockedState[low] = mergedMap;
+                        const display = registeredUsers[low]?.username;
+                        if (display) userUnlockedState[display] = mergedMap;
+                        (rawDocsByLower[low] || []).forEach(id => { userUnlockedState[id] = mergedMap; });
+                    });
+
+                    allMembersUnlockTimers = {};
+                    tmSnap.forEach(doc => { allMembersUnlockTimers[doc.id] = doc.data() || {}; });
+
                     updateRegisteredUsersCountUI();
+                    updatePencilUI();
                     if (isUsersModalOpen()) renderUsersModalContent();
-                }).catch(() => {});
-            });
-
-            // Đồng bộ realtime số Bút Chì Màu của tất cả thành viên cho Chủ Web
-            db.collection("pencils").onSnapshot((snapshot) => {
-                snapshot.forEach(doc => {
-                    userPencilsData[doc.id.toLowerCase()] = doc.data() || { count: 0 };
-                });
-                updatePencilUI();
-                if (isUsersModalOpen()) renderUsersModalContent();
-            }, (error) => {
-                if (error && error.code === 'resource-exhausted') handleQuotaExceededError();
-            });
-
-            // Đồng bộ realtime danh sách nhân vật đã mở khóa của tất cả thành viên cho Chủ Web (gộp chuẩn, không ghi đè mất savedLinks)
-            db.collection("unlocked").onSnapshot((snapshot) => {
-                const groupedByLower = {};
-                const rawDocsByLower = {};
-                snapshot.forEach(doc => {
-                    const low = doc.id.toLowerCase();
-                    const chars = doc.data()?.chars || {};
-                    if (!groupedByLower[low]) groupedByLower[low] = {};
-                    if (!rawDocsByLower[low]) rawDocsByLower[low] = [];
-                    rawDocsByLower[low].push(doc.id);
-                    Object.keys(chars).forEach(cid => {
-                        if (chars[cid] === true) groupedByLower[low][cid] = true;
-                    });
-                });
-                Object.keys(groupedByLower).forEach(low => {
-                    const mergedMap = { ...groupedByLower[low] };
-                    const savedMap = userPencilsData[low]?.savedLinks || {};
-                    Object.keys(savedMap).forEach(cid => {
-                        if (savedMap[cid] === true) mergedMap[cid] = true;
-                    });
-                    userUnlockedState[low] = mergedMap;
-                    const display = registeredUsers[low]?.username;
-                    if (display) userUnlockedState[display] = mergedMap;
-                    (rawDocsByLower[low] || []).forEach(id => { userUnlockedState[id] = mergedMap; });
-                });
-                if (!snapshot.metadata.fromCache) {
-                    window.hasOwnerUnlockedServerSynced = true;
+                    const reviewModal = document.getElementById('adminLinkReviewModal');
+                    if (reviewModal && !reviewModal.classList.contains('hidden')) renderAdminPendingLinkReviews();
+                } catch (err) {
+                    if (err && err.code === 'resource-exhausted') handleQuotaExceededError();
                 }
-                if (currentUser) applyMergedUnlockedForUser();
-                if (!snapshot.metadata.fromCache && window.hasLikesServerSynced) {
-                    ownerSyncAllUnlockedHeartsOnce();
-                }
-                if (isUsersModalOpen()) renderUsersModalContent();
-                const reviewModal = document.getElementById('adminLinkReviewModal');
-                if (reviewModal && !reviewModal.classList.contains('hidden')) renderAdminPendingLinkReviews();
-                if (!document.getElementById('userAccountModal')?.classList.contains('hidden')) renderUserNotifications();
-            }, (error) => {
-                if (error && error.code === 'resource-exhausted') handleQuotaExceededError();
-            });
-
-            // Lắng nghe danh sách tất cả các bạn đang chờ đếm ngược theo thời gian thực
-            db.collection("unlock_timers").onSnapshot((snapshot) => {
-                allMembersUnlockTimers = {};
-                snapshot.forEach(doc => { allMembersUnlockTimers[doc.id] = doc.data() || {}; });
-                if (isUsersModalOpen()) renderUsersModalContent();
-            });
+            };
 
             // Lắng nghe danh sách SOS Báo Lỗi Web & Cảnh báo tự động mất Link/Tim
             db.collection("sos_bug_reports").onSnapshot((snapshot) => {
@@ -11889,7 +11895,9 @@
             document.getElementById('registeredUsersModal').classList.remove('hidden');
             switchUsersModalTab(activeUsersModalTab);
             playPaletteTingSound();
-            // Chỉ kéo thêm tin mới trong vài phút gần nhất (tiết kiệm 6.000 lượt đọc/lần mở)
+            if (typeof window.loadOwnerAdminCollectionsOnce === 'function') {
+                window.loadOwnerAdminCollectionsOnce();
+            }
             if (typeof ownerLivePollNewActivities === 'function') {
                 ownerLivePollNewActivities();
             }
@@ -12568,10 +12576,12 @@
                     try { localStorage.setItem('palette_persistent_user', JSON.stringify(loginSession)); } catch (_) {}
 
                     const { deviceUuid: curDevUuid } = await getRegisteredOwnerOnThisDevice();
-                    const loginPatch = { username: existAcc.username, usernameLower: existAcc.username.toLowerCase(), accountKey: accKey, unlockedDocId: unlDocId, avatar: finalAvatar };
-                    if (!existAcc.deviceUuid && curDevUuid) loginPatch.deviceUuid = curDevUuid;
-                    // Đồng bộ ngầm để không làm treo nút đăng nhập
-                    db.collection("users").doc(accKey).set(loginPatch, { merge: true }).catch(() => {});
+                    const needUserSync = (!existAcc.deviceUuid && curDevUuid) || existAcc.avatar !== finalAvatar || !existAcc.accountKey;
+                    if (needUserSync) {
+                        const loginPatch = { username: existAcc.username, usernameLower: existAcc.username.toLowerCase(), accountKey: accKey, unlockedDocId: unlDocId, avatar: finalAvatar };
+                        if (!existAcc.deviceUuid && curDevUuid) loginPatch.deviceUuid = curDevUuid;
+                        db.collection("users").doc(accKey).set(loginPatch, { merge: true }).catch(() => {});
+                    }
 
                     document.getElementById('authModal').classList.add('hidden');
                     document.body.classList.remove('overflow-hidden');
@@ -13979,7 +13989,7 @@
             const plotLinkBtn = document.getElementById('charFbPlotLink');
             if (plotLinkBtn) {
                 plotLinkBtn.href = char.fbLink;
-                plotLinkBtn.onclick = () => { hasClickedNormalFbJump = true; };
+                plotLinkBtn.onclick = null;
             }
             document.getElementById('charFullSubtitle').innerText = char.subtitle || `Tag: ${char.firstTagSubtitle}`;
 
@@ -13997,6 +14007,7 @@
             document.getElementById('storyScreen').classList.add('hidden');
             document.getElementById('fastColorScreen').classList.add('hidden');
             document.getElementById('charDetailScreen').classList.remove('hidden');
+            if (window.loadLikesForSingleChar) window.loadLikesForSingleChar(char.id);
             updateHeartUI();
             updateAIStudioButton();
             listenCommentsForChar(char.id);
@@ -14283,9 +14294,10 @@
                 return;
             }
 
-            const sessionKey = `palette_healed_unlocked_v3_${username.toLowerCase()}`;
-            if (sessionStorage.getItem(sessionKey) === 'done') return;
-            sessionStorage.setItem(sessionKey, 'done');
+            const healDayKey = `palette_healed_unlocked_v3_${username.toLowerCase()}`;
+            const lastHealedAt = Number(localStorage.getItem(healDayKey)) || 0;
+            if (Date.now() - lastHealedAt < 24 * 60 * 60 * 1000) return;
+            try { localStorage.setItem(healDayKey, String(Date.now())); } catch (_) {}
 
             try {
                 const uKey = getCurrentUserKey() || username.toLowerCase();
@@ -15689,7 +15701,7 @@
             return false;
         }
 
-        // Quét Tag thông minh: chịu rớt dòng, #hashtag, emoji xen giữa, sai lệch nhẹ nét OCR
+        // Quét Tag thông minh: bắt buộc khớp đúng Tag của nhân vật, chịu được rớt dòng, #hashtag, lỗi nét OCR
         function checkTagMatchSmart(fbTextRaw, targetPostTag) {
             if (!targetPostTag || !targetPostTag.trim()) return true;
             const cleanedTag = targetPostTag
@@ -15698,21 +15710,33 @@
                 .trim();
 
             if (!cleanedTag) return true;
-            if (checkExactTagMatch(fbTextRaw, targetPostTag) || checkExactTagMatch(fbTextRaw, cleanedTag)) return true;
-            if (fuzzyMatchText(fbTextRaw, cleanedTag, 0.60)) return true;
+            const ocrFixed = String(fbTextRaw || '').replace(/vv/gi, 'w').replace(/rn/gi, 'm');
+            if (checkExactTagMatch(ocrFixed, targetPostTag) || checkExactTagMatch(ocrFixed, cleanedTag)) return true;
+            if (fuzzyMatchText(ocrFixed, cleanedTag, 0.65)) return true;
 
-            const fbNorm = normalizeFuzzyOcr(fbTextRaw);
+            const fbNorm = normalizeFuzzyOcr(ocrFixed);
+            const compactOcr = fbNorm.replace(/\s+/g, '');
+            const compactTag = normalizeFuzzyOcr(cleanedTag).replace(/\s+/g, '');
+
+            if (compactTag.length >= 6) {
+                const len = compactTag.length;
+                const maxDist = Math.max(1, Math.min(4, Math.floor(len * 0.22)));
+                for (let i = 0; i <= compactOcr.length - len; i++) {
+                    if (levenshteinDist(compactOcr.slice(i, i + len), compactTag) <= maxDist) return true;
+                }
+            }
+
             const fbWords = fbNorm.split(' ').filter(w => w.length > 0);
             const tagWords = normalizeFuzzyOcr(cleanedTag).split(' ').filter(w => w.length >= 2);
-            if (tagWords.length === 0) return true;
+            if (tagWords.length === 0) return compactOcr.includes(compactTag);
 
             let matched = 0;
             for (const tw of tagWords) {
-                if (fbNorm.includes(tw) || fbWords.some(fw => isFuzzyWordMatch(fw, tw))) {
+                if (fbNorm.includes(tw) || compactOcr.includes(tw) || fbWords.some(fw => isFuzzyWordMatch(fw, tw))) {
                     matched++;
                 }
             }
-            const required = tagWords.length <= 2 ? tagWords.length : Math.max(2, Math.ceil(tagWords.length * 0.60));
+            const required = tagWords.length <= 2 ? tagWords.length : Math.max(2, Math.ceil(tagWords.length * 0.65));
             return matched >= required;
         }
 
@@ -15845,6 +15869,7 @@
             }
             await copyTextToClipboard(txt);
             document.getElementById('normalJumpToFbBtn')?.classList.remove('hidden');
+            document.getElementById('normalCopySuccessMsg')?.classList.remove('hidden');
             const copyBtn = document.getElementById('normalCopyConfessBtn');
             if (copyBtn) copyBtn.innerHTML = "<span>✓ Đã Copy câu tỏ tình</span>";
             playPaletteTingSound();
@@ -15852,6 +15877,9 @@
 
         function openNormalCharFbPost() {
             hasClickedNormalFbJump = true;
+            if (activeChar?.id) {
+                try { sessionStorage.setItem('palette_fb_jumped_normal_' + activeChar.id, '1'); } catch (_) {}
+            }
             const url = activeChar?.fbLink;
             if (!url) {
                 alert("Nhân vật này chưa gắn link bài viết Facebook!");
@@ -16700,6 +16728,7 @@
             }
             await copyTextToClipboard(txt);
             document.getElementById('normalJumpToFbBtn')?.classList.remove('hidden');
+            document.getElementById('normalCopySuccessMsg')?.classList.remove('hidden');
             const copyBtn = document.getElementById('normalCopyConfessBtn');
             if (copyBtn) copyBtn.innerHTML = "<span>✓ Đã Copy câu tỏ tình</span>";
             playPaletteTingSound();
@@ -16707,6 +16736,9 @@
 
         function openNormalCharFbPost() {
             hasClickedNormalFbJump = true;
+            if (activeChar?.id) {
+                try { sessionStorage.setItem('palette_fb_jumped_normal_' + activeChar.id, '1'); } catch (_) {}
+            }
             const url = activeChar?.fbLink;
             if (!url) {
                 alert("Nhân vật này chưa gắn link bài viết Facebook!");
@@ -16997,8 +17029,15 @@
             }
 
             // BẮT BUỘC BẤM NÚT NHẢY SANG FACEBOOK MỚI CHO DUYỆT
-            if (!hasClickedNormalFbJump && !currentUser.isOwner) {
-                alert("Có vẻ nơi bạn cmt không phải ở post của char này (bạn chưa bấm nút 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để đến đúng post). Vui lòng bấm vào nút đó để cmt đúng post nhé!");
+            const hasJumpedNormal = hasClickedNormalFbJump || Boolean(activeChar?.id && sessionStorage.getItem('palette_fb_jumped_normal_' + activeChar.id) === '1');
+            if (!hasJumpedNormal) {
+                const jumpErrMsg = "Bạn vẫn chưa cmt thông qua nút nhảy qua Facebook! Vui lòng bấm nút xanh 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để vào đúng bài và bình luận nhé.";
+                if (feedbackBox) {
+                    feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40 font-bold";
+                    feedbackBox.innerText = "❌ Từ chối duyệt: " + jumpErrMsg;
+                    feedbackBox.classList.remove('hidden');
+                }
+                alert("❌ Từ chối duyệt: " + jumpErrMsg);
                 return;
             }
 
@@ -17029,13 +17068,13 @@
             try {
                 await ensureTesseractLoaded();
 
-                // 1. QUÉT ẢNH THẢ TIM FACEBOOK (SIÊU THOÁNG: BẤT KỲ DẤU HIỆU NÀO CỦA FACEBOOK ĐỀU CHẤP NHẬN)
-                setNormalProgressUI(35, "Đang đọc nội dung bài viết FB...", "Đang quét react và nút thả tim...");
+                // 1. QUÉT ẢNH THẢ TIM FACEBOOK: BẮT BUỘC CÓ GIAO DIỆN FACEBOOK + ĐÚNG TAG NHÂN VẬT + CẢM XÚC
+                setNormalProgressUI(30, "Đang quét giao diện Facebook & Tag...", "Đang đọc chữ bài viết Facebook...");
                 let fbDataUrl = cachedFbDataUrl;
                 if (!fbDataUrl && fbFileInput?.files?.[0]) {
                     fbDataUrl = await processImageForFastOCR(fbFileInput.files[0]);
                 }
-                if (!fbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
+                if (!fbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1 (ảnh lỗi hoặc trắng ảnh). Bạn hãy chụp lại ảnh màn hình JPG/PNG nhé!");
 
                 const normalCheckKey = getCurrentUserKey() || currentUser.username.toLowerCase();
                 const fbExactHashes = await computeExactProofImageHashes(fbFileInput?.files?.[0], fbDataUrl);
@@ -17047,16 +17086,54 @@
                 }
 
                 const { data: fbOcrRes } = await runTesseractOCR(fbDataUrl, (ratio) => {
-                    setNormalProgressUI(Math.round(35 + ratio * 20), "Đang đọc nội dung bài viết FB...", "Đang quét react và đối chiếu câu tỏ tình...");
+                    setNormalProgressUI(Math.round(30 + ratio * 25), "Đang đọc giao diện Facebook & Tag...", "Đang kiểm tra Tag bài viết...");
                 });
 
-                const isFbImg = isAnyFacebookScreenshotText(fbOcrRes.text) || await checkFacebookReact(fbDataUrl, fbOcrRes);
-                if (!isFbImg) {
-                    throw new Error("Ảnh bước 1 chưa nhận diện được giao diện Facebook (thiếu chữ Thích, Bình luận, Chia sẻ hoặc nút cảm xúc).");
+                let fbTextRaw = fbOcrRes.text || "";
+                const normalTagCandidates = [activeChar.firstTagSubtitle, activeChar.firstTag, activeChar.firstTagKeyword]
+                    .map(t => String(t || '').trim())
+                    .filter(Boolean);
+                const normalTargetTag = normalTagCandidates[0] || activeChar.name || "";
+
+                let hasFbPostUi = isFacebookPostScreenshot(fbTextRaw);
+                let hasPostTag = normalTagCandidates.length > 0
+                    ? normalTagCandidates.some(t => checkTagMatchSmart(fbTextRaw, t))
+                    : checkTagMatchSmart(fbTextRaw, activeChar.name);
+                let hasFbReact = await checkFacebookReact(fbDataUrl, fbOcrRes);
+
+                // Nếu lần 1 chưa thấy đủ (do Dark Mode hoặc Tag chữ nhỏ), phóng to vùng bài viết trên để quét lại 1 lần nữa (không làm trắng ảnh)
+                if (!hasFbPostUi || !hasPostTag) {
+                    try {
+                        const topPostStrip = await enhanceDiscordStripForOCR(fbDataUrl, 0, 0.85, 950);
+                        if (topPostStrip) {
+                            setNormalProgressUI(58, "Đang quét kỹ lại vùng Tag & giao diện Facebook...");
+                            const topOcr = await runTesseractOCR(topPostStrip);
+                            if (topOcr?.data?.text) {
+                                fbTextRaw += "\n" + topOcr.data.text;
+                                if (!hasFbPostUi) hasFbPostUi = isFacebookPostScreenshot(fbTextRaw);
+                                if (!hasPostTag) {
+                                    hasPostTag = normalTagCandidates.length > 0
+                                        ? normalTagCandidates.some(t => checkTagMatchSmart(fbTextRaw, t))
+                                        : checkTagMatchSmart(fbTextRaw, activeChar.name);
+                                }
+                                if (!hasFbReact) hasFbReact = await checkFacebookReact(fbDataUrl, topOcr.data);
+                            }
+                        }
+                    } catch (_) {}
                 }
 
-                // 2. QUÉT ẢNH BÌNH LUẬN FACEBOOK (TỰ ĐỘNG CROP VÙNG BÌNH LUẬN DƯỚI ĐÁY ĐỂ QUÉT NÉT CHỮ)
-                setNormalProgressUI(65, "Đang đọc nội dung bài viết FB...", "Đang đối chiếu câu tỏ tình...");
+                if (hasForbiddenProofAppText(fbTextRaw) || !hasFbPostUi) {
+                    throw new Error("Ảnh bước 1 chưa nhận diện được giao diện bài viết Facebook! Lưu ý: Bạn ĐỪNG cắt ảnh, hãy chụp đầy đủ màn hình bài viết trên Facebook (thấy rõ tên Page/Facebook, dòng Tag và các nút Thích, Bình luận, Chia sẻ).");
+                }
+                if (!hasPostTag) {
+                    throw new Error(`Ảnh bước 1 chưa thấy dòng Tag của nhân vật "${normalTargetTag}"! Bạn đừng cắt ảnh nhé — hãy chụp thấy rõ dòng Tag bài viết của nhân vật trên Facebook.`);
+                }
+                if (!hasFbReact) {
+                    throw new Error("Ảnh bước 1 chưa thấy bạn thả Tim / Like bài viết Facebook! Hãy thả cảm xúc và chụp đầy đủ màn hình (đừng cắt ảnh) nhé.");
+                }
+
+                // 2. QUÉT ẢNH BÌNH LUẬN FACEBOOK: BẮT BUỘC GIAO DIỆN CMT FACEBOOK + ĐÚNG MÃ XÁC THỰC
+                setNormalProgressUI(65, "Đang kiểm tra giao diện cmt Facebook...", "Đang tìm mã xác thực & giao diện Facebook...");
                 let cmtDataUrl = cachedDcDataUrls[0];
                 if (!cmtDataUrl && cmtFileInput?.files?.[0]) {
                     cmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
@@ -17072,65 +17149,36 @@
                 }
 
                 let { data: cmtOcrRes } = await runTesseractOCR(cmtDataUrl, (ratio) => {
-                    setNormalProgressUI(Math.round(65 + ratio * 20), "Đang đối soát bình luận...", "Đang so khớp câu tỏ tình...");
+                    setNormalProgressUI(Math.round(65 + ratio * 22), "Đang đối soát bình luận Facebook...", "Đang kiểm tra giao diện Facebook & mã...");
                 });
 
                 let cmtTextRaw = cmtOcrRes.text || "";
-                let cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
-                const confessNorm = normalizeFuzzyOcr(loveConfessText);
-
-                const confessWords = confessNorm.split(' ').filter(w => w.length >= 2);
-                let cmtWordsSet = new Set(cmtNorm.split(' '));
-                let matchedWordCount = 0;
-                confessWords.forEach(w => {
-                    if (cmtWordsSet.has(w) || cmtNorm.includes(w)) matchedWordCount++;
-                });
-
-                if (matchedWordCount === 0 && !fuzzyMatchText(cmtTextRaw, loveConfessText, 0.2)) {
-                    try {
-                        const bottomStripUrl = await enhanceDiscordStripForOCR(cmtDataUrl, 0.50, 1.0, 1200);
-                        if (bottomStripUrl) {
-                            setNormalProgressUI(88, "Đang phóng to vùng bình luận bên dưới để quét nét hơn...");
-                            const stripOcr = await runTesseractOCR(bottomStripUrl);
-                            if (stripOcr?.data?.text) {
-                                cmtTextRaw += "\n" + stripOcr.data.text;
-                                cmtNorm = normalizeFuzzyOcr(cmtTextRaw);
-                                cmtWordsSet = new Set(cmtNorm.split(' '));
-                                matchedWordCount = 0;
-                                confessWords.forEach(w => {
-                                    if (cmtWordsSet.has(w) || cmtNorm.includes(w)) matchedWordCount++;
-                                });
-                            }
-                        }
-                    } catch (_) {}
-                }
-
-                const isFbCmtUi = isFacebookCommentScreenshot(cmtTextRaw) || isAnyFacebookScreenshotText(cmtTextRaw);
-                const charNameWords = normalizeFuzzyOcr(activeChar.name).split(' ').filter(w => w.length >= 2);
-                const matchedCharName = charNameWords.some(w => cmtNorm.includes(w));
-
-                // Quét ngầm mã xác thực 4 số
+                let isFbCmtUi = isFacebookCommentScreenshot(cmtTextRaw);
                 let codeMatched = matchVerificationCode(cmtTextRaw, normalConfessVerifyCode);
 
-                if (!codeMatched) {
+                if (!isFbCmtUi || !codeMatched) {
                     try {
-                        const bottomStripUrl = await enhanceDiscordStripForOCR(cmtDataUrl, 0.45, 1.0, 1200);
+                        const bottomStripUrl = await enhanceDiscordStripForOCR(cmtDataUrl, 0.35, 1.0, 950);
                         if (bottomStripUrl) {
-                            setNormalProgressUI(88, "Đang quét sâu vùng cmt để tìm mã xác thực...");
+                            setNormalProgressUI(90, "Đang quét kỹ vùng bình luận Facebook...");
                             const stripOcr = await runTesseractOCR(bottomStripUrl);
                             if (stripOcr?.data?.text) {
                                 cmtTextRaw += "\n" + stripOcr.data.text;
-                                codeMatched = matchVerificationCode(cmtTextRaw, normalConfessVerifyCode);
+                                if (!isFbCmtUi) isFbCmtUi = isFacebookCommentScreenshot(cmtTextRaw);
+                                if (!codeMatched) codeMatched = matchVerificationCode(cmtTextRaw, normalConfessVerifyCode);
                             }
                         }
                     } catch (_) {}
                 }
 
+                if (hasForbiddenProofAppText(cmtTextRaw) || !isFbCmtUi) {
+                    throw new Error("Ảnh bước 3 chưa nhận diện được giao diện bình luận của Facebook! Lưu ý: Bạn ĐỪNG cắt ảnh, hãy chụp đầy đủ màn hình bình luận ngay dưới bài viết Facebook (thấy rõ nút Thích, Trả lời, thời gian hoặc ô Viết bình luận). Tuyệt đối không chụp từ Ghi chú, Messenger hay nơi khác!");
+                }
                 if (!codeMatched) {
-                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện mã xác thực [P-${normalConfessVerifyCode}]. Bạn hãy chắc chắn đã dán đúng cả câu kèm mã [P-${normalConfessVerifyCode}] vào Facebook và chụp rõ nhé!`);
+                    throw new Error(`Ảnh bình luận Facebook chưa thấy xuất hiện mã xác thực [P-${normalConfessVerifyCode}]. Bạn hãy chắc chắn đã dán đúng cả câu kèm mã [P-${normalConfessVerifyCode}] vào bài viết Facebook và chụp rõ (đừng cắt ảnh) nhé!`);
                 }
 
-                setNormalProgressUI(100, "Hoàn tất kiểm duyệt!");
+                // DUYỆT XONG: TẮT XOAY TRÒN NGAY LẬP TỨC, LƯU FIREBASE CHẠY SONG SONG KHÔNG CHẶN MÀN HÌNH
                 submitBtn.disabled = false;
                 submitText.innerText = "Kiểm Tra AI & Mở Khóa Link";
 
@@ -17138,39 +17186,18 @@
                 const uKey = uName.toLowerCase();
                 const resolvedKey = getCurrentUserKey() || uKey;
                 const unlDocId = getCurrentUserUnlockedDocId() || uName;
+                try { sessionStorage.removeItem('palette_fb_jumped_normal_' + activeChar.id); } catch (_) {}
 
-                // DUYỆT THÀNH CÔNG: MỞ THẲNG LINK 100% LUÔN
                 if (!userUnlockedState[uName]) userUnlockedState[uName] = {};
                 userUnlockedState[uName][activeChar.id] = true;
-
-                recordUserUnlockTimestamp(uName, activeChar.id);
-                await autoHeartCharOnUnlock(uName, activeChar.id);
-
-                await db.collection("unlocked").doc(unlDocId).set({
-                    chars: { [activeChar.id]: true }
-                }, { merge: true });
-                await saveUsedProofImageHashes(resolvedKey, activeChar, [...fbExactHashes, ...cmtExactHashes]);
-
-                // Xóa timer đếm ngược nếu có trước đó
-                await db.collection("unlock_timers").doc(resolvedKey).set({
-                    [activeChar.id]: firebase.firestore.FieldValue.delete()
-                }, { merge: true }).catch(() => {});
-
                 if (userUnlockTimers[uName]) delete userUnlockTimers[uName][activeChar.id];
                 if (userUnlockTimers[uKey]) delete userUnlockTimers[uKey][activeChar.id];
-                localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
+                try { localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers)); } catch (_) {}
 
-                logMemberActivity("Mở khóa link thành công 🔓", `Nhân vật: ${activeChar.name} (Tỏ tình: "${loveConfessText.slice(0, 40)}")`, "link", {
-                    charId: activeChar.id,
-                    charName: activeChar.name
-                });
-                if (!isOwnerUsername(uName)) {
-                    triggerNotification("🔓 Mở khóa link (Tô Màu)", `${uName} vừa mở khóa link "${activeChar.name}".`, OWNER_USER);
-                }
-                sendPhonePushToOwner(`🔓 Mở link Tô Màu: ${uName}`, `Char: ${activeChar.name} · Tỏ tình: ${loveConfessText}`, 4);
-
+                recordUserUnlockTimestamp(uName, activeChar.id);
                 updateAIStudioButton();
                 renderCharacters();
+                playPaletteTingSound();
 
                 feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-emerald-500/25 text-emerald-100 border-emerald-400/50";
                 feedbackBox.innerHTML = `
@@ -17186,9 +17213,26 @@
                     </div>
                 `;
 
+                const approvedChar = activeChar;
+                Promise.allSettled([
+                    autoHeartCharOnUnlock(uName, approvedChar.id),
+                    db.collection("unlocked").doc(unlDocId).set({ chars: { [approvedChar.id]: true } }, { merge: true }),
+                    saveUsedProofImageHashes(resolvedKey, approvedChar, [...fbExactHashes, ...cmtExactHashes]),
+                    db.collection("unlock_timers").doc(resolvedKey).set({ [approvedChar.id]: firebase.firestore.FieldValue.delete() }, { merge: true })
+                ]).catch(() => {});
+
+                logMemberActivity("Mở khóa link thành công 🔓", `Nhân vật: ${approvedChar.name} (Tỏ tình: "${loveConfessText.slice(0, 40)}")`, "link", {
+                    charId: approvedChar.id,
+                    charName: approvedChar.name
+                });
+                if (!isOwnerUsername(uName)) {
+                    triggerNotification("🔓 Mở khóa link (Tô Màu)", `${uName} vừa mở khóa link "${approvedChar.name}".`, OWNER_USER);
+                }
+                sendPhonePushToOwner(`🔓 Mở link Tô Màu: ${uName}`, `Char: ${approvedChar.name} · Tỏ tình: ${loveConfessText}`, 4);
+
                 setTimeout(() => {
                     closeProofModal();
-                }, 3000);
+                }, 1800);
 
             } catch (err) {
                 submitBtn.disabled = false;
@@ -17269,8 +17313,16 @@
             }
 
             // BẮT BUỘC BẤM NÚT NHẢY SANG FACEBOOK MỚI CHO DUYỆT
-            if (!hasClickedFastFbJump && !currentUser.isOwner) {
-                alert("Có vẻ nơi bạn cmt không phải ở post của char này (bạn chưa bấm nút 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để đến đúng post). Vui lòng bấm vào nút đó để cmt đúng post nhé!");
+            const fastTargetIdCheck = (fastTargetChar || characters.find(c => isFastCharActive(c)) || activeChar)?.id || '';
+            const hasJumpedFast = hasClickedFastFbJump || Boolean(fastTargetIdCheck && sessionStorage.getItem('palette_fb_jumped_fast_' + fastTargetIdCheck) === '1');
+            if (!hasJumpedFast) {
+                const jumpErrMsg = "Bạn vẫn chưa cmt thông qua nút nhảy qua Facebook! Vui lòng bấm nút xanh 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để vào đúng bài và bình luận nhé.";
+                if (feedbackBox) {
+                    feedbackBox.className = "text-xs p-3.5 rounded-2xl mb-3 border bg-red-500/20 text-red-200 border-red-400/40 font-bold";
+                    feedbackBox.innerText = "❌ Từ chối duyệt: " + jumpErrMsg;
+                    feedbackBox.classList.remove('hidden');
+                }
+                alert("❌ Từ chối duyệt: " + jumpErrMsg);
                 return;
             }
 
@@ -17522,28 +17574,52 @@
             }
         }
 
-        function isFacebookCommentScreenshot(rawText) {
+        function hasForbiddenProofAppText(rawText) {
+            if (!rawText) return false;
+            if (isOwnWebScreenshotText(rawText)) return true;
+            const norm = normalizeFuzzyOcr(rawText);
+            if (!norm) return false;
+            const forbiddenApps = [
+                'discord', 'gui tin nhan toi', 'zalo', 'messenger', 'tiktok',
+                'instagram', 'telegram', 'ghi chu', 'apple notes', 'samsung notes',
+                'colornote', 'google docs', 'soan thao', 'ban nhap'
+            ];
+            return forbiddenApps.some(bad => norm.includes(bad));
+        }
+
+        function isFacebookPostScreenshot(rawText) {
+            if (!rawText || hasForbiddenProofAppText(rawText)) return false;
             const norm = normalizeFuzzyOcr(rawText);
             if (!norm) return false;
             const compact = norm.replace(/\s+/g, '');
 
-            const forbiddenApps = [
-                'discord', 'gui tin nhan toi', 'zalo', 'messenger', 'tiktok',
-                'instagram', 'telegram', 'ghi chu', 'apple notes', 'samsung notes'
-            ];
-            if (forbiddenApps.some(bad => norm.includes(bad))) {
-                return false;
-            }
+            let signals = 0;
+            if (/\b(thich|thlch|like|liked|yeu thich|thuong thuong)\b/.test(norm) || compact.includes('thich') || compact.includes('thlch') || compact.includes('yeuthich')) signals++;
+            if (/\b(binh luan|blnh luan|comment|comments)\b/.test(norm) || compact.includes('binhluan') || compact.includes('vietbinhluan') || compact.includes('phuhopnhat')) signals++;
+            if (/\b(chia se|chla se|share)\b/.test(norm) || compact.includes('chiase')) signals++;
+            if (compact.includes('palette') || compact.includes('theodoi') || compact.includes('following') || compact.includes('facebook') || compact.includes('xemthem') || compact.includes('seemore') || compact.includes('congkhai')) signals++;
 
-            const hasLike = /\b(thich|like|da thich|liked)\b/.test(norm) || compact.includes('thich');
-            const hasReply = /\b(tra loi|phan hoi|reply)\b/.test(norm) || compact.includes('traloi') || compact.includes('phanhoi');
+            return signals >= 2;
+        }
+
+        function isFacebookCommentScreenshot(rawText) {
+            if (!rawText || hasForbiddenProofAppText(rawText)) return false;
+            const norm = normalizeFuzzyOcr(rawText);
+            if (!norm) return false;
+            const compact = norm.replace(/\s+/g, '');
+
+            const hasLike = /\b(thich|thlch|like|da thich|liked|yeu thich|thuong thuong)\b/.test(norm) || compact.includes('thich') || compact.includes('thlch');
+            const hasReply = /\b(tra loi|tra lol|phan hoi|phan hol|reply|replied)\b/.test(norm) || compact.includes('traloi') || compact.includes('tralol') || compact.includes('phanhoi');
+            const hasTimeOrBadge = /\b(vua xong|just now|phut|gio|ngay|mins?|hrs?|tac gia|author|fan cung|top fan|da chinh sua|edited)\b/.test(norm) || compact.includes('vuaxong') || compact.includes('justnow') || compact.includes('tacgia');
             const hasFbCommentBox = norm.includes('viet binh luan') || norm.includes('write a comment')
                 || norm.includes('tat ca binh luan') || norm.includes('all comments')
                 || norm.includes('phu hop nhat') || norm.includes('most relevant')
                 || norm.includes('binh luan duoi ten') || norm.includes('commenting as')
-                || norm.includes('top fan') || norm.includes('fan cung');
+                || compact.includes('binhluan') || compact.includes('comments')
+                || compact.includes('chiase') || compact.includes('palette');
 
-            return (hasLike && hasReply) || hasFbCommentBox;
+            const signalGroups = [hasLike, hasReply, hasTimeOrBadge, hasFbCommentBox].filter(Boolean).length;
+            return signalGroups >= 2 && (hasLike || hasReply || hasFbCommentBox);
         }
 
         // ================= ADMIN: FORM & QUẢN TRỊ =================
@@ -19566,6 +19642,9 @@
         function openFastCharFbPost() {
             hasClickedFastFbJump = true;
             const targetChar = fastTargetChar || activeChar;
+            if (targetChar?.id) {
+                try { sessionStorage.setItem('palette_fb_jumped_fast_' + targetChar.id, '1'); } catch (_) {}
+            }
             const fbPostUrl = targetChar?.fbLink;
             if (!fbPostUrl) {
                 alert("Nhân vật này chưa được gắn link bài viết Facebook!");
@@ -23596,9 +23675,12 @@
                     acceptsInvites: isMatchInviteBellEnabled
                 }, { merge: true }).catch(() => {});
             };
-            beat();
+            if (isMatchInviteBellEnabled) beat();
             if (onlineHeartbeatTimer) clearInterval(onlineHeartbeatTimer);
-            onlineHeartbeatTimer = setInterval(beat, 60000);
+            onlineHeartbeatTimer = setInterval(() => {
+                const isMatchOpen = !document.getElementById('matchmakingModal')?.classList.contains('hidden');
+                if (currentGameRoomId || isMatchOpen) beat();
+            }, 90000);
 
             if (!isBeforeUnloadBound) {
                 isBeforeUnloadBound = true;
