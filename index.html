@@ -826,6 +826,7 @@
                 <img id="navAvatar" src="https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg" alt="" referrerpolicy="no-referrer" onerror="this.src='https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg'" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover border border-pink-200/60 shrink-0">
                 <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                 <span id="navUsername" class="font-black text-pink-200 truncate max-w-[65px] xs:max-w-[95px] sm:max-w-[150px]"></span>
+                <span id="navUnreadNotifyBadge" class="hidden bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full animate-pulse shrink-0"></span>
             </button>
         </div>
 
@@ -840,7 +841,7 @@
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="9" cy="7" r="4"></circle>
                 </svg>
-                <span class="hidden sm:inline-block">Thành viên</span>
+                <span class="inline-block font-black text-sky-100">Thành viên (<span id="ownerHeaderUserCount" class="text-amber-300">0</span>)</span>
                 <span id="ownerUnreadActivityBadge" class="hidden bg-amber-400 text-[#121c38] px-1 sm:px-1.5 py-0.5 rounded-full font-black text-[9px] sm:text-[10px] animate-pulse shrink-0"></span>
             </button>
         </div>
@@ -1378,14 +1379,25 @@
                             <input type="file" accept="image/*" class="hidden" onchange="handleUserUploadCustomAvatar(this)">
                         </label>
                         <button type="button" onclick="openAvatarSelectModal()" class="w-full bg-pink-500/20 hover:bg-pink-500/30 border border-pink-300/40 text-pink-100 font-bold py-1 px-2 rounded-xl text-[10.5px]" style="margin-bottom:6px">🖼 Chọn từ thư viện</button>
-<button type="button" onclick="randomizeAuthAvatar()" class="w-full bg-purple-500/20 hover:bg-purple-500/30 border border-purple-300/40 text-purple-100 font-bold py-1 px-2 rounded-xl text-[10.5px] active:scale-95 transition flex items-center justify-center gap-1">
+                        <button type="button" onclick="randomizeAuthAvatar()" class="w-full bg-purple-500/20 hover:bg-purple-500/30 border border-purple-300/40 text-purple-100 font-bold py-1 px-2 rounded-xl text-[10.5px] active:scale-95 transition flex items-center justify-center gap-1">
                             🎲 Random avatar
                         </button>
                     </div>
                 </div>
             </div>
 
-             
+            <!-- KHUNG THÔNG BÁO ĐÃ NHẬN -->
+            <div class="bg-black/30 border border-pink-300/30 rounded-2xl p-3 mb-4 space-y-2">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-pink-200">🔔 Thông báo đã nhận:</span>
+                        <span id="userNotifyCount" class="text-[10px] font-bold text-amber-300">0</span>
+                    </div>
+                    <button type="button" onclick="clearUserNotifications()" class="text-[10px] text-sky-200/60 hover:text-rose-300 underline font-bold">Xóa tất cả</button>
+                </div>
+                <div id="ownerNotifyFilterBar" class="hidden"></div>
+                <div id="userNotificationsList" class="space-y-2 max-h-48 overflow-y-auto custom-scroll pr-1"></div>
+            </div>
 
             <button onclick="handleLogout()" class="jelly-btn w-full bg-red-500/25 hover:bg-red-500/40 border border-red-400/50 text-red-200 font-extrabold py-2.5 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-2">
                 <svg class="w-4 h-4 text-red-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
@@ -2860,8 +2872,8 @@
             </div>
 
             <!-- Bàn cờ vở ô ly 13x13 (169 ô · Nối 5) -->
-            <div class="xo-notebook-bg border-2 border-pink-200/35 rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-inner">
-                <div id="xoBoardGrid" class="grid grid-cols-[repeat(13,minmax(0,1fr))] gap-[2px] sm:gap-1"></div>
+            <div class="xo-notebook-bg border-2 border-pink-200/35 rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-inner overflow-x-auto no-scrollbar">
+                <div id="xoBoardGrid" class="grid grid-cols-[repeat(13,minmax(0,1fr))] gap-[2px] sm:gap-1 min-w-[270px]"></div>
             </div>
 
             <!-- Kết quả thắng thua chi tiết -->
@@ -7568,8 +7580,9 @@
         // Đã được chuẩn hóa thống nhất ở phần trên
 
         let _syncActsQueueChain = Promise.resolve();
-        function syncNewActivitiesToOwnerNotifications() {
-            return Promise.resolve();
+        function syncNewActivitiesToOwnerNotifications(actsList) {
+            _syncActsQueueChain = _syncActsQueueChain.then(() => _runSyncNewActivitiesToOwnerNotifications(actsList)).catch(() => {});
+            return _syncActsQueueChain;
         }
 
         async function _runSyncNewActivitiesToOwnerNotifications(actsList) {
@@ -8114,19 +8127,20 @@
                 window.startCharactersRealtimeForOwner();
             }
 
-            // Chỉ lắng nghe tối đa 80 hoạt động mới nhất từ 1h sáng hôm nay để tiết kiệm quota
-            const actCutoff1Am = getTodaySixHourCutoffMs();
-            db.collection("activities").where("createdAt", ">=", actCutoff1Am).orderBy("createdAt", "desc").limit(80).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
+            // Lắng nghe hoạt động mới nhất cho Chủ Web (an toàn fallback nếu chưa tạo index)
+            db.collection("activities").orderBy("createdAt", "desc").limit(80).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
                 handleActivitiesSnapshot(snapshot);
-            }, () => {
-                db.collection("activities").orderBy("createdAt", "desc").limit(80).onSnapshot(handleActivitiesSnapshot, () => {});
+            }, (err) => {
+                console.warn("Snapshot activities fallback:", err);
+                db.collection("activities").limit(60).onSnapshot(handleActivitiesSnapshot, () => {});
             });
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
 
             // Chỉ nghe thành viên ĐĂNG KÝ MỚI trong ngày (không đọc lại toàn bộ nghìn thành viên cũ mỗi lần mở web)
             let isFirstNewUsersSnap = true;
-            db.collection("users").where("createdAt", ">=", actCutoff1Am).onSnapshot((snapshot) => {
+            const userCutoff1Am = getTodaySixHourCutoffMs();
+            db.collection("users").where("createdAt", ">=", userCutoff1Am).onSnapshot((snapshot) => {
                 const newlyJoined = [];
                 snapshot.docChanges().forEach(change => {
                     const uData = change.doc.data() || {};
@@ -8502,6 +8516,46 @@
             document.getElementById('userAccountModal').classList.add('hidden');
         }
 
+        async function deleteSingleFailLog(logId, actId = null) {
+            if (!checkIsOwnerAccount()) return;
+            const ownerKey = OWNER_USER.toLowerCase();
+            const curLogs = userNotificationLogs[ownerKey] || [];
+            const nextLogs = curLogs.filter(item => item.id !== logId && (!actId || item.activityId !== actId));
+            userNotificationLogs[ownerKey] = nextLogs;
+            renderUserNotifications();
+
+            try {
+                await db.collection("notifications").doc(ownerKey).set({ logs: nextLogs }, { merge: true });
+                if (actId) {
+                    await db.collection("activities").doc(actId).delete().catch(() => {});
+                    memberActivities = memberActivities.filter(a => a.id !== actId);
+                    updateActivitiesBadgeUI();
+                }
+            } catch (err) {
+                console.warn("Lỗi xóa thông báo lỗi:", err);
+            }
+        }
+
+        async function markAllFailNotificationsRead() {
+            if (!checkIsOwnerAccount()) return;
+            const ownerKey = OWNER_USER.toLowerCase();
+            const curLogs = userNotificationLogs[ownerKey] || [];
+            const isWebBugLog = (item) => Boolean(item.isWebBug || (item.title || '').toLowerCase().includes('báo lỗi web'));
+            const isLinkFailLog = (item) => !isWebBugLog(item) && Boolean(item.isFail || (item.title || '').toLowerCase().includes('thất bại'));
+            const nextLogs = curLogs.filter(item => !isWebBugLog(item) && !isLinkFailLog(item));
+
+            if (!confirm(`Xóa toàn bộ các thông báo lỗi hiện tại?`)) return;
+
+            userNotificationLogs[ownerKey] = nextLogs;
+            renderUserNotifications();
+            try {
+                await db.collection("notifications").doc(ownerKey).set({ logs: nextLogs }, { merge: true });
+                playPaletteTingSound();
+            } catch (err) {
+                alert("Lỗi khi xóa: " + (err?.message || ""));
+            }
+        }
+
         let ownerNotifyFilter = 'all'; // 'all' | 'fail'
 
         function setOwnerNotifyFilter(filterType) {
@@ -8512,7 +8566,6 @@
         }
 
         function renderUserNotifications() {
-            return;
             const listContainer = document.getElementById('userNotificationsList');
             const countEl = document.getElementById('userNotifyCount');
             const filterBar = document.getElementById('ownerNotifyFilterBar');
@@ -8541,6 +8594,11 @@
                         <button type="button" onclick="setOwnerNotifyFilter('fail')" class="flex-1 py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition ${ownerNotifyFilter === 'fail' ? 'bg-red-500/40 text-white border border-red-300/60 shadow' : 'bg-white/5 text-red-200/80 border border-white/10 hover:bg-white/10'}">
                             ❌ Lỗi (${failCount})
                         </button>
+                        ${ownerNotifyFilter === 'fail' && failCount > 0 ? `
+                            <button type="button" onclick="markAllFailNotificationsRead()" class="w-full py-1 px-2 rounded-xl text-[10px] font-black bg-red-500/20 hover:bg-red-500/40 border border-red-400/45 text-red-100 active:scale-95 transition shadow">
+                                🗑️ Xóa sạch tất cả thông báo lỗi
+                            </button>
+                        ` : ''}
                         <button type="button" onclick="retroactiveSyncAllPastLinksAndHearts(true);" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/45 text-pink-100 active:scale-95 transition shadow">
                             💖 Đồng bộ Tim/Link quá khứ
                         </button>
@@ -8680,6 +8738,8 @@
                 }
 
                 const ntfKeyEnc = encodeURIComponent(getNotifUniqueKey(item)).replace(/'/g, '%27');
+                const itemIdEnc = encodeURIComponent(item.id || '').replace(/'/g, '%27');
+                const actIdEnc = encodeURIComponent(item.activityId || '').replace(/'/g, '%27');
                 const el = document.createElement('div');
                 el.className = isWebBug
                     ? "bg-amber-500/10 border border-amber-300/45 p-2.5 rounded-xl text-xs space-y-1"
@@ -8691,7 +8751,11 @@
                         <span class="font-extrabold ${isWebBug ? 'text-amber-300' : (isFail ? 'text-red-300' : 'text-pink-300')} truncate">${cmtEsc(item.title)}</span>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <span class="text-[10px] text-sky-200/50">${cmtEsc(item.time)}</span>
-                            <button type="button" onclick="deleteSingleUserNotification(decodeURIComponent('${ntfKeyEnc}'))" class="w-4 h-4 rounded-full bg-white/10 hover:bg-red-500/50 text-sky-200 hover:text-white text-[9px] font-black flex items-center justify-center transition" title="Xóa thông báo này">✕</button>
+                            ${isFail ? `
+                                <button type="button" onclick="deleteSingleFailLog(decodeURIComponent('${itemIdEnc}'), decodeURIComponent('${actIdEnc}'))" class="px-1.5 py-0.5 rounded bg-red-500/25 hover:bg-red-500/45 text-red-200 text-[9px] font-black border border-red-400/30 transition active:scale-95" title="Xóa lỗi này">Xóa lỗi</button>
+                            ` : `
+                                <button type="button" onclick="deleteSingleUserNotification(decodeURIComponent('${ntfKeyEnc}'))" class="w-4 h-4 rounded-full bg-white/10 hover:bg-red-500/50 text-sky-200 hover:text-white text-[9px] font-black flex items-center justify-center transition" title="Xóa thông báo này">✕</button>
+                            `}
                         </div>
                     </div>
                     <p class="text-sky-100/90 leading-relaxed text-[11px]">${cmtEsc(item.body)}</p>
@@ -9824,7 +9888,10 @@
                                     <div class="text-[10px] text-sky-200/60">${isAuto ? 'Rà soát tự động' : '🐞 User báo lỗi web'} · ${cmtEsc(rep.timestamp || '')}</div>
                                 </div>
                             </div>
-                            <button type="button" onclick="deleteSosReportItem('${rep.id}')" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-emerald-200 text-[10px] font-bold shrink-0">✓ Đã sửa</button>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="deleteSosReportItem('${rep.id}')" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-emerald-200 text-[10px] font-bold">✓ Đã sửa</button>
+                                <button type="button" onclick="deleteSosReportItem('${rep.id}')" class="px-2 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/35 border border-red-400/40 text-red-200 text-[10px] font-bold" title="Xóa lỗi này">🗑️ Xóa</button>
+                            </div>
                         </div>
                         <p class="text-[11px] text-sky-100/95 bg-black/35 p-2.5 rounded-xl border border-white/10 leading-relaxed whitespace-pre-line">${cmtEsc(rep.message || '')}</p>
                         ${imgsHtml ? `<div class="flex flex-wrap gap-2 pt-1">${imgsHtml}</div>` : ''}
@@ -9870,6 +9937,9 @@
                             🧹 Dọn sạch ${alreadyGotList.length} mục đã lấy được link
                         </button>
                     ` : ''}
+                    <button type="button" onclick="clearActivitiesByCategory('fail')" class="w-full bg-red-500/20 hover:bg-red-500/35 border border-red-400/40 text-red-200 font-bold text-[11px] py-1.5 px-3 rounded-xl active:scale-95 transition">
+                        🗑️ Xóa toàn bộ danh sách lỗi link
+                    </button>
                 `;
                 container.appendChild(failAllBar);
 
@@ -10475,8 +10545,8 @@
             );
         }
 
-        async function restoreOwnerMissingNotifications() {
-            return;
+        async function restoreOwnerMissingNotifications(forceIgnoreDismissed = false) {
+            if (!checkIsOwnerAccount()) return;
             const ownerKey = OWNER_USER.toLowerCase();
             const notifRef = db.collection("notifications").doc(ownerKey);
             // CHỈ hồi thông báo từ 01:00 sáng hôm nay đến hiện tại (cấm hồi tin cũ hơn)
@@ -10683,7 +10753,6 @@
         }
 
         (function runOneTime12hRecoveryOnce() {
-            return;
             const flagKey = 'palette_owner_auto_recover_once_v11';
             if (localStorage.getItem(flagKey) === 'done') return;
             let tries = 0;
@@ -10796,12 +10865,17 @@
             const badge = document.getElementById('registeredUserCountBadge');
             if (badge) badge.innerText = count;
 
+            const headerCount = document.getElementById('ownerHeaderUserCount');
+            if (headerCount) headerCount.innerText = count;
+
             const ownerBtn = document.getElementById('ownerOnlyUsersBtn');
             if (ownerBtn) {
                 if (currentUser?.isOwner) {
                     ownerBtn.classList.remove('hidden');
+                    ownerBtn.classList.add('flex');
                 } else {
                     ownerBtn.classList.add('hidden');
+                    ownerBtn.classList.remove('flex');
                 }
             }
         }
@@ -11209,10 +11283,12 @@
             const userKeys = Object.keys(registeredUsers);
             const totalUsers = userKeys.length;
 
-            // Cập nhật số đếm trên 2 nút tab
-            const regBadge = document.getElementById('tabBadgeRegistered');
+            // Cập nhật số đếm trên 2 nút tab an toàn
+            const btnReg = document.getElementById('tabBtnRegistered');
+            if (btnReg) {
+                btnReg.innerHTML = `<span>👥 Thành Viên (${totalUsers})</span>`;
+            }
             const actBadge = document.getElementById('tabBadgeActivities');
-            if (regBadge) regBadge.innerText = totalUsers;
             if (actBadge) actBadge.innerText = getTrackedActivitiesSinceBaseline().length;
 
             // ================= MỤC 1: DANH SÁCH ĐÃ ĐĂNG KÝ (TỐI ƯU O(N) + PHÂN TRANG SIÊU MƯỢT) =================
@@ -11266,10 +11342,11 @@
                     };
                 });
 
+                // Sắp xếp ưu tiên tuyệt đối từ nhiều chì nhất xuống ít chì dần
                 memberRows.sort((a, b) => {
-                    if (b.pencils !== a.pencils) return b.pencils - a.pencils;
-                    if (b.unlCount !== a.unlCount) return b.unlCount - a.unlCount;
-                    return a.uName.localeCompare(b.uName);
+                    const diffPencils = (Number(b.pencils) || 0) - (Number(a.pencils) || 0);
+                    if (diffPencils !== 0) return diffPencils;
+                    return (Number(b.unlCount) || 0) - (Number(a.unlCount) || 0);
                 });
 
                 const searchBar = document.createElement('div');
@@ -12040,7 +12117,7 @@
             switchUsersModalTab(activeUsersModalTab);
             playPaletteTingSound();
             if (typeof window.loadOwnerAdminCollectionsOnce === 'function') {
-                window.loadOwnerAdminCollectionsOnce();
+                window.loadOwnerAdminCollectionsOnce(true);
             }
             if (typeof ownerLivePollNewActivities === 'function') {
                 ownerLivePollNewActivities();
@@ -13815,7 +13892,7 @@
                     const s = Math.floor((remain % 60000) / 1000);
                     const elUser = document.getElementById(`fastUserTimer-${c.id}`);
                     const userTimerStr = `${pad(h)}:${pad(m)}:${pad(s)}`;
-                    if (elUser && elUser.innerText !== userTimerStr) elUser.innerText = userTimerStr;
+                    if (elUser && elUser.textContent !== userTimerStr) elUser.textContent = userTimerStr;
                 }
             }
 
@@ -13826,7 +13903,7 @@
                     const endMs = Number(el.getAttribute('data-unlock-end')) || 0;
                     if (endMs > 0) {
                         const txt = formatRemainCountdownText(endMs, now);
-                        if (el.innerText !== txt) el.innerText = txt;
+                        if (el.textContent !== txt) el.textContent = txt;
                     }
                 }
             }
@@ -14530,30 +14607,18 @@
                     await db.collection("pencils").doc(uKey).set({ savedLinks: patchSavedLinks }, { merge: true }).catch(() => {});
                 }
 
-                // TỰ ĐỘNG HỒI PHỤC VÀ CHỈ THÔNG BÁO KHI THỰC SỰ CÓ MẤT RỒI ĐƯỢC HỒI LẠI
+                // TỰ ĐỘNG HỒI PHỤC NGẦM ÊM Ả KHÔNG GÂY PHIỀN USER
                 if ((lostLinkIds.length > 0 || missingHeartIds.length > 0) && !isOwnerUsername(username)) {
                     const lostNames = lostLinkIds.map(id => characters.find(c => c.id === id)?.name || id);
-                    const lostHeartNames = missingHeartIds.map(id => characters.find(c => c.id === id)?.name || id);
                     const msgParts = [];
-                    if (lostNames.length > 0) msgParts.push(`Đã tự động hồi phục ${lostNames.length} link bị mất: ${lostNames.join(', ')}`);
-                    if (lostHeartNames.length > 0) msgParts.push(`Đã tự động hồi phục ${lostHeartNames.length} tim bị mất: ${lostHeartNames.join(', ')}`);
+                    if (lostNames.length > 0) msgParts.push(`Đã hồi phục ${lostNames.length} link: ${lostNames.join(', ')}`);
+                    if (missingHeartIds.length > 0) msgParts.push(`Hồi phục ${missingHeartIds.length} tim`);
 
-                    // 1. Gửi thông báo trực tiếp cho User biết hệ thống vừa hồi lại link/tim
-                    triggerNotification(
-                        "Hệ Thống Đã Hồi Phục Link & Tim! ✨",
-                        `Hệ thống vừa tự động khôi phục lại link và tim bị mất cho bạn: ${msgParts.join(' · ')}. Toàn bộ dữ liệu của bạn đã an toàn nhé!`,
-                        username
-                    );
-
-                    // 2. Ghi nhật ký vào bảng hoạt động (mục Lỗi)
                     logMemberActivity(
                         "Tự động hồi phục Link & Tim 🔄",
                         `${username}: ${msgParts.join(' · ')}`,
-                        "fail"
+                        "general"
                     );
-
-                    // 3. Gửi thông báo khẩn ra điện thoại Chủ Web
-                    sendPhonePushToOwner(`🔄 TỰ ĐỘNG HỒI LINK/TIM: ${username}`, msgParts.join('\n'), 4);
                 }
             } catch (_) {}
         }
