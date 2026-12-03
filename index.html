@@ -3699,8 +3699,7 @@
 
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
-        db.settings({ experimentalAutoDetectLongPolling: true });
-        // Bật bộ nhớ đệm IndexedDB: Vào lại web là hiện dữ liệu tức thì không cần chờ tải lại từ đầu
+        // Bật bộ nhớ đệm IndexedDB: Vào lại web là hiện dữ liệu tức thì trong 0 giây
         db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
 
         let tesseractLoadPromise = null;
@@ -7296,36 +7295,9 @@
                 }
             };
 
-            window.startCharactersRealtimeForOwner = () => {
-                if (window._ownerCharsUnsub) return;
-                window._ownerCharsUnsub = db.collection("characters").onSnapshot(applyCharactersSnapshotData, handleCharactersLoadError);
-            };
-
-            if (checkIsOwnerAccount()) {
-                window.startCharactersRealtimeForOwner();
-            } else {
-                const charsCacheTs = Number(localStorage.getItem('palette_chars_cache_ts')) || 0;
-                const hasValidCache = Array.isArray(characters) && characters.length > 0 && (Date.now() - charsCacheTs < 5 * 60 * 1000);
-                if (hasValidCache && !pendingFastLinkCharId) {
-                    charactersSyncedFromServer = true;
-                    updateFastColorSubtitle();
-                    updateGuide24hText();
-                } else if (hasValidCache && pendingFastLinkCharId) {
-                    charactersSyncedFromServer = true;
-                    db.collection("characters").doc(pendingFastLinkCharId).get().then(doc => {
-                        if (doc.exists) {
-                            const updated = { id: doc.id, ...doc.data(), status: doc.data().status || 'locked' };
-                            const idx = characters.findIndex(c => c.id === doc.id);
-                            if (idx !== -1) characters[idx] = updated;
-                            else characters.push(updated);
-                            window.saveCharactersCacheSafely(characters);
-                        }
-                        tryHandlePendingFastLink();
-                    }).catch(() => tryHandlePendingFastLink());
-                } else {
-                    db.collection("characters").get().then(applyCharactersSnapshotData).catch(handleCharactersLoadError);
-                }
-            }
+            // MỌI THÀNH VIÊN ĐỀU NHẬN CẬP NHẬT REALTIME NGAY TỨC THÌ (KHI CHỦ WEB SỬA LÀ HIỆN NGAY)
+            if (window._charsRealtimeUnsub) { window._charsRealtimeUnsub(); window._charsRealtimeUnsub = null; }
+            window._charsRealtimeUnsub = db.collection("characters").onSnapshot(applyCharactersSnapshotData, handleCharactersLoadError);
 
             window.extractNestedMapFromDocData = function(data, fieldName) {
                 const res = { ...((data && typeof data[fieldName] === 'object' && data[fieldName]) ? data[fieldName] : {}) };
@@ -8114,13 +8086,17 @@
                 window.startCharactersRealtimeForOwner();
             }
 
-            // Lắng nghe hoạt động liên tục (tăng dung lượng, không đóng khung ở 80)
-            db.collection("activities").orderBy("createdAt", "desc").limit(300).onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
-                handleActivitiesSnapshot(snapshot);
-            }, (err) => {
-                console.warn("Snapshot activities fallback:", err);
-                db.collection("activities").limit(200).onSnapshot(handleActivitiesSnapshot, () => {});
-            });
+            // LẮNG NGHE CHUẨN XÁC HOẠT ĐỘNG HÔM NAY (KHÔNG BỊ KẸT CỨNG CON SỐ 300)
+            const cutoffTodayForAct = getTodaySixHourCutoffMs();
+            db.collection("activities")
+                .where("createdAt", ">=", cutoffTodayForAct)
+                .orderBy("createdAt", "desc")
+                .onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
+                    handleActivitiesSnapshot(snapshot);
+                }, (err) => {
+                    // Fallback an toàn nếu cần index
+                    db.collection("activities").orderBy("createdAt", "desc").limit(100).onSnapshot(handleActivitiesSnapshot, () => {});
+                });
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
 
@@ -11797,12 +11773,9 @@
             });
 
             try {
-                // 1. Quét song song toàn bộ các nguồn TỪ 01:00 SÁNG HÔM NAY trên Server
-                const deepScan = Boolean(forceIgnoreDismissed || !silent);
-                const [actSnap, cmtSnap, unlockTsSnap, sosSnap, manSnap, pingSnap, cmtRewSnap, newUsersSnap, checkinsSnap, proofSnap] = await Promise.all([
+                // 1. Quét thông minh chỉ các dữ liệu phát sinh từ 1h sáng hôm nay (chống nghẽn mạng)
+                const [actSnap, sosSnap, manSnap, pingSnap, cmtRewSnap, newUsersSnap, checkinsSnap, proofSnap] = await Promise.all([
                     fetchServerFirst(db.collection("activities").where("createdAt", ">=", cutoffMs)).catch(() => null),
-                    deepScan ? fetchServerFirst(db.collection("comments")).catch(() => null) : Promise.resolve(null),
-                    deepScan ? fetchServerFirst(db.collection("unlock_timestamps")).catch(() => null) : Promise.resolve(null),
                     fetchServerFirst(db.collection("sos_bug_reports").where("createdAt", ">=", cutoffMs)).catch(() => null),
                     fetchServerFirst(db.collection("manual_proof_requests").where("createdAt", ">=", cutoffMs)).catch(() => null),
                     fetchServerFirst(db.collection("pencil_requests").where("createdAt", ">=", cutoffMs)).catch(() => null),
