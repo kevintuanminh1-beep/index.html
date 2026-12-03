@@ -1719,7 +1719,7 @@
                 </button>
             </div>
             <p class="text-[10px] text-pink-200/70 mt-1.5 text-center px-4">
-                Bấm vào tim nhân vật để lưu giữ vĩnh viễn. Nếu quên bấm tim, sau 1 ngày bạn sẽ phải làm lại thủ tục để lấy lại link nhé!
+                Bấm vào tim nhân vật để lưu giữ link vĩnh viễn nhé!
             </p>
             <div id="currentCharGallery" class="hidden mt-2 w-full flex flex-wrap justify-center gap-2"></div>
         </div>
@@ -4484,8 +4484,9 @@
         let isTrackLongPressTriggered = false;
 
         function checkIsOwnerAccount() {
-            if (currentUser?.isOwner) return true;
-            if (currentUser?.username?.toLowerCase() === OWNER_USER.toLowerCase()) return true;
+            if (currentUser) {
+                return Boolean(currentUser.isOwner || currentUser.username?.toLowerCase() === OWNER_USER.toLowerCase());
+            }
             try {
                 const saved = JSON.parse(localStorage.getItem('palette_persistent_user') || '{}');
                 if (saved?.username?.toLowerCase() === OWNER_USER.toLowerCase() || saved?.isOwner) return true;
@@ -6441,18 +6442,15 @@
                 return;
             }
 
-            const now = Date.now();
             box.innerHTML = matches.map(c => {
-                const isUnlocked = userUnlockedState[currentUser?.username]?.[c.id] === true;
-                const timerEnd = userUnlockTimers[currentUser?.username]?.[c.id] || userUnlockTimers[currentUser?.username?.toLowerCase()]?.[c.id];
-                const isCountingDown = Boolean(!isUnlocked && timerEnd && now < timerEnd);
+                const isUnlocked = window.hasCurrentUserUnlockedChar(c.id);
                 return `
                     <div onclick="selectRedeemSuggestion('${c.id}')" class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white/10 cursor-pointer transition select-none">
                         <img src="${getSafeCatboxImgUrl(c.image)}" referrerpolicy="no-referrer" onerror="handleCatboxImgError(this, '${cmtEsc(c.image)}')" class="w-7 h-7 rounded-lg object-cover shrink-0 border border-white/10">
                         <span class="text-xs font-bold text-pink-200 truncate flex-1 text-left">${c.name}</span>
                         ${isUnlocked
                             ? '<span class="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-300/30 px-1.5 py-0.5 rounded-full font-bold">Đã mở</span>'
-                            : (isCountingDown ? '<span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-300/30 px-1.5 py-0.5 rounded-full font-bold">Đang đợi</span>' : (isFastCharActive(c) ? '<span class="text-[9px] bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-300/30 px-1.5 py-0.5 rounded-full font-bold">Nhanh nhẹn</span>' : ''))}
+                            : (isFastCharActive(c) ? '<span class="text-[9px] bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-300/30 px-1.5 py-0.5 rounded-full font-bold">Nhanh nhẹn</span>' : '')}
                     </div>
                 `;
             }).join('');
@@ -6501,9 +6499,7 @@
                 imgEl.src = getSafeCatboxImgUrl(char.image);
             }
 
-            const isUnlocked = userUnlockedState[currentUser?.username]?.[char.id] === true;
-            const timerEnd = userUnlockTimers[currentUser?.username]?.[char.id] || userUnlockTimers[currentUser?.username?.toLowerCase()]?.[char.id];
-            const isCountingDown = Boolean(!isUnlocked && timerEnd && Date.now() < timerEnd);
+            const isUnlocked = window.hasCurrentUserUnlockedChar(char.id);
             if (btn) {
                 if (isUnlocked) {
                     btn.className = "jelly-btn w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-lg";
@@ -6512,10 +6508,6 @@
                 } else if (char.status === 'closed') {
                     btn.className = "w-full bg-red-500/20 text-red-200 border border-red-400/40 font-bold text-xs py-2.5 px-3 rounded-xl cursor-not-allowed";
                     btn.innerText = "Link nhân vật hiện đang fix";
-                    btn.onclick = null;
-                } else if (isCountingDown) {
-                    btn.className = "w-full bg-amber-500/20 text-amber-200 border border-amber-300/40 font-bold text-xs py-2.5 px-3 rounded-xl cursor-not-allowed";
-                    btn.innerText = "⏳ Đang đếm ngược chờ mở link";
                     btn.onclick = null;
                 } else if (isFastCharActive(char)) {
                     btn.className = "jelly-btn w-full bg-gradient-to-r from-fuchsia-500 to-pink-500 hover:brightness-110 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl shadow-lg active:scale-95 transition";
@@ -6651,6 +6643,11 @@
 
                 userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
                 userUnlockedState[currentUser.username] = nextUnlocked;
+                userUnlockedState[uKey] = nextUnlocked;
+                window._unlockedExactMap = { ...(window._unlockedExactMap || {}), [targetChar.id]: true };
+                recordUserUnlockTimestamp(currentUser.username, targetChar.id);
+                await autoHeartCharOnUnlock(currentUser.username, targetChar.id);
+
                 updatePencilUI();
                 renderRedeemSelectOptions();
                 renderUnlockedCharListInModal();
@@ -6659,8 +6656,6 @@
                 renderFastColorCenter();
                 createPencilSparkles();
 
-                recordUserUnlockTimestamp(currentUser.username, targetChar.id);
-                await autoHeartCharOnUnlock(currentUser.username, targetChar.id);
                 if (selectedMiniRedeemChar && selectedMiniRedeemChar.id === targetChar.id) {
                     openMiniRedeemModal(targetChar);
                 }
@@ -6673,8 +6668,8 @@
                     triggerNotification("🔓 Đổi 10 Chì mở link", `${currentUser.username} vừa dùng 10 Chì mở khóa link "${targetChar.name}".`, OWNER_USER);
                 }
                 sendPhonePushToOwner(`🔓 Đổi 10 chì mở link: ${currentUser.username}`, `Nhân vật: ${targetChar.name}`, 4);
-                triggerNotification("Mở Khóa Link Thành Công!", `Bạn đã dùng 10 Bút Chì Màu mở khóa link của "${targetChar.name}"! Nhớ bấm thả tim lưu giữ, nếu quên sau 1 ngày sẽ phải làm lại thủ tục để lấy lại link nhé.`, currentUser.username);
-                alert(`🎉 Chúc mừng! Bạn đã đổi 10 Bút Chì Màu và mở khóa link của "${targetChar.name}"! Nhớ bấm thả tim để lưu giữ vĩnh viễn, nếu quên sau 1 ngày bạn sẽ phải làm lại thủ tục để lấy lại link nhé.`);
+                triggerNotification("Mở Khóa Link Thành Công!", `Bạn đã dùng 10 Bút Chì Màu mở khóa link của "${targetChar.name}"! Nhớ bấm thả tim để lưu giữ link vĩnh viễn nhé.`, currentUser.username);
+                alert(`🎉 Chúc mừng! Bạn đã đổi 10 Bút Chì Màu và mở khóa link của "${targetChar.name}"! Nhớ bấm thả tim để lưu giữ link vĩnh viễn nhé.`);
                 if (targetChar.status === 'unlocked_24h' && targetChar.aiStudioUrl) {
                     window.open(targetChar.aiStudioUrl, '_blank');
                 }
@@ -7340,41 +7335,89 @@
                 }
             }
 
+            window.extractNestedMapFromDocData = function(data, fieldName) {
+                const res = { ...((data && typeof data[fieldName] === 'object' && data[fieldName]) ? data[fieldName] : {}) };
+                if (data && typeof data === 'object') {
+                    const prefix = fieldName + '.';
+                    Object.keys(data).forEach(k => {
+                        if (k.startsWith(prefix) && data[k] === true) {
+                            res[k.slice(prefix.length)] = true;
+                        }
+                    });
+                }
+                return res;
+            };
+
+            window._hardLockUnlockedMem = window._hardLockUnlockedMem || {};
+            window._hardLockHeartsMem = window._hardLockHeartsMem || {};
+            window.getCachedHardLockUnlocked = function(uKey) {
+                if (!uKey) return {};
+                if (!window._hardLockUnlockedMem[uKey]) {
+                    window._hardLockUnlockedMem[uKey] = safeParseLocalJson(`palette_hard_lock_unlocked_${uKey}`, {});
+                }
+                return window._hardLockUnlockedMem[uKey];
+            };
+            window.getCachedHardLockHearts = function(uKey) {
+                if (!uKey) return {};
+                if (!window._hardLockHeartsMem[uKey]) {
+                    window._hardLockHeartsMem[uKey] = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
+                }
+                return window._hardLockHeartsMem[uKey];
+            };
+
+            window.hasCurrentUserUnlockedChar = function(charId) {
+                if (!currentUser || !charId) return false;
+                const uName = currentUser.username;
+                const uKey = getCurrentUserKey() || uName.toLowerCase();
+                if (userUnlockedState[uName]?.[charId] === true || userUnlockedState[uKey]?.[charId] === true) return true;
+                if (userPencilsData[uKey]?.savedLinks?.[charId] === true) return true;
+                return window.getCachedHardLockUnlocked(uKey)[charId] === true;
+            };
+
             window.hasLikesSynced = true;
             window.hasLikesServerSynced = true;
             window._serverLikesMap = {};
             window._fetchedLikeCharIds = new Set();
-            window.loadLikesForSingleChar = async (charId) => {
-                if (!charId || window._fetchedLikeCharIds.has(charId)) return;
+            window._fetchedLikeAt = {};
+            window.loadLikesForSingleChar = async (charId, forceRefresh = false) => {
+                if (!charId) return;
+                const nowMs = Date.now();
+                const lastAt = window._fetchedLikeAt[charId] || 0;
+                if (!forceRefresh && window._fetchedLikeCharIds.has(charId) && (nowMs - lastAt < 15000)) return;
                 window._fetchedLikeCharIds.add(charId);
+                window._fetchedLikeAt[charId] = nowMs;
                 try {
-                    const doc = await db.collection("likes").doc(charId).get();
-                    const arr = (doc.exists && Array.isArray(doc.data()?.users)) ? [...doc.data().users] : [];
-                    window._serverLikesMap[charId] = [...arr];
+                    const likeRef = db.collection("likes").doc(charId);
+                    const doc = await likeRef.get({ source: 'server' }).catch(() => likeRef.get());
+                    const rawArr = (doc.exists && Array.isArray(doc.data()?.users)) ? [...doc.data().users] : [];
+                    window._serverLikesMap[charId] = [...rawArr];
+                    const arr = [...rawArr];
+
                     if (currentUser?.username) {
                         const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+                        const uLow = currentUser.username.toLowerCase();
                         const canonical = getCurrentUserUnlockedDocId() || currentUser.username;
+                        const cLow = canonical.toLowerCase();
                         const hardHearts = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
-                        const unlockedLocal = userUnlockedState[currentUser.username] || {};
-                        if (hardHearts[charId] === true || unlockedLocal[charId] === true) {
-                            const exists = arr.some(u => {
-                                const low = String(u || '').toLowerCase();
-                                return low === uKey || low === currentUser.username.toLowerCase() || low === canonical.toLowerCase();
-                            });
-                            if (!exists) arr.push(canonical);
+                        const isUnlockedForMe = window.hasCurrentUserUnlockedChar(charId);
+                        const shouldHaveHeart = (hardHearts[charId] === true || isUnlockedForMe);
+
+                        const existsInArr = (list) => list.some(u => {
+                            const low = String(u || '').trim().toLowerCase();
+                            return low === uKey || low === cLow || (cLow === uLow && low === uLow);
+                        });
+
+                        if (shouldHaveHeart) {
+                            if (!existsInArr(arr)) arr.push(canonical);
+                            if (!existsInArr(window._serverLikesMap[charId])) {
+                                window._serverLikesMap[charId].push(canonical);
+                                likeRef.set({
+                                    users: firebase.firestore.FieldValue.arrayUnion(canonical)
+                                }, { merge: true }).catch(() => {});
+                            }
                         }
                     }
                     charLikesData[charId] = arr;
-                    if (currentUser?.username && userUnlockedState[currentUser.username]?.[charId] === true) {
-                        const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
-                        const canonical = getCurrentUserUnlockedDocId() || currentUser.username;
-                        if (!window._serverLikesMap[charId].includes(canonical)) {
-                            window._serverLikesMap[charId].push(canonical);
-                            db.collection("likes").doc(charId).set({
-                                users: firebase.firestore.FieldValue.arrayUnion(canonical)
-                            }, { merge: true }).catch(() => {});
-                        }
-                    }
                     if (activeChar && activeChar.id === charId) updateHeartUI();
                 } catch (_) {}
             };
@@ -7683,7 +7726,12 @@
 
             pencilsUnsub = db.collection("pencils").doc(uKey).onSnapshot(doc => {
                 if (!doc.metadata.fromCache) window.hasPencilsServerSynced = true;
-                const rawData = doc.exists ? doc.data() : { count: 0 };
+                const rawDoc = doc.exists ? (doc.data() || { count: 0 }) : { count: 0 };
+                const rawData = {
+                    ...rawDoc,
+                    savedLinks: window.extractNestedMapFromDocData(rawDoc, 'savedLinks'),
+                    heartedChars: window.extractNestedMapFromDocData(rawDoc, 'heartedChars')
+                };
                 if (isOwnerUsername(username)) {
                     if (!doc.exists || rawData.count !== 10) {
                         db.collection("pencils").doc(uKey).set({ count: 10 }, { merge: true }).catch(() => {});
@@ -7699,9 +7747,6 @@
                 if (detailBox && activeChar && isFastCharActive(activeChar)) {
                     detailBox.innerHTML = getCmtRewardSectionHtml(activeChar);
                 }
-                if (!doc.metadata.fromCache) {
-                    checkAndLockExpiredUnheartedLinks(username);
-                }
             });
 
             window._unlockedExactMap = {};
@@ -7711,13 +7756,13 @@
             if (window._unlockTimestampsUnsub) { window._unlockTimestampsUnsub(); window._unlockTimestampsUnsub = null; }
 
             unlockedUnsub = db.collection("unlocked").doc(unlDocId).onSnapshot(doc => {
-                window._unlockedExactMap = doc.exists ? (doc.data().chars || {}) : {};
+                window._unlockedExactMap = doc.exists ? window.extractNestedMapFromDocData(doc.data(), 'chars') : {};
                 applyMergedUnlockedForUser();
             });
 
             if (unlDocId !== uKey) {
                 window._unlockedLowerUnsub = db.collection("unlocked").doc(uKey).onSnapshot(doc => {
-                    window._unlockedLowerMap = doc.exists ? (doc.data().chars || {}) : {};
+                    window._unlockedLowerMap = doc.exists ? window.extractNestedMapFromDocData(doc.data(), 'chars') : {};
                     applyMergedUnlockedForUser();
                 }, () => {});
             }
@@ -8138,13 +8183,20 @@
                         db.collection("unlock_timers").get()
                     ]);
                     uSnap.forEach(doc => { registeredUsers[doc.id] = doc.data(); });
-                    pSnap.forEach(doc => { userPencilsData[doc.id.toLowerCase()] = doc.data() || { count: 0 }; });
+                    pSnap.forEach(doc => {
+                        const d = doc.data() || { count: 0 };
+                        userPencilsData[doc.id.toLowerCase()] = {
+                            ...d,
+                            savedLinks: window.extractNestedMapFromDocData(d, 'savedLinks'),
+                            heartedChars: window.extractNestedMapFromDocData(d, 'heartedChars')
+                        };
+                    });
 
                     const groupedByLower = {};
                     const rawDocsByLower = {};
                     unlSnap.forEach(doc => {
                         const low = doc.id.toLowerCase();
-                        const chars = doc.data()?.chars || {};
+                        const chars = window.extractNestedMapFromDocData(doc.data(), 'chars');
                         if (!groupedByLower[low]) groupedByLower[low] = {};
                         if (!rawDocsByLower[low]) rawDocsByLower[low] = [];
                         rawDocsByLower[low].push(doc.id);
@@ -8412,13 +8464,10 @@
                 durationStr = totalMins >= 60 ? `${Math.round(totalMins / 6) / 10} giờ` : `${totalMins} phút`;
             }
             const isNoEvent = fastChar && !isFastCharInInstantWindow(fastChar);
-            const waitMs = (fastChar && typeof fastChar.unlockWaitMs === 'number' && fastChar.unlockWaitMs > 0) ? fastChar.unlockWaitMs : 7200000;
-            const waitLabel = waitMs >= 3600000 ? `${Math.round(waitMs / 3600000 * 10) / 10} tiếng` : `${Math.round(waitMs / 60000)} phút`;
-
             if (isNoEvent) {
-                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt tại Sắc Màu Nhanh Nhẹn (không cần feedback hay join Discord).<br>• <b>Cách lấy:</b> Thả tim và nộp ảnh Facebook hợp lệ, sau khi ảnh được duyệt là mở khóa link ngay.-`; 
+                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt tại Sắc Màu Nhanh Nhẹn (không cần feedback hay join Discord).<br>• <b>Cách lấy:</b> Thả tim và nộp ảnh Facebook hợp lệ, sau khi ảnh được duyệt là <b>mở khóa link ngay lập tức</b>.`;
             } else {
-                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt khi Palette up plot mới (không cần feedback hay join Discord).<br>• <b>Trong ${durationStr} đầu:</b> Nộp ảnh Facebook được duyệt thành công sẽ <b>mở khóa link ngay lập tức</b>.<br>• <b>Sau ${durationStr}:</b> Nhân vật sẽ tự động chuyển sang chế độ mở link sau khi duyệt ảnh Facebook.`;
+                descEl.innerHTML = `• <b>Đặc điểm:</b> Dành cho char đang mở đợt khi Palette up plot mới (không cần feedback hay join Discord).<br>• <b>Trong ${durationStr} đầu:</b> Nộp ảnh Facebook được duyệt thành công sẽ <b>mở khóa link ngay lập tức</b>.<br>• <b>Sau ${durationStr}:</b> Nộp ảnh Facebook được duyệt thành công vẫn mở khóa link ngay lập tức.`;
             }
         }
 
@@ -8856,34 +8905,38 @@
             if (!uKey || !charId) return;
             try {
                 const hKey = `palette_hard_lock_hearts_${uKey}`;
-                const map = safeParseLocalJson(hKey, {});
+                const map = window.getCachedHardLockHearts ? window.getCachedHardLockHearts(uKey) : safeParseLocalJson(hKey, {});
                 if (map[charId] !== true) {
                     map[charId] = true;
+                    if (window._hardLockHeartsMem) window._hardLockHeartsMem[uKey] = map;
                     localStorage.setItem(hKey, JSON.stringify(map));
                 }
             } catch (_) {}
         }
 
-        // Chạy ngầm: Tự động thả tim & lưu vĩnh viễn char vào Bức tranh hoàn chỉnh cho user (tăng thực ngay lập tức trên Firestore)
+        // Tự động tăng +1 tim & khóa cứng mở link vĩnh viễn cho user trên Firestore lẫn máy cá nhân
         async function autoHeartCharOnUnlock(username, charId) {
             if (!username || !charId) return;
             const uKey = getUserStorageKey(username) || String(username).trim().toLowerCase();
-            const canonical = getUserUnlockedDocId(uKey) || registeredUsers[uKey]?.username || username;
+            const regUser = registeredUsers[uKey];
+            const canonical = (currentUser && getCurrentUserKey() === uKey)
+                ? (getCurrentUserUnlockedDocId() || currentUser.username)
+                : (regUser?.unlockedDocId || regUser?.username || username);
             const uLow = String(username).trim().toLowerCase();
             const cLow = String(canonical).trim().toLowerCase();
+            const isSameUserIdentity = (u) => {
+                const low = String(u || '').trim().toLowerCase();
+                return low === uKey || low === cLow || (cLow === uLow && low === uLow);
+            };
 
             if (!charLikesData[charId]) charLikesData[charId] = [];
             const likesArr = charLikesData[charId];
-            const alreadyLikedLocal = likesArr.some(u => {
-                const low = String(u || '').trim().toLowerCase();
-                return low === uKey || low === uLow || low === cLow;
-            });
-            if (!alreadyLikedLocal) {
+            if (!likesArr.some(isSameUserIdentity)) {
                 likesArr.push(canonical);
             }
 
             const serverLikesArr = (window._serverLikesMap && Array.isArray(window._serverLikesMap[charId])) ? window._serverLikesMap[charId] : [];
-            const hasExactOnServer = serverLikesArr.includes(canonical);
+            const hasExactOnServer = serverLikesArr.some(isSameUserIdentity);
 
             if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
             if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
@@ -8891,15 +8944,28 @@
             userPencilsData[uKey].heartedChars[charId] = true;
             userPencilsData[uKey].savedLinks[charId] = true;
             markLocalHardLockedHeart(uKey, charId);
+
             try {
                 const lPermKey = `palette_hard_lock_unlocked_${uKey}`;
-                const lPermMap = safeParseLocalJson(lPermKey, {});
-                lPermMap[charId] = true;
-                localStorage.setItem(lPermKey, JSON.stringify(lPermMap));
+                const lPermMap = window.getCachedHardLockUnlocked ? window.getCachedHardLockUnlocked(uKey) : safeParseLocalJson(lPermKey, {});
+                if (lPermMap[charId] !== true) {
+                    lPermMap[charId] = true;
+                    if (window._hardLockUnlockedMem) window._hardLockUnlockedMem[uKey] = lPermMap;
+                    localStorage.setItem(lPermKey, JSON.stringify(lPermMap));
+                }
             } catch (_) {}
 
-            if (activeChar && activeChar.id === charId && currentUser && (getCurrentUserKey() === uKey || currentUser.username.toLowerCase() === uLow)) {
-                updateHeartUI();
+            const isCurrentTarget = Boolean(currentUser && (getCurrentUserKey() === uKey || (cLow === currentUser.username.toLowerCase())));
+            if (isCurrentTarget) {
+                if (!userUnlockedState[currentUser.username]) userUnlockedState[currentUser.username] = {};
+                userUnlockedState[currentUser.username][charId] = true;
+                if (!userUnlockedState[uKey]) userUnlockedState[uKey] = {};
+                userUnlockedState[uKey][charId] = true;
+                window._unlockedExactMap = { ...(window._unlockedExactMap || {}), [charId]: true };
+                if (activeChar && activeChar.id === charId) {
+                    updateHeartUI();
+                    updateAIStudioButton();
+                }
             }
 
             try {
@@ -8908,16 +8974,19 @@
                         ? db.collection("likes").doc(charId).set({ users: firebase.firestore.FieldValue.arrayUnion(canonical) }, { merge: true })
                         : Promise.resolve(),
                     db.collection("pencils").doc(uKey).set({
-                        [`heartedChars.${charId}`]: true,
-                        [`savedLinks.${charId}`]: true
+                        heartedChars: { [charId]: true },
+                        savedLinks: { [charId]: true }
                     }, { merge: true }),
                     db.collection("unlocked").doc(canonical).set({
-                        [`chars.${charId}`]: true
+                        chars: { [charId]: true }
                     }, { merge: true })
                 ]);
                 if (!window._serverLikesMap) window._serverLikesMap = {};
                 if (!Array.isArray(window._serverLikesMap[charId])) window._serverLikesMap[charId] = [];
                 if (!hasExactOnServer) window._serverLikesMap[charId].push(canonical);
+                if (isCurrentTarget && activeChar && activeChar.id === charId) {
+                    updateHeartUI();
+                }
             } catch (_) {}
         }
 
@@ -11227,7 +11296,7 @@
                 const searchBar = document.createElement('div');
                 searchBar.className = "mb-2 shrink-0";
                 searchBar.innerHTML = `
-                    <input id="ownerMemberSearchInput" type="text" value="${cmtEsc(ownerMemberSearchKeyword)}" oninput="ownerMemberSearchKeyword = this.value; window._usersModalDisplayLimit = 30; renderUsersModalContent(); document.getElementById('ownerMemberSearchInput')?.focus();" placeholder="🔍 Tìm tên thành viên trong ${totalUsers} người..." class="w-full bg-black/45 border border-white/15 focus:border-pink-300/60 rounded-2xl px-3 py-2 text-xs text-white placeholder-sky-200/45 outline-none">
+                    <input id="ownerMemberSearchInput" type="text" value="${cmtEsc(ownerMemberSearchKeyword)}" oninput="ownerMemberSearchKeyword = this.value; window._usersModalDisplayLimit = 30; clearTimeout(window._ownerSearchTimer); window._ownerSearchTimer = setTimeout(() => { renderUsersModalContent(); const inp = document.getElementById('ownerMemberSearchInput'); if (inp) { inp.focus(); const len = inp.value.length; try { inp.setSelectionRange(len, len); } catch(_){} } }, 140);" placeholder="🔍 Tìm tên thành viên trong ${totalUsers} người..." class="w-full bg-black/45 border border-white/15 focus:border-pink-300/60 rounded-2xl px-3 py-2 text-xs text-white placeholder-sky-200/45 outline-none">
                 `;
                 container.appendChild(searchBar);
 
@@ -13515,13 +13584,7 @@
         }
 
         function buildFastColorCardHtml(c, customImageBlockHtml = null) {
-            const isUnlocked = userUnlockedState[currentUser?.username]?.[c.id] === true;
-            const timerEnd = userUnlockTimers[currentUser?.username]?.[c.id] || userUnlockTimers[currentUser?.username?.toLowerCase()]?.[c.id];
-            const isCountingDown = Boolean(!isUnlocked && timerEnd && Date.now() < timerEnd);
-            const curPencilsFast = currentUser ? getUserPencilCount(currentUser.username) : 0;
-            const hasTenPencils = curPencilsFast >= 10;
-            const hasSixPencils = curPencilsFast >= 6;
-            const safeCharId = cmtSafeId(c.id);
+            const isUnlocked = window.hasCurrentUserUnlockedChar(c.id);
 
             let actionButtonHtml = '';
             if (isUnlocked) {
@@ -13529,18 +13592,6 @@
                     <button onclick="openCharAiLinkAndSave('${c.id}', '${cmtEsc(c.aiStudioUrl)}')" class="jelly-btn w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:brightness-110 font-black text-xs py-3 px-4 rounded-xl text-white shadow-lg active:scale-95 transition animate-bounce">
                         🔓 ĐÃ MỞ KHÓA - Mở Link ${c.name} Ngay!
                     </button>
-                `;
-            } else if (isCountingDown) {
-                const isOwner = checkIsOwnerAccount();
-                actionButtonHtml = `
-                    <div class="w-full space-y-2">
-                        <button onclick="handleFastCountdownClick('${c.id}')" class="w-full bg-amber-500/25 border border-amber-300/50 text-amber-200 font-extrabold text-xs py-3 px-4 rounded-xl shadow-lg transition flex items-center justify-center gap-2">
-                            <span>⏳ Đang đếm ngược:</span>
-                            <span id="fastUserTimer-${c.id}" class="font-mono font-black text-sm text-amber-300">--:--:--</span>
-                            <span>mở link</span>
-                        </button>
-                        ${isOwner ? `<button onclick="ownerForceUnlockForUser('${currentUser.username}', '${c.id}')" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-[11px] py-1.5 rounded-xl shadow active:scale-95 transition">⚡ Chủ Web: Mở Link Ngay Lập Tức</button>` : ''}
-                    </div>
                 `;
             } else {
                 actionButtonHtml = `
@@ -13554,13 +13605,7 @@
 
             const inInstantWindow = isFastCharInInstantWindow(c);
             const opensImmediately = isFastCharOpensImmediately(c);
-            const wMs = (typeof c.unlockWaitMs === 'number' && c.unlockWaitMs > 0) ? c.unlockWaitMs : 7200000;
-            const wLabel = wMs >= 3600000 ? `${Math.round(wMs / 3600000 * 10) / 10} tiếng` : `${Math.round(wMs / 60000)} phút`;
-            const noteHtml = opensImmediately
-                ? "✨ Đang trong đợt mở nhanh: Duyệt ảnh Facebook thành công là mở khóa link NGAY LẬP TỨC không cần chờ!"
-                : (inInstantWindow
-                    ? `⏳ Đang trong đợt sự kiện: Sau khi duyệt ảnh Facebook, hệ thống sẽ đếm ngược ${wLabel} để mở link.`
-                    : '');
+            const noteHtml = "✨ Duyệt ảnh Facebook thành công là mở khóa link NGAY LẬP TỨC không cần chờ!";
 
             const imageBlockHtml = customImageBlockHtml || buildFastImageStackHtml([c], 0);
             const ownerCopyLinkBtnHtml = checkIsOwnerAccount() ? `
@@ -13924,7 +13969,7 @@
 
             const isOwnerViewing = checkIsOwnerAccount();
             const filtered = characters.filter(c => {
-                const isUnlockedByMe = Boolean(currentUser && userUnlockedState[currentUser.username]?.[c.id] === true);
+                const isUnlockedByMe = window.hasCurrentUserUnlockedChar(c.id);
                 if (!isOwnerViewing && isFastCharActive(c) && !isUnlockedByMe) return false;
                 const matchesCategory = (selectedCategories.length === 0) || (c.tags && selectedCategories.every(sel => c.tags.includes(sel)));
                 const matchesSearch = (!storySearchKeyword) || (c.name && c.name.toLowerCase().includes(storySearchKeyword));
@@ -13962,6 +14007,7 @@
             // Kiểm tra xem nhân vật MỚI NHẤT đứng đầu bảng có phải là Nhanh Nhẹn hay không
             const newestChar = filtered[0];
             const isFirstCharFast = (storySortOrder === 'newest' && storyCurrentPage === 1 && newestChar && isFastCharActive(newestChar));
+            const listFrag = document.createDocumentFragment();
 
             paginatedChars.forEach((c, index) => {
                 // CHỈ hiện thẻ to khi đây đúng là nhân vật MỚI NHẤT và đang ở chế độ Mới Nhất
@@ -13969,7 +14015,7 @@
                     const card = document.createElement('div');
                     card.className = "col-span-full w-full fast-center-card p-5 md:p-6 rounded-3xl flex flex-col items-center mb-2 relative cursor-pointer active:scale-98 transition";
                     card.onclick = () => openCharDetail(c);
-                    const isUnlocked = userUnlockedState[currentUser?.username]?.[c.id] === true;
+                    const isUnlocked = window.hasCurrentUserUnlockedChar(c.id);
                     const inInstant = isFastCharInInstantWindow(c);
                     const opensImmediate = isFastCharOpensImmediately(c);
 
@@ -13998,7 +14044,7 @@
                             </span>
                         </div>
                     `;
-                    list.appendChild(card);
+                    listFrag.appendChild(card);
                     return;
                 }
 
@@ -14028,8 +14074,9 @@
                         <svg class="w-5 h-5 text-pink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
                     </div>
                 `;
-                list.appendChild(card);
+                listFrag.appendChild(card);
             });
+            list.appendChild(listFrag);
 
             renderStoryPagination(totalPages);
             updateCountdownDisplayOnly();
@@ -14163,8 +14210,8 @@
             const cLow = canonical.toLowerCase();
 
             const isLikedByLikes = currentUser ? likesArr.some(u => {
-                const low = String(u || '').toLowerCase();
-                return low === uKey || low === uLow || low === cLow;
+                const low = String(u || '').trim().toLowerCase();
+                return low === uKey || low === cLow || (cLow === uLow && low === uLow);
             }) : false;
             const isLiked = currentUser ? isCharHeartedByUser(activeChar.id, uName) : false;
 
@@ -14200,28 +14247,23 @@
             const uLow = uName.toLowerCase();
             const cLow = unlDocId.toLowerCase();
 
-            const isUnlockedNow = Boolean(
-                userUnlockedState[uName]?.[charId] === true ||
-                userUnlockedState[uKey]?.[charId] === true ||
-                userPencilsData[uKey]?.savedLinks?.[charId] === true ||
-                window._unlockedExactMap?.[charId] === true
-            );
+            const isUnlockedNow = window.hasCurrentUserUnlockedChar(charId) || window._unlockedExactMap?.[charId] === true;
 
             if (!charLikesData[charId]) charLikesData[charId] = [];
             const likesArr = charLikesData[charId];
             const index = likesArr.findIndex(u => {
-                const low = String(u || '').toLowerCase();
-                return low === uKey || low === uLow || low === cLow;
+                const low = String(u || '').trim().toLowerCase();
+                return low === uKey || low === cLow || (cLow === uLow && low === uLow);
             });
             const isCurrentlyLiked = isCharHeartedByUser(charId, uName);
             const likeRef = db.collection("likes").doc(charId);
             const pencilRef = db.collection("pencils").doc(uKey);
 
-            // Nếu đã mở khóa link thì tim luôn được giữ vĩnh viễn, không cho bỏ tim nhầm
+            // Nếu đã mở khóa link thì giữ tim & giữ link vĩnh viễn, không cho bỏ tim nhầm
             if (isUnlockedNow) {
                 await autoHeartCharOnUnlock(uName, charId);
                 updateHeartUI();
-                showInAppNotifyToast("💖 Đã lưu giữ vĩnh viễn", `"${charName}" đã được hệ thống tự động thả tim & lưu giữ vĩnh viễn cho bạn!`);
+                showInAppNotifyToast("💖 Đã lưu giữ vĩnh viễn", `"${charName}" đã được lưu giữ link vĩnh viễn cho bạn rồi nhé!`);
                 return;
             }
 
@@ -14286,12 +14328,12 @@
 
             if (likes.some(u => {
                 const low = String(u || '').trim().toLowerCase();
-                return low === uLow || low === uKey || low === canonical;
+                return low === uKey || low === canonical || (canonical === uLow && low === uLow);
             })) return true;
             if (userPencilsData[uKey]?.heartedChars?.[charId] === true || userPencilsData[uLow]?.heartedChars?.[charId] === true) return true;
             if (userPencilsData[uKey]?.savedLinks?.[charId] === true || userPencilsData[uLow]?.savedLinks?.[charId] === true) return true;
             if (userUnlockedState[username]?.[charId] === true || userUnlockedState[uKey]?.[charId] === true) return true;
-            const hardHearts = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
+            const hardHearts = window.getCachedHardLockHearts ? window.getCachedHardLockHearts(uKey) : safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
             if (hardHearts[charId] === true) return true;
             return false;
         }
@@ -14305,11 +14347,11 @@
             const uLow = uName.toLowerCase();
             const cLow = unlDocId.toLowerCase();
 
-            // 1. Nạp từ cache cứng vĩnh viễn trong LocalStorage của máy
+            // 1. Nạp từ cache cứng vĩnh viễn trong RAM/LocalStorage của máy
             const localPermKey = `palette_hard_lock_unlocked_${uKey}`;
-            const localLocked = safeParseLocalJson(localPermKey, {});
+            const localLocked = window.getCachedHardLockUnlocked ? window.getCachedHardLockUnlocked(uKey) : safeParseLocalJson(localPermKey, {});
             const localHeartKey = `palette_hard_lock_hearts_${uKey}`;
-            const localHearts = safeParseLocalJson(localHeartKey, {});
+            const localHearts = window.getCachedHardLockHearts ? window.getCachedHardLockHearts(uKey) : safeParseLocalJson(localHeartKey, {});
 
             const exact = window._unlockedExactMap || {};
             const lower = window._unlockedLowerMap || {};
@@ -14322,6 +14364,7 @@
             Object.keys(lower).forEach(cid => { if (lower[cid] === true) merged[cid] = true; });
             Object.keys(saved).forEach(cid => { if (saved[cid] === true) merged[cid] = true; });
 
+            if (window._hardLockUnlockedMem) window._hardLockUnlockedMem[uKey] = merged;
             try { localStorage.setItem(localPermKey, JSON.stringify(merged)); } catch (_) {}
 
             userUnlockedState[uName] = merged;
@@ -14351,38 +14394,35 @@
                 if (!charLikesData[cid]) charLikesData[cid] = [];
                 const hasLikeLocal = charLikesData[cid].some(u => {
                     const low = String(u || '').trim().toLowerCase();
-                    return low === uKey || low === uLow || low === cLow;
+                    return low === uKey || low === cLow || (cLow === uLow && low === uLow);
                 });
                 if (!hasLikeLocal) {
                     charLikesData[cid].push(unlDocId);
                 }
                 const serverArr = (window._serverLikesMap && Array.isArray(window._serverLikesMap[cid])) ? window._serverLikesMap[cid] : null;
-                if (serverArr) {
-                    const hasLikeOnServer = serverArr.some(u => {
+                const needSyncHeart = serverArr
+                    ? !serverArr.some(u => {
                         const low = String(u || '').trim().toLowerCase();
-                        return low === uKey || low === uLow || low === cLow;
-                    });
-                    if (!hasLikeOnServer && !window._syncedUserHeartCids.has(`${uKey}|${cid}`)) {
-                        window._syncedUserHeartCids.add(`${uKey}|${cid}`);
-                        missingLikesCids.push(cid);
-                    }
+                        return low === uKey || low === cLow || (cLow === uLow && low === uLow);
+                    })
+                    : (missingHeartSaved[cid] === true);
+                if (needSyncHeart && !window._syncedUserHeartCids.has(`${uKey}|${cid}`)) {
+                    window._syncedUserHeartCids.add(`${uKey}|${cid}`);
+                    missingLikesCids.push(cid);
                 }
             });
 
+            if (window._hardLockHeartsMem) window._hardLockHeartsMem[uKey] = localHearts;
             try { localStorage.setItem(localHeartKey, JSON.stringify(localHearts)); } catch (_) {}
 
             if (Object.keys(missingCloud).length > 0) {
-                const patchCloudObj = {};
-                Object.keys(missingCloud).forEach(cid => { patchCloudObj[`chars.${cid}`] = true; });
-                db.collection("unlocked").doc(unlDocId).set(patchCloudObj, { merge: true }).catch(() => {});
+                db.collection("unlocked").doc(unlDocId).set({ chars: missingCloud }, { merge: true }).catch(() => {});
             }
             if (window.hasPencilsServerSynced && Object.keys(missingHeartSaved).length > 0) {
-                const patchSavedObj = {};
-                Object.keys(missingHeartSaved).forEach(cid => {
-                    patchSavedObj[`savedLinks.${cid}`] = true;
-                    patchSavedObj[`heartedChars.${cid}`] = true;
-                });
-                db.collection("pencils").doc(uKey).set(patchSavedObj, { merge: true }).catch(() => {});
+                db.collection("pencils").doc(uKey).set({
+                    savedLinks: missingHeartSaved,
+                    heartedChars: missingHeartSaved
+                }, { merge: true }).catch(() => {});
             }
             missingLikesCids.forEach(cid => {
                 db.collection("likes").doc(cid).set({
@@ -14390,13 +14430,17 @@
                 }, { merge: true }).catch(() => {});
             });
 
-            updateHeartUI();
-            updateAIStudioButton();
-            renderCharacters();
-            renderFastColorCenter();
-            if (!document.getElementById('pencilModal')?.classList.contains('hidden')) {
-                renderUnlockedCharListInModal();
-            }
+            if (window._mergedUiRaf) cancelAnimationFrame(window._mergedUiRaf);
+            window._mergedUiRaf = requestAnimationFrame(() => {
+                window._mergedUiRaf = null;
+                updateHeartUI();
+                updateAIStudioButton();
+                renderCharacters();
+                renderFastColorCenter();
+                if (!document.getElementById('pencilModal')?.classList.contains('hidden')) {
+                    renderUnlockedCharListInModal();
+                }
+            });
         }
 
         // Ngầm giữ toàn bộ link đã mở vĩnh viễn mãi mãi dù user không bấm tim (chữ nhắc tim trên UI vẫn giữ nguyên)
@@ -14413,7 +14457,7 @@
                 return;
             }
 
-            const healDayKey = `palette_healed_unlocked_v3_${username.toLowerCase()}`;
+            const healDayKey = `palette_healed_unlocked_v4_${username.toLowerCase()}`;
             const lastHealedAt = Number(localStorage.getItem(healDayKey)) || 0;
             if (Date.now() - lastHealedAt < 24 * 60 * 60 * 1000) return;
             try { localStorage.setItem(healDayKey, String(Date.now())); } catch (_) {}
@@ -14498,7 +14542,8 @@
                 const missingHeartIds = [];
                 if (userPencilsData[uKey]?.heartedChars) {
                     Object.keys(userPencilsData[uKey].heartedChars).forEach(cid => {
-                        if (userPencilsData[uKey].heartedChars[cid] === true && !(charLikesData[cid] || []).some(u => String(u || '').toLowerCase() === uKey)) {
+                        const srvArr = window._serverLikesMap?.[cid];
+                        if (userPencilsData[uKey].heartedChars[cid] === true && Array.isArray(srvArr) && !srvArr.some(u => String(u || '').toLowerCase() === uKey)) {
                             missingHeartIds.push(cid);
                         }
                     });
@@ -14508,9 +14553,7 @@
                     window._unlockedExactMap = { ...(window._unlockedExactMap || {}), ...patchChars };
                     userUnlockedState[username] = curUnlocked;
                     userUnlockedState[uKey] = curUnlocked;
-                    const healDotObj = {};
-                    lostLinkIds.forEach(cid => { healDotObj[`chars.${cid}`] = true; });
-                    await db.collection("unlocked").doc(unlDocId).set(healDotObj, { merge: true });
+                    await db.collection("unlocked").doc(unlDocId).set({ chars: patchChars }, { merge: true });
                     updateAIStudioButton();
                     renderUnlockedCharListInModal();
                     renderFastColorCenter();
@@ -14518,7 +14561,7 @@
                 if (missingHeartIds.length > 0) {
                     for (const cid of missingHeartIds) {
                         await db.collection("likes").doc(cid).set({
-                            users: firebase.firestore.FieldValue.arrayUnion(username)
+                            users: firebase.firestore.FieldValue.arrayUnion(unlDocId)
                         }, { merge: true }).catch(() => {});
                     }
                     updateHeartUI();
@@ -15020,7 +15063,7 @@
         function updateAIStudioButton() {
             if (!activeChar) return;
             const isFreeOpenActive = Boolean(window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed');
-            const isUnlocked = isFreeOpenActive || (userUnlockedState[currentUser?.username]?.[activeChar.id] === true);
+            const isUnlocked = isFreeOpenActive || window.hasCurrentUserUnlockedChar(activeChar.id);
             const btn = document.getElementById('aiStudioLinkBtn');
             const text = document.getElementById('aiBtnText');
             const prompt = document.getElementById('aiRequirementPrompt');
@@ -15236,9 +15279,7 @@
                 userUnlockTimers[uName] = timersA;
                 userUnlockTimers[cUserKey] = timersB;
                 localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
-                const patchDotObj = {};
-                Object.keys(patchChars).forEach(cid => { patchDotObj[`chars.${cid}`] = true; });
-                db.collection("unlocked").doc(cUnlDocId).set(patchDotObj, { merge: true }).catch(() => {});
+                db.collection("unlocked").doc(cUnlDocId).set({ chars: patchChars }, { merge: true }).catch(() => {});
                 renderFastColorCenter();
                 updateAIStudioButton();
             };
@@ -15417,9 +15458,9 @@
                     const resolvedKey = getUserStorageKey(item.uKey) || item.uKey.toLowerCase();
                     const canonical = getUserUnlockedDocId(resolvedKey) || registeredUsers[resolvedKey]?.username || item.origName;
 
-                    // 1. Mở khóa vào collection unlocked (dùng dot notation bảo toàn toàn bộ link cũ)
+                    // 1. Mở khóa vào collection unlocked (lưu object lồng nhau chuẩn Firestore)
                     await db.collection("unlocked").doc(canonical).set({
-                        [`chars.${item.charId}`]: true
+                        chars: { [item.charId]: true }
                     }, { merge: true });
 
                     // 2. Xóa bỏ hoàn toàn đếm ngược
@@ -15501,21 +15542,9 @@
                 return;
             }
             const isFreeOpenNow = Boolean(window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed');
-            const isUnlockedNow = isFreeOpenNow || (userUnlockedState[currentUser?.username]?.[activeChar.id] === true);
+            const isUnlockedNow = isFreeOpenNow || window.hasCurrentUserUnlockedChar(activeChar.id);
             if (isUnlockedNow) {
                 openCharAiLinkAndSave(activeChar.id, activeChar.aiStudioUrl);
-                return;
-            }
-
-            const timerEnd = userUnlockTimers[currentUser?.username]?.[activeChar.id] || userUnlockTimers[currentUser?.username?.toLowerCase()]?.[activeChar.id];
-            if (timerEnd && Date.now() < timerEnd) {
-                if (checkIsOwnerAccount()) {
-                    if (confirm(`👑 Quyền Chủ Web (Bibi 0304):\nBạn có muốn MỞ KHÓA LINK NGAY LẬP TỨC cho "${activeChar.name}" (bỏ qua đếm ngược) không?`)) {
-                        ownerForceUnlockForUser(currentUser.username, activeChar.id);
-                        return;
-                    }
-                }
-                alert("Hệ thống đang đếm ngược thời gian mở khóa, bạn vui lòng đợi nhé!");
                 return;
             }
 
@@ -16163,15 +16192,7 @@
             if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
             userPencilsData[uKey].usedProofHashes = nextMap;
             try {
-                const patchDotObj = {};
-                Object.keys(patch).forEach(h => {
-                    patchDotObj[`usedProofHashes.${h}`] = patch[h];
-                });
-                 
-                 
-                 
-                 
-                await db.collection("pencils").doc(uKey).set(patchDotObj, { merge: true });
+                await db.collection("pencils").doc(uKey).set({ usedProofHashes: patch }, { merge: true });
             } catch (_) {}
         }
 
@@ -16255,32 +16276,48 @@
             const submitBtn = document.getElementById(isFast ? 'fastSubmitBtn' : 'submitProofBtn');
             const submitText = document.getElementById(isFast ? 'fastSubmitBtnText' : 'submitProofBtnText');
 
+            let lastRenderedPct = -1;
+            let lastRenderedMsg = "";
             const setProgress = (percent, statusMsg, subMsg = "Có thể thu gọn hoặc thoát web, xong AI sẽ báo...") => {
+                if (percent === lastRenderedPct && statusMsg === lastRenderedMsg) return;
+                lastRenderedPct = percent;
+                lastRenderedMsg = statusMsg;
                 setFloatingAiJobBanner(true, `AI đang duyệt "${job.charName}" (${percent}%)`, () => {
                     if (isFast) document.getElementById('fastProofPopup')?.classList.remove('hidden');
                     else document.getElementById('proofPopup')?.classList.remove('hidden');
                 });
                 if (feedbackBox && !feedbackBox.classList.contains('hidden')) {
-                    feedbackBox.innerHTML = `
-                        <div class="space-y-2">
-                            <div class="flex items-center gap-3">
-                                <div class="relative w-10 h-10 rounded-full spinner-conic p-0.5 shrink-0 flex items-center justify-center">
-                                    <div class="w-full h-full bg-[#121c38] rounded-full flex items-center justify-center">
-                                        <span class="text-[11px] font-black text-pink-300 font-mono">${percent}%</span>
+                    let pctEl = document.getElementById('aiBgProgPct');
+                    let msgEl = document.getElementById('aiBgProgMsg');
+                    let subEl = document.getElementById('aiBgProgSub');
+                    if (!pctEl || !msgEl || !subEl) {
+                        feedbackBox.innerHTML = `
+                            <div class="space-y-2">
+                                <div class="flex items-center gap-3">
+                                    <div class="relative w-10 h-10 rounded-full spinner-conic p-0.5 shrink-0 flex items-center justify-center">
+                                        <div class="w-full h-full bg-[#121c38] rounded-full flex items-center justify-center">
+                                            <span id="aiBgProgPct" class="text-[11px] font-black text-pink-300 font-mono"></span>
+                                        </div>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div id="aiBgProgMsg" class="font-extrabold text-pink-200 text-xs truncate"></div>
+                                        <div id="aiBgProgSub" class="text-[10px] text-sky-200/75 leading-snug"></div>
                                     </div>
                                 </div>
-                                <div class="min-w-0 flex-1">
-                                    <div class="font-extrabold text-pink-200 text-xs truncate">${statusMsg}</div>
-                                    <div class="text-[10px] text-sky-200/75 leading-snug">${subMsg}</div>
-                                </div>
+                                <button type="button" onclick="hideProofModalWhileProcessing('${job.mode}')" class="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-sky-100 font-bold py-1.5 px-2.5 rounded-xl text-[10.5px] transition">
+                                    🔽 Thu gọn (Lướt web / thoát thoải mái, AI vẫn duyệt ngầm)
+                                </button>
                             </div>
-                            <button type="button" onclick="hideProofModalWhileProcessing('${job.mode}')" class="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-sky-100 font-bold py-1.5 px-2.5 rounded-xl text-[10.5px] transition">
-                                🔽 Thu gọn (Lướt web / thoát thoải mái, AI vẫn duyệt ngầm)
-                            </button>
-                        </div>
-                    `;
+                        `;
+                        pctEl = document.getElementById('aiBgProgPct');
+                        msgEl = document.getElementById('aiBgProgMsg');
+                        subEl = document.getElementById('aiBgProgSub');
+                    }
+                    if (pctEl) pctEl.textContent = `${percent}%`;
+                    if (msgEl) msgEl.textContent = statusMsg;
+                    if (subEl) subEl.textContent = subMsg;
                 }
-                if (submitText) submitText.innerText = `Đang duyệt ngầm... ${percent}%`;
+                if (submitText) submitText.textContent = `Đang duyệt ngầm... ${percent}%`;
             };
 
             if (isResumed) {
@@ -16290,20 +16327,6 @@
 
             try {
                 await ensureTesseractLoaded();
-
-                // 0. KIỂM TRA MÃ XÁC THỰC ĐÃ TỪNG ĐƯỢC DUYỆT TRƯỚC ĐÓ CHƯA (CHỐNG DÙNG LẠI LẦN 2)
-                if (job.verifyCode) {
-                    const localUsedCodes = safeParseLocalJson('palette_used_verify_codes', {});
-                    if (localUsedCodes[job.verifyCode]) {
-                        throw new Error(`Mã xác thực [P-${job.verifyCode}] này đã từng được duyệt trước đó rồi! Mỗi mã chỉ được duyệt 1 lần duy nhất, vui lòng bấm sửa để tạo câu tỏ tình mới nhé.`);
-                    }
-                    const codeCheckSnap = await db.collection("used_verify_codes").doc(job.verifyCode).get().catch(() => null);
-                    if (codeCheckSnap && codeCheckSnap.exists) {
-                        localUsedCodes[job.verifyCode] = true;
-                        try { localStorage.setItem('palette_used_verify_codes', JSON.stringify(localUsedCodes)); } catch (_) {}
-                        throw new Error(`Mã xác thực [P-${job.verifyCode}] này đã được duyệt thành công trước đó rồi! Không thể dùng lại lần thứ 2.`);
-                    }
-                }
 
                 // 0. CHỐNG GIAN LẬN: KIỂM TRA MÃ XÁC THỰC ĐÃ TỪNG DÙNG QUA CHƯA (CHỈ DÙNG 1 LẦN DUY NHẤT)
                 if (job.verifyCode) {
@@ -16321,7 +16344,9 @@
 
                 // 1. DUYỆT ẢNH BƯỚC 1: CHỈ YÊU CẦU CÓ DÒNG TAG TRÙNG CỦA NHÂN VẬT
                 setProgress(30, "Đang kiểm tra Tag nhân vật ở Bước 1...");
-                const { data: fbOcrRes } = await runTesseractOCR(job.fbDataUrl, (ratio) => {
+                const fbSmart = await prepareImageForOcrSmart(job.fbDataUrl);
+                const fbScanUrl = (fbSmart && fbSmart.url) ? fbSmart.url : job.fbDataUrl;
+                const { data: fbOcrRes } = await runTesseractOCR(fbScanUrl, (ratio) => {
                     setProgress(Math.round(30 + ratio * 20), "Đang đọc Tag bài viết...");
                 });
 
@@ -16366,7 +16391,9 @@
 
                 // 2. DUYỆT ẢNH BƯỚC 3: BẮT BUỘC KHUNG BÌNH LUẬN FACEBOOK ("Bình luận dưới tên...", "Comment as...", "Viết bình luận...", ...) + MÃ XÁC THỰC
                 setProgress(62, "Đang kiểm tra khung bình luận Facebook & mã...");
-                let { data: cmtOcrRes } = await runTesseractOCR(job.cmtDataUrl, (ratio) => {
+                const cmtSmart = await prepareImageForOcrSmart(job.cmtDataUrl);
+                const cmtScanUrl = (cmtSmart && cmtSmart.url) ? cmtSmart.url : job.cmtDataUrl;
+                let { data: cmtOcrRes } = await runTesseractOCR(cmtScanUrl, (ratio) => {
                     setProgress(Math.round(62 + ratio * 18), "Đang quét khung bình luận Facebook & mã...");
                 });
 
@@ -16419,17 +16446,41 @@
 
                 const uName = job.username;
                 const uKey = uName.toLowerCase();
+                const accKey = job.accountKey || getUserStorageKey(uName) || uKey;
+                const unlTargetDoc = job.unlockedDocId || getUserUnlockedDocId(accKey) || uName;
                 if (!userUnlockedState[uName]) userUnlockedState[uName] = {};
                 userUnlockedState[uName][job.charId] = true;
+                if (!userUnlockedState[accKey]) userUnlockedState[accKey] = {};
+                userUnlockedState[accKey][job.charId] = true;
+                window._unlockedExactMap = { ...(window._unlockedExactMap || {}), [job.charId]: true };
                 if (userUnlockTimers[uName]) delete userUnlockTimers[uName][job.charId];
                 if (userUnlockTimers[uKey]) delete userUnlockTimers[uKey][job.charId];
+                if (userUnlockTimers[accKey]) delete userUnlockTimers[accKey][job.charId];
                 try {
+                    const lPermKey = `palette_hard_lock_unlocked_${accKey}`;
+                    const lPermMap = window.getCachedHardLockUnlocked ? window.getCachedHardLockUnlocked(accKey) : safeParseLocalJson(lPermKey, {});
+                    lPermMap[job.charId] = true;
+                    if (window._hardLockUnlockedMem) window._hardLockUnlockedMem[accKey] = lPermMap;
+                    localStorage.setItem(lPermKey, JSON.stringify(lPermMap));
                     localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
                     sessionStorage.removeItem(`palette_fb_jumped_${job.mode}_${job.charId}`);
                     localStorage.removeItem(`palette_fb_jumped_${job.mode}_${job.charId}`);
                 } catch (_) {}
 
                 recordUserUnlockTimestamp(uName, job.charId);
+                const heartAndSavePromise = Promise.allSettled([
+                    autoHeartCharOnUnlock(uName, job.charId),
+                    db.collection("unlocked").doc(unlTargetDoc).set({ chars: { [job.charId]: true } }, { merge: true }),
+                    saveUsedProofImageHashes(accKey, { id: job.charId, name: job.charName }, [...(job.fbExactHashes || []), ...(job.cmtExactHashes || [])]),
+                    job.verifyCode ? db.collection("used_verify_codes").doc(job.verifyCode).set({
+                        usedBy: uName,
+                        accountKey: accKey || '',
+                        charId: job.charId,
+                        charName: job.charName || '',
+                        usedAt: Date.now()
+                    }, { merge: true }) : Promise.resolve(),
+                    db.collection("unlock_timers").doc(accKey).set({ [job.charId]: firebase.firestore.FieldValue.delete() }, { merge: true })
+                ]);
                 updateAIStudioButton();
                 renderCharacters();
                 renderFastColorCenter();
@@ -16447,7 +16498,7 @@
                             </button>
                         </div>
                         <div class="text-pink-200 font-bold bg-pink-500/20 p-2 rounded-xl border border-pink-300/30">
-                            💖 <b>Nhắc nhở:</b> Hãy bấm thả tim vào nhân vật để lưu giữ vĩnh viễn nhé!
+                            💖 <b>Nhắc nhở:</b> Hãy bấm thả tim vào nhân vật để lưu giữ link vĩnh viễn nhé!
                         </div>
                     `;
                 }
@@ -16458,19 +16509,7 @@
                     try { localStorage.setItem('palette_used_verify_codes', JSON.stringify(localUsedCodes)); } catch (_) {}
                 }
 
-                Promise.allSettled([
-                    autoHeartCharOnUnlock(uName, job.charId),
-                    db.collection("unlocked").doc(job.unlockedDocId || uName).set({ [`chars.${job.charId}`]: true }, { merge: true }),
-                    saveUsedProofImageHashes(job.accountKey, { id: job.charId, name: job.charName }, [...(job.fbExactHashes || []), ...(job.cmtExactHashes || [])]),
-                    job.verifyCode ? db.collection("used_verify_codes").doc(job.verifyCode).set({
-                        usedBy: uName,
-                        accountKey: job.accountKey || '',
-                        charId: job.charId,
-                        charName: job.charName || '',
-                        usedAt: Date.now()
-                    }, { merge: true }) : Promise.resolve(),
-                    db.collection("unlock_timers").doc(job.accountKey).set({ [job.charId]: firebase.firestore.FieldValue.delete() }, { merge: true })
-                ]).catch(() => {});
+                await heartAndSavePromise.catch(() => {});
 
                 const modeText = isFast ? "Nhanh Nhẹn" : "Tô Màu";
                 logMemberActivity("Mở khóa link thành công 🔓", `Nhân vật: ${job.charName} (Tỏ tình: "${(job.confessText || '').slice(0, 40)}")`, "link", {
@@ -18365,6 +18404,7 @@
             }
 
             const displayedComments = comments.slice(0, visibleCommentsLimit);
+            const cmtFrag = document.createDocumentFragment();
             displayedComments.forEach(c => {
                 const isLiked = c.likes && currentUser && c.likes.includes(currentUser.username);
                 const isOwner = currentUser?.isOwner;
@@ -18486,8 +18526,9 @@
 
                     ${repliesHtml}
                 `;
-                list.appendChild(item);
+                cmtFrag.appendChild(item);
             });
+            list.appendChild(cmtFrag);
 
             if (comments.length > visibleCommentsLimit || visibleCommentsLimit > 5) {
                 const remainCount = Math.max(0, comments.length - visibleCommentsLimit);
@@ -19241,6 +19282,7 @@
         }
 
         function openFastColorScreen(soloCharId = null) {
+            stopListeningActiveCharComments();
             fastStackActiveIndex = 0;
             if (soloCharId) activeSoloFastCharId = soloCharId;
             document.getElementById('homeScreen').classList.add('hidden');
@@ -20579,6 +20621,7 @@
             return !noPencil;
         }
 
+        let xoCachedCells = [];
         function renderXoBoard(animatedIdx = -1) {
             const grid = document.getElementById('xoBoardGrid');
             if (!grid) return;
@@ -20586,25 +20629,30 @@
             const minReq = isMultiXo ? 2 : 3;
             const canPlay = currentUser ? (isOwnerUsername(currentUser.username) || getUserPencilCount(currentUser.username) >= minReq) : false;
 
-            if (grid.children.length !== XO_TOTAL_CELLS) {
+            if (grid.children.length !== XO_TOTAL_CELLS || xoCachedCells.length !== XO_TOTAL_CELLS) {
                 grid.innerHTML = '';
+                xoCachedCells = [];
+                const frag = document.createDocumentFragment();
                 for (let i = 0; i < XO_TOTAL_CELLS; i++) {
                     const cell = document.createElement('button');
                     cell.type = 'button';
                     cell.id = `xoCell-${i}`;
                     cell.onclick = () => handleXoCellClick(i);
-                    grid.appendChild(cell);
+                    frag.appendChild(cell);
+                    xoCachedCells.push(cell);
                 }
+                grid.appendChild(frag);
             }
 
-            // Khóa tương tác toàn bàn bằng 1 class thay vì vẽ lại cả 49 ô khi Bot đang nghĩ
+            // Khóa tương tác toàn bàn bằng 1 class thay vì vẽ lại từng ô khi Bot đang nghĩ
             grid.classList.toggle('pointer-events-none', xoIsBotThinking || !xoGameActive || !canPlay);
+            const winSet = xoWinLine.length > 0 ? new Set(xoWinLine) : null;
 
             for (let i = 0; i < XO_TOTAL_CELLS; i++) {
-                const cell = document.getElementById(`xoCell-${i}`);
+                const cell = xoCachedCells[i];
                 if (!cell) continue;
                 const val = xoBoard[i];
-                const isWin = xoWinLine.includes(i);
+                const isWin = winSet ? winSet.has(i) : false;
                 const stateKey = isWin ? 'win' : (val ? 'filled' : (xoGameActive && canPlay ? 'open' : 'locked'));
 
                 if (cell.dataset.stateKey !== stateKey) {
@@ -20761,23 +20809,17 @@
 
         function checkXoWinner(board) {
             let hasAnyWinnableLine = false;
-            for (const combo of XO_WIN_COMBOS) {
-                const first = board[combo[0]];
-                let hasX = false;
-                let hasO = false;
-                let allSame = Boolean(first);
-
-                for (let k = 0; k < XO_WIN_LEN; k++) {
-                    const v = board[combo[k]];
-                    if (v === 'X') hasX = true;
-                    else if (v === 'O') hasO = true;
-                    if (allSame && v !== first) allSame = false;
+            const totalCombos = XO_WIN_COMBOS.length;
+            for (let i = 0; i < totalCombos; i++) {
+                const combo = XO_WIN_COMBOS[i];
+                const v0 = board[combo[0]], v1 = board[combo[1]], v2 = board[combo[2]], v3 = board[combo[3]], v4 = board[combo[4]];
+                if (v0 && v0 === v1 && v0 === v2 && v0 === v3 && v0 === v4) {
+                    return { winner: v0, line: combo };
                 }
-
-                if (allSame) return { winner: first, line: combo };
-                // Đường 5 ô chỉ còn khả năng thắng nếu CHƯA bị cả X và O cùng chặn
-                if (!(hasX && hasO)) {
-                    hasAnyWinnableLine = true;
+                if (!hasAnyWinnableLine) {
+                    const hasX = v0 === 'X' || v1 === 'X' || v2 === 'X' || v3 === 'X' || v4 === 'X';
+                    const hasO = v0 === 'O' || v1 === 'O' || v2 === 'O' || v3 === 'O' || v4 === 'O';
+                    if (!(hasX && hasO)) hasAnyWinnableLine = true;
                 }
             }
 
@@ -20787,21 +20829,25 @@
             return null;
         }
 
+        const xoWinMarkArr = new Uint8Array(XO_TOTAL_CELLS);
         function countWinningMovesFor(board, sym) {
             let winMoves = 0;
-            const checked = new Set();
-            for (const combo of XO_WIN_COMBOS) {
+            xoWinMarkArr.fill(0);
+            const totalCombos = XO_WIN_COMBOS.length;
+            for (let i = 0; i < totalCombos; i++) {
+                const combo = XO_WIN_COMBOS[i];
                 let sCnt = 0;
                 let eIdx = -1;
                 let blocked = false;
                 for (let k = 0; k < XO_WIN_LEN; k++) {
-                    const v = board[combo[k]];
+                    const idx = combo[k];
+                    const v = board[idx];
                     if (v === sym) sCnt++;
-                    else if (v === '') eIdx = combo[k];
+                    else if (v === '') eIdx = idx;
                     else { blocked = true; break; }
                 }
-                if (!blocked && sCnt === (XO_WIN_LEN - 1) && eIdx !== -1 && !checked.has(eIdx)) {
-                    checked.add(eIdx);
+                if (!blocked && sCnt === 4 && eIdx !== -1 && !xoWinMarkArr[eIdx]) {
+                    xoWinMarkArr[eIdx] = 1;
                     winMoves++;
                 }
             }
@@ -21062,7 +21108,7 @@
             xoTransTable.clear();
             let bestMove = candidates[0];
             const searchPool = candidates.slice(0, 8);
-            const deadlineMs = Date.now() + 150;
+            const deadlineMs = Date.now() + 90;
 
             for (let depth = 3; depth <= 6; depth += 1) {
                 if (Date.now() > deadlineMs) break;
@@ -21447,25 +21493,37 @@
             }
         }
 
+        let viaCubeFaceCache = [];
         function renderViaDiceTray(highlightMatches = false) {
             const tray = document.getElementById('viaDiceTrayGrid');
             if (!tray) return;
-            tray.innerHTML = '';
+            if (tray.children.length !== 4) {
+                tray.innerHTML = '';
+                viaCubeFaceCache = [];
+                for (let i = 0; i < 4; i++) {
+                    const cube = document.createElement('div');
+                    tray.appendChild(cube);
+                }
+            }
+            if (viaCubeFaceCache.length !== 4) {
+                viaCubeFaceCache = [0, 1, 2, 3].map(idx => {
+                    const f = cuocMauFaces[idx] || DEFAULT_CUOC_MAU_FACES[idx];
+                    return `${renderViaFaceMediaHtml(idx, "w-9 h-9 sm:w-10 sm:h-10")}<span class="text-[8.5px] font-black text-pink-100 truncate max-w-full mt-0.5 leading-none">${cmtEsc(f.name)}</span>`;
+                });
+            }
 
             for (let i = 0; i < 4; i++) {
+                const cube = tray.children[i];
                 const faceIdx = viaDiceFaces[i] ?? 0;
-                const face = cuocMauFaces[faceIdx] || DEFAULT_CUOC_MAU_FACES[faceIdx];
                 const defStyle = DEFAULT_CUOC_MAU_FACES[faceIdx] || DEFAULT_CUOC_MAU_FACES[0];
                 const isRollingCube = isViaRolling && !viaDiceLocked[i];
                 const isMatchedBet = highlightMatches && viaBets[faceIdx] > 0;
-
-                const cube = document.createElement('div');
-                cube.className = `via-cube aspect-square bg-gradient-to-br ${defStyle.bg} border-2 ${defStyle.border} flex flex-col items-center justify-center p-1 relative select-none ${isRollingCube ? 'via-cube-rolling' : ''} ${isMatchedBet ? 'via-cube-win' : ''}`;
-                cube.innerHTML = `
-                    ${renderViaFaceMediaHtml(faceIdx, "w-9 h-9 sm:w-10 sm:h-10")}
-                    <span class="text-[8.5px] font-black text-pink-100 truncate max-w-full mt-0.5 leading-none">${cmtEsc(face.name)}</span>
-                `;
-                tray.appendChild(cube);
+                const nextCls = `via-cube aspect-square bg-gradient-to-br ${defStyle.bg} border-2 ${defStyle.border} flex flex-col items-center justify-center p-1 relative select-none ${isRollingCube ? 'via-cube-rolling' : ''} ${isMatchedBet ? 'via-cube-win' : ''}`;
+                if (cube.className !== nextCls) cube.className = nextCls;
+                if (cube.dataset.faceIdx !== String(faceIdx)) {
+                    cube.dataset.faceIdx = String(faceIdx);
+                    cube.innerHTML = viaCubeFaceCache[faceIdx] || '';
+                }
             }
         }
 
@@ -21553,6 +21611,8 @@
                 alert("Vui lòng đăng nhập để chơi Cược Màu Lấy Vía nhé!");
                 return;
             }
+            setBgVisualEffectsPaused(true);
+            viaCubeFaceCache = [];
             const addBtn = document.getElementById('ownerEditCuocMauBtn');
             if (addBtn) addBtn.classList.toggle('hidden', !checkIsOwnerAccount());
 
@@ -21573,6 +21633,7 @@
 
         function closeCuocMauModal() {
             if (isViaRolling) return;
+            if (!currentGameRoomId) setBgVisualEffectsPaused(false);
             closeViaRulesModal();
             document.getElementById('cuocMauModal')?.classList.add('hidden');
             maybeReturnToLuckyHub();
@@ -22290,7 +22351,11 @@
             const deckVis = document.getElementById('xdDeckVisualWrap');
             const deckLbl = document.getElementById('xdDeckCountLabel');
             const deckBtn = document.getElementById('xdDeckPileBtn');
-            if (deckVis) deckVis.innerHTML = getXdSyncedBackInnerHtml(true);
+            const backSig = (sailorCardsConfig?.backImage || 'def') + '|' + (sailorCardsConfig?.backCropPos || 'center');
+            if (deckVis && deckVis.dataset.backSig !== backSig) {
+                deckVis.dataset.backSig = backSig;
+                deckVis.innerHTML = getXdSyncedBackInnerHtml(true);
+            }
 
             const pEval = evaluateXiDachHand(xdPlayerHand);
             const isMultiPlaying = Boolean(currentGameRoomId && currentGameRoomData?.gameType === 'xidach');
@@ -22312,14 +22377,22 @@
             const botBadge = document.getElementById('xdBotScoreBadge');
 
             if (playerRow) {
-                playerRow.innerHTML = xdPlayerHand.length > 0
-                    ? xdPlayerHand.map(c => renderXdCardHtml(c, false)).join('')
-                    : `<div class="text-[11px] text-pink-200/55 italic py-3">Chưa có lá nào · Bấm Bốc Bài để bắt đầu vòng chia xen kẽ</div>`;
+                const pSig = xdPlayerHand.map(c => c.rank + c.suit.id).join(',');
+                if (playerRow.dataset.handSig !== pSig) {
+                    playerRow.dataset.handSig = pSig;
+                    playerRow.innerHTML = xdPlayerHand.length > 0
+                        ? xdPlayerHand.map(c => renderXdCardHtml(c, false)).join('')
+                        : `<div class="text-[11px] text-pink-200/55 italic py-3">Chưa có lá nào · Bấm Bốc Bài để bắt đầu vòng chia xen kẽ</div>`;
+                }
             }
             if (botRow) {
-                botRow.innerHTML = xdBotHand.length > 0
-                    ? xdBotHand.map(c => renderXdCardHtml(c, !revealBot)).join('')
-                    : `<div class="text-[11px] text-sky-200/50 italic py-3">Bot cute kawaii đang đợi bốc xen kẽ...</div>`;
+                const bSig = (revealBot ? 'R|' : 'H|') + (revealBot ? xdBotHand.map(c => c.rank + c.suit.id).join(',') : String(xdBotHand.length) + '|' + backSig);
+                if (botRow.dataset.handSig !== bSig) {
+                    botRow.dataset.handSig = bSig;
+                    botRow.innerHTML = xdBotHand.length > 0
+                        ? xdBotHand.map(c => renderXdCardHtml(c, !revealBot)).join('')
+                        : `<div class="text-[11px] text-sky-200/50 italic py-3">Bot cute kawaii đang đợi bốc xen kẽ...</div>`;
+                }
             }
 
             if (playerBadge) {
@@ -22400,6 +22473,7 @@
                 alert("Vui lòng đăng nhập để chơi Xì Dách Hên Xui nhé!");
                 return;
             }
+            setBgVisualEffectsPaused(true);
             document.getElementById('xiDachModal')?.classList.remove('hidden');
 
             if (currentGameRoomId) {
@@ -22436,6 +22510,7 @@
                 xdBotRevealTimer = null;
             }
             xdIsResolving = false;
+            if (!currentGameRoomId) setBgVisualEffectsPaused(false);
             closeXiDachRulesModal();
             document.getElementById('xiDachModal')?.classList.add('hidden');
             if (skipReturnHub) returnToLuckyHubOnGameClose = false;
@@ -24195,6 +24270,7 @@
                 alert("Vui lòng đăng nhập tài khoản để tham gia Sắc Màu Vận May nhé!");
                 return;
             }
+            setBgVisualEffectsPaused(true);
             const modal = document.getElementById('luckyWheelModal');
             if (modal) modal.classList.remove('hidden');
 
@@ -24209,6 +24285,7 @@
         function closeLuckyWheelModal() {
             if (isWheelSpinning) return;
             stopWheelSpinningSound();
+            if (!currentGameRoomId) setBgVisualEffectsPaused(false);
             const modal = document.getElementById('luckyWheelModal');
             if (modal) modal.classList.add('hidden');
             maybeReturnToLuckyHub();
@@ -24455,6 +24532,7 @@
                 alert("Vui lòng đăng nhập để tham gia Thẻ Màu May Mắn nhé!");
                 return;
             }
+            setBgVisualEffectsPaused(true);
             const isOwner = checkIsOwnerAccount();
             const addBtn = document.getElementById('ownerAddSailorCardBtn');
             if (addBtn) addBtn.classList.toggle('hidden', !isOwner);
@@ -24466,6 +24544,7 @@
 
         function closeSailorCardModal() {
             if (isSailorCardFlipping) return;
+            if (!currentGameRoomId) setBgVisualEffectsPaused(false);
             document.getElementById('sailorCardModal').classList.add('hidden');
             maybeReturnToLuckyHub();
         }
