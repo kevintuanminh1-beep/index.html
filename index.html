@@ -6,13 +6,16 @@
     <meta name="referrer" content="no-referrer">
     <title>Thế giới chì màu của Palette</title>
     <link rel="preconnect" href="https://cdn.tailwindcss.com">
-    <link rel="preconnect" href="https://www.gstatic.com">
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://images.weserv.nl" crossorigin>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Google Fonts (không chặn render trang lúc mới vào) -->
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
 
     <style>
         html {
@@ -935,7 +938,7 @@
                     </li>
                     <li class="flex items-start gap-1.5">
                         <span class="text-pink-300 font-bold">🎲</span>
-                        <span>Chơi <button type="button" onclick="closePencilModal(); openCuocMauModal();" class="inline-flex items-center px-1.5 py-0.5 rounded-lg bg-pink-500/15 border border-pink-300/45 active:scale-95 transition align-baseline"><span class="pastel-fast-wave font-black underline">Cược Màu Lấy Vía</span></button> (tối đa 5 chì/ván, 3 ngày/1 lần) để thử vận may ăn chì nhân theo số khối trùng khớp!</span>
+                        <span>Chơi <button type="button" onclick="closePencilModal(); openCuocMauModal();" class="inline-flex items-center px-1.5 py-0.5 rounded-lg bg-pink-500/15 border border-pink-300/45 active:scale-95 transition align-baseline"><span class="pastel-fast-wave font-black underline">Cược Màu Lấy Vía</span></button> (tối đa 5 chì/ván, 3 lượt/ngày) để thử vận may ăn chì nhân theo số khối trùng khớp!</span>
                     </li>
                     <li class="flex items-start gap-1.5">
                         <span class="text-amber-300 font-bold">🃏</span>
@@ -2053,6 +2056,9 @@
 
                     <!-- Khung nhập chữ ban đầu -->
                     <div id="normalConfessInputWrap" class="space-y-2">
+                        <p class="text-[10.5px] text-amber-200 font-bold bg-amber-500/15 border border-amber-300/35 rounded-xl px-2.5 py-1.5 leading-snug">
+                            ⚠️ <b>Bắt buộc:</b> Điền câu tỏ tình vào ô dưới rồi nhấn nút <b>"✓ Xong"</b> thì mới hiện mã xác thực &amp; nút Copy nhé!
+                        </p>
                         <textarea id="normalLoveConfessInput" rows="2" placeholder="Gõ lời tỏ tình ngọt ngào của bạn gửi đến nhân vật này... (tối thiểu 5 ký tự)" class="w-full bg-black/50 border border-white/20 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-pink-300 resize-none"></textarea>
                         <button type="button" onclick="finishNormalTypingConfess()" class="w-full bg-gradient-to-r from-pink-500 to-rose-500 hover:brightness-110 text-white font-black py-2 px-3 rounded-xl text-xs active:scale-95 transition shadow flex items-center justify-center gap-1.5">
                             <span>✓ Xong</span>
@@ -2193,6 +2199,9 @@
 
                     <!-- Khung nhập chữ ban đầu -->
                     <div id="fastConfessInputWrap" class="space-y-2">
+                        <p class="text-[10.5px] text-amber-200 font-bold bg-amber-500/15 border border-amber-300/35 rounded-xl px-2.5 py-1.5 leading-snug">
+                            ⚠️ <b>Bắt buộc:</b> Điền câu tỏ tình vào ô dưới rồi nhấn nút <b>"✓ Xong"</b> thì mới hiện mã xác thực &amp; nút Copy nhé!
+                        </p>
                         <textarea id="fastLoveConfessInput" rows="2" placeholder="Gõ lời tỏ tình ngọt ngào của bạn gửi đến nhân vật này... (tối thiểu 10 ký tự)" class="w-full bg-black/50 border border-white/20 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-pink-300 resize-none"></textarea>
                         <button type="button" onclick="finishTypingConfess()" class="w-full bg-gradient-to-r from-pink-500 to-rose-500 hover:brightness-110 text-white font-black py-2 px-3 rounded-xl text-xs active:scale-95 transition shadow flex items-center justify-center gap-1.5">
                             <span>✓ Xong</span>
@@ -2759,7 +2768,7 @@
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <h4 class="text-sm font-extrabold pastel-fast-wave">Cược Màu Lấy Vía</h4>
-                            <span id="hubViaRemainBadge" class="text-[9px] bg-pink-400/25 text-pink-200 border border-pink-200/40 px-1.5 py-0.5 rounded-full font-bold">3 ngày/1 lần</span>
+                            <span id="hubViaRemainBadge" class="text-[9px] bg-pink-400/25 text-pink-200 border border-pink-200/40 px-1.5 py-0.5 rounded-full font-bold">3 lượt/ngày</span>
                         </div>
                         <p class="text-[11px] text-pink-100/75 mt-0.5">Cá cược xem vận may hôm nay.</p>
                     </div>
@@ -3697,6 +3706,47 @@
         Các Character chỉ phục vụ cho mục đích giải trí.
     </footer>
 
+    <!-- KHỞI TẠO GIAO DIỆN TỨC THÌ (0ms) TRƯỚC KHI CHỜ MẠNG/FIREBASE -->
+    <script>
+        (function instantUiPreBoot() {
+            try {
+                const rawUser = localStorage.getItem('palette_persistent_user');
+                const saved = rawUser ? JSON.parse(rawUser) : null;
+                if (saved && saved.username) {
+                    const isOwner = Boolean(saved.isOwner === true || String(saved.username).trim().toLowerCase() === 'bibi 0304');
+                    const badge = document.getElementById('userBadge');
+                    const navName = document.getElementById('navUsername');
+                    const navAvt = document.getElementById('navAvatar');
+                    const bugBtn = document.getElementById('userBugReportBtn');
+                    if (badge) badge.classList.remove('hidden');
+                    if (navName) navName.textContent = saved.username;
+                    if (navAvt && saved.avatar) navAvt.src = saved.avatar;
+                    if (bugBtn) { bugBtn.classList.remove('hidden'); bugBtn.classList.add('flex'); }
+
+                    const uKey = (saved.accountKey || saved.username).toLowerCase();
+                    const cachedP = Number(localStorage.getItem('palette_hard_lock_pencils_' + uKey));
+                    const pBadge = document.getElementById('userPencilCountBadge');
+                    if (pBadge) pBadge.textContent = isOwner ? '10' : (Number.isFinite(cachedP) && cachedP > 0 ? String(cachedP) : '0');
+
+                    if (isOwner) {
+                        document.getElementById('adminSection')?.classList.remove('hidden');
+                        document.getElementById('ownerPencilShopSection')?.classList.remove('hidden');
+                        document.getElementById('ownerLinkReviewSection')?.classList.remove('hidden');
+                        const oBtn = document.getElementById('ownerOnlyUsersBtn');
+                        if (oBtn) { oBtn.classList.remove('hidden'); oBtn.classList.add('flex'); }
+                    } else if (localStorage.getItem('palette_maintenance') === 'true') {
+                        const ov = document.getElementById('quotaLimitOverlay');
+                        if (ov) { ov.classList.remove('hidden'); ov.style.display = 'flex'; ov.style.zIndex = '99999'; }
+                    }
+                } else {
+                    document.getElementById('homeScreen')?.classList.add('hidden');
+                    document.getElementById('authModal')?.classList.remove('hidden');
+                    document.body.classList.add('overflow-hidden');
+                }
+            } catch (_) {}
+        })();
+    </script>
+
     <!-- FIREBASE COMPAT SDKs (Đặt cuối trang để giao diện hiện tức thì) -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
@@ -3717,8 +3767,8 @@
 
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
-        // Bật bộ nhớ đệm IndexedDB: Vào lại web là hiện dữ liệu tức thì trong 0 giây
-        db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        // Bật bộ nhớ đệm IndexedDB (bỏ synchronizeTabs để không bị khóa 10s khi mở lại tab trên Safari/Chrome)
+        db.enablePersistence().catch(() => {});
 
         let tesseractLoadPromise = null;
         function loadScriptWithTimeout(src, timeoutMs = 15000) {
@@ -6651,6 +6701,7 @@
                 ]);
 
                 userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
+                try { localStorage.setItem(`palette_hard_lock_pencils_${uKey}`, String(nextCount)); } catch (_) {}
                 userUnlockedState[currentUser.username] = nextUnlocked;
                 userUnlockedState[uKey] = nextUnlocked;
                 window._unlockedExactMap = { ...(window._unlockedExactMap || {}), [targetChar.id]: true };
@@ -7218,6 +7269,96 @@
         }
         setTimeout(updateMaintenanceUI, 0);
 
+        window.extractNestedMapFromDocData = function(data, fieldName) {
+            const res = { ...((data && typeof data[fieldName] === 'object' && data[fieldName]) ? data[fieldName] : {}) };
+            if (data && typeof data === 'object') {
+                const prefix = fieldName + '.';
+                Object.keys(data).forEach(k => {
+                    if (k.startsWith(prefix) && data[k] === true) {
+                        res[k.slice(prefix.length)] = true;
+                    }
+                });
+            }
+            return res;
+        };
+
+        window._hardLockUnlockedMem = window._hardLockUnlockedMem || {};
+        window._hardLockHeartsMem = window._hardLockHeartsMem || {};
+        window.getCachedHardLockUnlocked = function(uKey) {
+            if (!uKey) return {};
+            if (!window._hardLockUnlockedMem[uKey]) {
+                window._hardLockUnlockedMem[uKey] = safeParseLocalJson(`palette_hard_lock_unlocked_${uKey}`, {});
+            }
+            return window._hardLockUnlockedMem[uKey];
+        };
+        window.getCachedHardLockHearts = function(uKey) {
+            if (!uKey) return {};
+            if (!window._hardLockHeartsMem[uKey]) {
+                window._hardLockHeartsMem[uKey] = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
+            }
+            return window._hardLockHeartsMem[uKey];
+        };
+
+        window.hasCurrentUserUnlockedChar = function(charId) {
+            if (!currentUser || !charId) return false;
+            const uName = currentUser.username;
+            const uKey = getCurrentUserKey() || uName.toLowerCase();
+            if (userUnlockedState[uName]?.[charId] === true || userUnlockedState[uKey]?.[charId] === true) return true;
+            if (userPencilsData[uKey]?.savedLinks?.[charId] === true) return true;
+            return window.getCachedHardLockUnlocked(uKey)[charId] === true;
+        };
+
+        window.hasLikesSynced = true;
+        window.hasLikesServerSynced = true;
+        window._serverLikesMap = {};
+        window._fetchedLikeCharIds = new Set();
+        window._fetchedLikeAt = {};
+        window.loadLikesForSingleChar = async (charId, forceRefresh = false) => {
+            if (!charId) return;
+            const nowMs = Date.now();
+            const lastAt = window._fetchedLikeAt[charId] || 0;
+            if (!forceRefresh && window._fetchedLikeCharIds.has(charId) && (nowMs - lastAt < 15000)) return;
+            window._fetchedLikeCharIds.add(charId);
+            window._fetchedLikeAt[charId] = nowMs;
+            try {
+                const likeRef = db.collection("likes").doc(charId);
+                const doc = await likeRef.get({ source: 'server' }).catch(() => likeRef.get());
+                const rawArr = (doc.exists && Array.isArray(doc.data()?.users)) ? [...doc.data().users] : [];
+                window._serverLikesMap[charId] = [...rawArr];
+                const arr = [...rawArr];
+
+                if (currentUser?.username) {
+                    const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+                    const uLow = currentUser.username.toLowerCase();
+                    const canonical = getCurrentUserUnlockedDocId() || currentUser.username;
+                    const cLow = canonical.toLowerCase();
+                    const hardHearts = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
+                    const isUnlockedForMe = window.hasCurrentUserUnlockedChar(charId);
+                    const shouldHaveHeart = (hardHearts[charId] === true || isUnlockedForMe);
+
+                    const existsInArr = (list) => list.some(u => {
+                        const low = String(u || '').trim().toLowerCase();
+                        return low === uKey || low === cLow || (cLow === uLow && low === uLow);
+                    });
+
+                    if (shouldHaveHeart) {
+                        if (!existsInArr(arr)) arr.push(canonical);
+                        if (!existsInArr(window._serverLikesMap[charId])) {
+                            window._serverLikesMap[charId].push(canonical);
+                            likeRef.set({
+                                users: firebase.firestore.FieldValue.arrayUnion(canonical)
+                            }, { merge: true }).catch(() => {});
+                        }
+                    }
+                }
+                charLikesData[charId] = arr;
+                if (activeChar && activeChar.id === charId) updateHeartUI();
+            } catch (_) {}
+        };
+
+        window._menuIconsDocUpdatedAt = 0;
+        window.freeOpenNormalLinks = localStorage.getItem('palette_free_open_normal_links') === 'true';
+
         // ================= FIRESTORE LISTENERS (CÓ CHỐNG TRẮNG WEB & TỰ ĐỘNG KHÓA KHI ĐẦY) =================
         function initFirebaseListeners() {
             // Lưu cache nhân vật an toàn (nén gọn, không xóa cache cũ nếu lưu thất bại)
@@ -7317,95 +7458,7 @@
             if (window._charsRealtimeUnsub) { window._charsRealtimeUnsub(); window._charsRealtimeUnsub = null; }
             window._charsRealtimeUnsub = db.collection("characters").onSnapshot(applyCharactersSnapshotData, handleCharactersLoadError);
 
-            window.extractNestedMapFromDocData = function(data, fieldName) {
-                const res = { ...((data && typeof data[fieldName] === 'object' && data[fieldName]) ? data[fieldName] : {}) };
-                if (data && typeof data === 'object') {
-                    const prefix = fieldName + '.';
-                    Object.keys(data).forEach(k => {
-                        if (k.startsWith(prefix) && data[k] === true) {
-                            res[k.slice(prefix.length)] = true;
-                        }
-                    });
-                }
-                return res;
-            };
-
-            window._hardLockUnlockedMem = window._hardLockUnlockedMem || {};
-            window._hardLockHeartsMem = window._hardLockHeartsMem || {};
-            window.getCachedHardLockUnlocked = function(uKey) {
-                if (!uKey) return {};
-                if (!window._hardLockUnlockedMem[uKey]) {
-                    window._hardLockUnlockedMem[uKey] = safeParseLocalJson(`palette_hard_lock_unlocked_${uKey}`, {});
-                }
-                return window._hardLockUnlockedMem[uKey];
-            };
-            window.getCachedHardLockHearts = function(uKey) {
-                if (!uKey) return {};
-                if (!window._hardLockHeartsMem[uKey]) {
-                    window._hardLockHeartsMem[uKey] = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
-                }
-                return window._hardLockHeartsMem[uKey];
-            };
-
-            window.hasCurrentUserUnlockedChar = function(charId) {
-                if (!currentUser || !charId) return false;
-                const uName = currentUser.username;
-                const uKey = getCurrentUserKey() || uName.toLowerCase();
-                if (userUnlockedState[uName]?.[charId] === true || userUnlockedState[uKey]?.[charId] === true) return true;
-                if (userPencilsData[uKey]?.savedLinks?.[charId] === true) return true;
-                return window.getCachedHardLockUnlocked(uKey)[charId] === true;
-            };
-
-            window.hasLikesSynced = true;
-            window.hasLikesServerSynced = true;
-            window._serverLikesMap = {};
-            window._fetchedLikeCharIds = new Set();
-            window._fetchedLikeAt = {};
-            window.loadLikesForSingleChar = async (charId, forceRefresh = false) => {
-                if (!charId) return;
-                const nowMs = Date.now();
-                const lastAt = window._fetchedLikeAt[charId] || 0;
-                if (!forceRefresh && window._fetchedLikeCharIds.has(charId) && (nowMs - lastAt < 15000)) return;
-                window._fetchedLikeCharIds.add(charId);
-                window._fetchedLikeAt[charId] = nowMs;
-                try {
-                    const likeRef = db.collection("likes").doc(charId);
-                    const doc = await likeRef.get({ source: 'server' }).catch(() => likeRef.get());
-                    const rawArr = (doc.exists && Array.isArray(doc.data()?.users)) ? [...doc.data().users] : [];
-                    window._serverLikesMap[charId] = [...rawArr];
-                    const arr = [...rawArr];
-
-                    if (currentUser?.username) {
-                        const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
-                        const uLow = currentUser.username.toLowerCase();
-                        const canonical = getCurrentUserUnlockedDocId() || currentUser.username;
-                        const cLow = canonical.toLowerCase();
-                        const hardHearts = safeParseLocalJson(`palette_hard_lock_hearts_${uKey}`, {});
-                        const isUnlockedForMe = window.hasCurrentUserUnlockedChar(charId);
-                        const shouldHaveHeart = (hardHearts[charId] === true || isUnlockedForMe);
-
-                        const existsInArr = (list) => list.some(u => {
-                            const low = String(u || '').trim().toLowerCase();
-                            return low === uKey || low === cLow || (cLow === uLow && low === uLow);
-                        });
-
-                        if (shouldHaveHeart) {
-                            if (!existsInArr(arr)) arr.push(canonical);
-                            if (!existsInArr(window._serverLikesMap[charId])) {
-                                window._serverLikesMap[charId].push(canonical);
-                                likeRef.set({
-                                    users: firebase.firestore.FieldValue.arrayUnion(canonical)
-                                }, { merge: true }).catch(() => {});
-                            }
-                        }
-                    }
-                    charLikesData[charId] = arr;
-                    if (activeChar && activeChar.id === charId) updateHeartUI();
-                } catch (_) {}
-            };
-
-            window._menuIconsDocUpdatedAt = 0;
-            window.freeOpenNormalLinks = localStorage.getItem('palette_free_open_normal_links') === 'true';
+             
 
             // Chỉ giữ 1 kênh realtime duy nhất cho maintenance (1 doc) để khóa/mở web tức thì
             db.collection("settings").doc("maintenance").onSnapshot((doc) => {
@@ -7720,6 +7773,13 @@
                 } else {
                     userPencilsData[uKey] = rawData;
                 }
+                try {
+                    localStorage.setItem(`palette_hard_lock_pencils_${uKey}`, String(userPencilsData[uKey].count || 0));
+                    const tk = getLocalDateKey();
+                    if (rawData.wheelDate === tk) localStorage.setItem(`palette_wheel_spins_${uKey}`, JSON.stringify({ date: tk, count: Number(rawData.wheelCount) || 0 }));
+                    if (rawData.sailorDate === tk) localStorage.setItem(`palette_sailor_flips_${uKey}`, JSON.stringify({ date: tk, count: Number(rawData.sailorCount) || 0 }));
+                    if (rawData.viaDate === tk) localStorage.setItem(`palette_via_plays_${uKey}`, JSON.stringify({ date: tk, count: Number(rawData.viaCount) || 0 }));
+                } catch (_) {}
                 applyMergedUnlockedForUser();
                 updatePencilUI();
                 renderFastColorCenter();
@@ -8403,8 +8463,10 @@
             }
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            // Đổ ngay danh sách nhân vật đã lưu đệm ra màn hình không cần đợi mạng
+        function bootPaletteAppNow() {
+            if (window._paletteAppBooted) return;
+            window._paletteAppBooted = true;
+
             const cachedChars = safeParseLocalJson('palette_cached_characters', []);
             if (Array.isArray(cachedChars) && cachedChars.length > 0) {
                 characters = cachedChars;
@@ -8412,37 +8474,50 @@
                 renderFastColorCenter();
             }
             sailorCardsConfig = safeParseLocalJson('palette_sailor_cards', sailorCardsConfig);
-
-            applyVisualEffects(DEFAULT_VISUAL_EFFECTS);
-            initFirebaseListeners();
+            customMenuIcons = { ...customMenuIcons, ...safeParseLocalJson('palette_custom_menu_icons', {}) };
+            const cachedSamples = safeParseLocalJson('palette_proof_samples', null);
+            if (cachedSamples) proofSamples = { ...proofSamples, ...cachedSamples };
 
             const savedUser = safeParseLocalJson('palette_persistent_user', null);
             if (savedUser && savedUser.username) {
+                const uKey = (savedUser.accountKey || savedUser.username).toLowerCase();
+                if (!userPencilsData[uKey]) {
+                    const cachedP = Number(localStorage.getItem(`palette_hard_lock_pencils_${uKey}`));
+                    if (Number.isFinite(cachedP) && cachedP > 0) userPencilsData[uKey] = { count: cachedP };
+                }
                 applyLogin(savedUser);
-                document.getElementById('authModal').classList.add('hidden');
+                document.getElementById('authModal')?.classList.add('hidden');
             } else {
-                document.getElementById('homeScreen').classList.add('hidden');
-                document.getElementById('authModal').classList.remove('hidden');
+                document.getElementById('homeScreen')?.classList.add('hidden');
+                document.getElementById('authModal')?.classList.remove('hidden');
                 document.body.classList.add('overflow-hidden');
                 initAuthRulesView();
                 updateAuthFormUI();
             }
 
-            // KIỂM TRA & KÍCH HOẠT CHẶN PHÒNG NGHỈ SẮC MÀU NGAY LẬP TỨC
             updateMaintenanceUI();
             updateFaqButtonVisibility();
-
-            customMenuIcons = { ...customMenuIcons, ...safeParseLocalJson('palette_custom_menu_icons', {}) };
-            const cachedSamples = safeParseLocalJson('palette_proof_samples', null);
-            if (cachedSamples) proofSamples = { ...proofSamples, ...cachedSamples };
             updateNotificationUI();
             updateFastColorSubtitle();
             updateRegisteredUsersCountUI();
             applyCustomMenuIcons();
             renderCategoryTags();
-            startFastColorTimers();
-            startUser2hUnlockCountdownMonitor();
-        });
+
+            // Đẩy đồng bộ mạng & hiệu ứng nền chạy ngay sau khi màn hình đã vẽ xong (tránh đơ/chậm lúc vào web)
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    applyVisualEffects(currentUser ? getUserVisualEffects() : DEFAULT_VISUAL_EFFECTS);
+                    initFirebaseListeners();
+                    startFastColorTimers();
+                    startUser2hUnlockCountdownMonitor();
+                }, 40);
+            });
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootPaletteAppNow);
+        } else {
+            bootPaletteAppNow();
+        }
 
         function updateGuide24hText() {
             const descEl = document.getElementById('guide24hDescription');
@@ -15419,6 +15494,7 @@
                 ]);
 
                 userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
+                try { localStorage.setItem(`palette_hard_lock_pencils_${uKey}`, String(nextCount)); } catch (_) {}
                 userUnlockedState[uName] = nextUnlocked;
 
                 recordUserUnlockTimestamp(uName, targetChar.id);
@@ -16837,12 +16913,12 @@
             const submitText = document.getElementById('submitProofBtnText');
             const feedbackBox = document.getElementById('aiFeedbackBox');
 
-            const loveConfessText = (confirmedNormalLoveConfessText || confessInput?.value || "").trim();
-            if (!loveConfessText || loveConfessText.length < 5) {
-                alert("Vui lòng nhập câu tỏ tình gửi đến nhân vật và bấm nút 'Xong' ở bước 2 nhé!");
+            if (!confirmedNormalLoveConfessText || !normalConfessVerifyCode) {
+                alert("⚠️ Bạn bắt buộc phải điền câu tỏ tình và nhấn nút '✓ Xong' ở Bước 2 để lấy mã xác thực trước khi kiểm tra nhé!");
                 if (confessInput) confessInput.focus();
                 return;
             }
+            const loveConfessText = confirmedNormalLoveConfessText.trim();
 
             if (pendingFbFilePromise) await pendingFbFilePromise;
             if (pendingDcFilePromise) await pendingDcFilePromise;
@@ -16953,12 +17029,12 @@
             const submitText = document.getElementById('fastSubmitBtnText');
             const feedbackBox = document.getElementById('fastAiFeedbackBox');
 
-            const loveConfessText = (confirmedLoveConfessText || confessInput?.value || "").trim();
-            if (!loveConfessText || loveConfessText.length < 5) {
-                alert("Vui lòng nhập câu tỏ tình gửi đến nhân vật và bấm nút 'Xong' ở bước 2 nhé!");
+            if (!confirmedLoveConfessText || !fastConfessVerifyCode) {
+                alert("⚠️ Bạn bắt buộc phải điền câu tỏ tình và nhấn nút '✓ Xong' ở Bước 2 để lấy mã xác thực trước khi kiểm tra nhé!");
                 if (confessInput) confessInput.focus();
                 return;
             }
+            const loveConfessText = confirmedLoveConfessText.trim();
 
             if (pendingFastFbPromise) await pendingFastFbPromise;
             if (pendingFastCmtPromise) await pendingFastCmtPromise;
@@ -21553,6 +21629,73 @@
         let isViaRolling = false;
         let viaDiceInterval = null;
 
+        async function verifyAndConsumeDailyMiniGameTurn(username, cfg) {
+            if (!username) return { ok: false, used: 3 };
+            const isOwner = isOwnerUsername(username);
+            if (isOwner) return { ok: true, newCount: 0, remain: 999 };
+
+            const uKey = getUserStorageKey(username) || (currentUser ? getCurrentUserKey() : '') || username.toLowerCase();
+            const uLower = username.toLowerCase();
+            const todayKey = getLocalDateKey();
+            const maxPerDay = cfg.maxPerDay || 3;
+
+            let localCount = 0;
+            try {
+                const rawA = JSON.parse(localStorage.getItem(`${cfg.localPrefix}_${uKey}`) || '{}');
+                const rawB = JSON.parse(localStorage.getItem(`${cfg.localPrefix}_${uLower}`) || '{}');
+                if (rawA.date === todayKey) localCount = Math.max(localCount, Number(rawA.count) || 0);
+                if (rawB.date === todayKey) localCount = Math.max(localCount, Number(rawB.count) || 0);
+            } catch (_) {}
+
+            const ramData = userPencilsData[uKey] || userPencilsData[uLower] || {};
+            const ramCount = (ramData[cfg.dateField] === todayKey) ? (Number(ramData[cfg.countField]) || 0) : 0;
+            let currentMax = Math.max(localCount, ramCount);
+
+            if (currentMax >= maxPerDay) {
+                return { ok: false, used: currentMax };
+            }
+
+            // Đọc thẳng từ server để chặn trường hợp xóa cache / mở tab ẩn danh / bấm trước khi sync xong
+            try {
+                const pRef = db.collection("pencils").doc(uKey);
+                const snap = await Promise.race([
+                    pRef.get({ source: 'server' }).catch(() => pRef.get()),
+                    new Promise(res => setTimeout(() => res(null), 3500))
+                ]);
+                if (snap && snap.exists) {
+                    const sData = snap.data() || {};
+                    const srvCount = (sData[cfg.dateField] === todayKey) ? (Number(sData[cfg.countField]) || 0) : 0;
+                    if (srvCount > currentMax) currentMax = srvCount;
+                }
+            } catch (_) {}
+
+            if (currentMax >= maxPerDay) {
+                try {
+                    localStorage.setItem(`${cfg.localPrefix}_${uKey}`, JSON.stringify({ date: todayKey, count: currentMax }));
+                    localStorage.setItem(`${cfg.localPrefix}_${uLower}`, JSON.stringify({ date: todayKey, count: currentMax }));
+                } catch (_) {}
+                userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), [cfg.dateField]: todayKey, [cfg.countField]: currentMax };
+                return { ok: false, used: currentMax };
+            }
+
+            const newCount = currentMax + 1;
+            try {
+                localStorage.setItem(`${cfg.localPrefix}_${uKey}`, JSON.stringify({ date: todayKey, count: newCount }));
+                localStorage.setItem(`${cfg.localPrefix}_${uLower}`, JSON.stringify({ date: todayKey, count: newCount }));
+            } catch (_) {}
+            userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), [cfg.dateField]: todayKey, [cfg.countField]: newCount };
+            userPencilsData[uLower] = { ...(userPencilsData[uLower] || {}), [cfg.dateField]: todayKey, [cfg.countField]: newCount };
+
+            await Promise.race([
+                db.collection("pencils").doc(uKey).set({ [cfg.dateField]: todayKey, [cfg.countField]: newCount }, { merge: true }),
+                new Promise(res => setTimeout(res, 2500))
+            ]).catch(() => {});
+            if (uKey !== uLower) {
+                db.collection("pencils").doc(uLower).set({ [cfg.dateField]: todayKey, [cfg.countField]: newCount }, { merge: true }).catch(() => {});
+            }
+            return { ok: true, newCount, remain: Math.max(0, maxPerDay - newCount) };
+        }
+
         function getUserViaPlaysToday(username) {
             if (!username) return 0;
             if (isOwnerUsername(username)) return 0;
@@ -21847,12 +21990,6 @@
             const totalBet = viaBets.reduce((a, b) => a + b, 0);
             const viaInfo = getUserViaCooldownInfo(username);
 
-            const usedCount = getUserViaPlaysToday(username);
-            if (!isOwnerAcc && usedCount >= 3) {
-                alert("Hôm nay bạn đã dùng hết 3/3 lượt Cược Màu Lấy Vía rồi! Hãy quay lại vào ngày mai nhé 💖");
-                updateViaHeaderUI();
-                return;
-            }
             if (!isOwnerAcc && curPencils <= 0) {
                 alert("Túi bạn hiện đang có 0 Bút Chì Màu nên chưa thể đặt cược!");
                 return;
@@ -21871,19 +22008,19 @@
                 return;
             }
 
-            // Ghi nhận lượt chơi trong ngày (3 lượt / 1 ngày)
-            const todayKey = getLocalDateKey();
-            const newCount = usedCount + 1;
-            localStorage.setItem(`palette_via_plays_${uKey}`, JSON.stringify({ date: todayKey, count: newCount }));
-            localStorage.setItem(`palette_via_plays_${username.toLowerCase()}`, JSON.stringify({ date: todayKey, count: newCount }));
-            userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), viaDate: todayKey, viaCount: newCount };
-            userPencilsData[username.toLowerCase()] = { ...(userPencilsData[username.toLowerCase()] || {}), viaDate: todayKey, viaCount: newCount };
-            db.collection("pencils").doc(uKey).set({ viaDate: todayKey, viaCount: newCount }, { merge: true }).catch(() => {});
-            if (uKey !== username.toLowerCase()) {
-                db.collection("pencils").doc(username.toLowerCase()).set({ viaDate: todayKey, viaCount: newCount }, { merge: true }).catch(() => {});
-            }
-
             isViaRolling = true;
+            const viaTurnRes = await verifyAndConsumeDailyMiniGameTurn(username, {
+                dateField: 'viaDate',
+                countField: 'viaCount',
+                localPrefix: 'palette_via_plays',
+                maxPerDay: 3
+            });
+            if (!viaTurnRes.ok) {
+                isViaRolling = false;
+                updateViaHeaderUI();
+                alert("Hôm nay bạn đã dùng hết 3/3 lượt Cược Màu Lấy Vía rồi! Hãy quay lại vào ngày mai nhé 💖");
+                return;
+            }
             viaDiceLocked = [false, false, false, false];
 
             // Mức khó tối đa (8.5% mỗi viên -> ~70% trượt sạch, chỉ ~29.9% cơ hội trúng lấy vía)
@@ -24506,33 +24643,20 @@
             const isOwner = isOwnerUsername(username);
             const uKey = getUserStorageKey(username) || (currentUser ? getCurrentUserKey() : '') || username.toLowerCase();
             const todayKey = getLocalDateKey();
-            const usedCount = getUserWheelSpinsToday(username);
-
-            if (!isOwner && usedCount >= 3) {
-                alert("Hôm nay bạn đã dùng hết 3/3 lượt quay rồi! Hãy quay lại thử vận may vào ngày mai nhé.");
-                updateWheelUI();
-                return;
-            }
-
-            const newCount = usedCount + 1;
-            localStorage.setItem(`palette_wheel_spins_${uKey}`, JSON.stringify({ date: todayKey, count: newCount }));
-            localStorage.setItem(`palette_wheel_spins_${username.toLowerCase()}`, JSON.stringify({ date: todayKey, count: newCount }));
-            userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), wheelDate: todayKey, wheelCount: newCount };
-            userPencilsData[username.toLowerCase()] = { ...(userPencilsData[username.toLowerCase()] || {}), wheelDate: todayKey, wheelCount: newCount };
-
-            // Lưu số lượt quay lên Firebase cả 2 key để đổi máy hoặc tab ẩn danh vẫn bị khóa đúng 3 lượt/ngày
-            db.collection("pencils").doc(uKey).set({
-                wheelDate: todayKey,
-                wheelCount: newCount
-            }, { merge: true }).catch(() => {});
-            if (uKey !== username.toLowerCase()) {
-                db.collection("pencils").doc(username.toLowerCase()).set({
-                    wheelDate: todayKey,
-                    wheelCount: newCount
-                }, { merge: true }).catch(() => {});
-            }
 
             isWheelSpinning = true;
+            const wheelTurnRes = await verifyAndConsumeDailyMiniGameTurn(username, {
+                dateField: 'wheelDate',
+                countField: 'wheelCount',
+                localPrefix: 'palette_wheel_spins',
+                maxPerDay: 3
+            });
+            if (!wheelTurnRes.ok) {
+                isWheelSpinning = false;
+                updateWheelUI();
+                alert("Hôm nay bạn đã dùng hết 3/3 lượt quay rồi! Hãy quay lại thử vận may vào ngày mai nhé.");
+                return;
+            }
             const spinBtn = document.getElementById('spinWheelBtn');
             const resultMsg = document.getElementById('wheelResultMsg');
             if (spinBtn) {
@@ -24999,34 +25123,27 @@
             }
 
             const username = currentUser.username;
-            const isOwner = isOwnerUsername(username);
             const uKey = getUserStorageKey(username) || (currentUser ? getCurrentUserKey() : '') || username.toLowerCase();
-            const todayKey = getLocalDateKey();
-            const usedCount = getUserSailorFlipsToday(username);
 
-            if (!isOwner && usedCount >= 3) {
-                alert("Hôm nay bạn đã dùng hết 3/3 lượt lật thẻ rồi! Hãy quay lại thử vận may vào ngày mai nhé 💖");
+            isSailorCardFlipping = true;
+            isSailorStageWaitingClose = true;
+            const sailorTurnRes = await verifyAndConsumeDailyMiniGameTurn(username, {
+                dateField: 'sailorDate',
+                countField: 'sailorCount',
+                localPrefix: 'palette_sailor_flips',
+                maxPerDay: 3
+            });
+            if (!sailorTurnRes.ok) {
+                isSailorCardFlipping = false;
+                isSailorStageWaitingClose = false;
                 updateSailorLimitUI();
+                alert("Hôm nay bạn đã dùng hết 3/3 lượt lật thẻ rồi! Hãy quay lại thử vận may vào ngày mai nhé 💖");
                 return;
-            }
-
-            // Ghi nhận lượt lật ngay
-            const newCount = usedCount + 1;
-            localStorage.setItem(`palette_sailor_flips_${uKey}`, JSON.stringify({ date: todayKey, count: newCount }));
-            localStorage.setItem(`palette_sailor_flips_${username.toLowerCase()}`, JSON.stringify({ date: todayKey, count: newCount }));
-            userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), sailorDate: todayKey, sailorCount: newCount };
-            userPencilsData[username.toLowerCase()] = { ...(userPencilsData[username.toLowerCase()] || {}), sailorDate: todayKey, sailorCount: newCount };
-            db.collection("pencils").doc(uKey).set({ sailorDate: todayKey, sailorCount: newCount }, { merge: true }).catch(() => {});
-            if (uKey !== username.toLowerCase()) {
-                db.collection("pencils").doc(username.toLowerCase()).set({ sailorDate: todayKey, sailorCount: newCount }, { merge: true }).catch(() => {});
             }
             updateSailorLimitUI();
 
             // Bốc từ bộ bài đã xáo đều không lặp lại cho tới khi hết cả kho
             const pickedCard = pickNextFairSailorCard(username, pool);
-
-            isSailorCardFlipping = true;
-            isSailorStageWaitingClose = true;
             sailorSpinOpenedAt = Date.now();
 
             const rect = cardEl.getBoundingClientRect();
@@ -25139,6 +25256,7 @@
                     if (!isOwnerAccCard && gain > 0) {
                         await db.collection("pencils").doc(uKey).set({ count: nextCount }, { merge: true });
                         userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
+                        try { localStorage.setItem(`palette_hard_lock_pencils_${uKey}`, String(nextCount)); } catch (_) {}
                         updatePencilUI();
                         triggerNotification("NHÂN ĐÔI BÚT CHÌ MÀU!", `Chúc mừng bạn lật trúng thẻ SECRET! Số chì được nhân đôi thành ${nextCount} chì!`, username);
                     }
@@ -25179,6 +25297,7 @@
                     if (!isOwnerAccCard && actualDeduct > 0) {
                         await db.collection("pencils").doc(uKey).set({ count: remain }, { merge: true });
                         userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: remain };
+                        try { localStorage.setItem(`palette_hard_lock_pencils_${uKey}`, String(remain)); } catch (_) {}
                         updatePencilUI();
                     }
                     playSadDeflateSound();
@@ -26012,10 +26131,10 @@
         }
     </script>
     <!-- BỘ PHÁT NHẠC ĐA NĂNG (HỖ TRỢ CẢ AUDIO MP3 LẪN YOUTUBE) -->
-    <audio id="nativeBgAudio" src="" playsinline preload="auto"></audio>
+    <audio id="nativeBgAudio" src="" playsinline preload="none"></audio>
     <!-- Thẻ âm thanh / video chuyên dụng phát nhạc khi bốc Thẻ Màu May Mắn (Hỗ trợ cả .mp3 lẫn .mp4) -->
-    <audio id="sailorCardAudio" playsinline webkit-playsinline preload="auto"></audio>
-    <video id="sailorCardVideo" playsinline webkit-playsinline preload="auto" style="position:fixed;bottom:0;right:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-10;"></video>
+    <audio id="sailorCardAudio" playsinline webkit-playsinline preload="none"></audio>
+    <video id="sailorCardVideo" playsinline webkit-playsinline preload="none" style="position:fixed;bottom:0;right:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-10;"></video>
     <div style="position:fixed; bottom:0; right:0; width:64px; height:64px; opacity:0.01; pointer-events:none; z-index:-10;">
         <div id="ytAudioPlayer"></div>
     </div>
