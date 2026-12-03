@@ -1911,6 +1911,24 @@
         </div>
     </div>
 
+    <!-- MODAL XEM CHI TIẾT TỪNG THÔNG BÁO HOẠT ĐỘNG -->
+    <div id="activityDetailModal" class="fixed inset-0 bg-[#050814]/88 backdrop-blur-md z-[70] hidden flex items-center justify-center p-3.5 sm:p-4">
+        <div class="bg-[#121c38] border-2 border-pink-300/60 p-4 sm:p-5 rounded-3xl max-w-md w-full text-left shadow-[0_0_40px_rgba(244,114,182,0.35)] max-h-[88vh] custom-scroll space-y-3 my-auto">
+            <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <img id="actDetailAvatar" src="" alt="" referrerpolicy="no-referrer" class="w-9 h-9 rounded-full object-cover border border-pink-300/50 shrink-0">
+                    <div class="min-w-0">
+                        <div id="actDetailUser" class="text-sm font-black text-pink-200 truncate"></div>
+                        <div id="actDetailTime" class="text-[10.5px] text-sky-200/70 font-mono"></div>
+                    </div>
+                </div>
+                <button type="button" onclick="closeActivityDetailModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-red-500/40 text-sky-200 hover:text-white font-black flex items-center justify-center shrink-0">✕</button>
+            </div>
+            <div id="actDetailBody" class="space-y-2.5 text-xs"></div>
+            <div id="actDetailActions" class="space-y-2 pt-1 border-t border-white/10"></div>
+        </div>
+    </div>
+
     <!-- MODAL HƯỚNG DẪN TÔ MÀU -->
     <div id="guidePopup" class="fixed inset-0 bg-[#050814]/85 z-50 hidden flex items-center justify-center p-3.5">
         <div class="bg-[#131b3a] border border-pink-200/35 p-5 sm:p-6 rounded-3xl max-w-md md:max-w-2xl w-full text-left shadow-[0_0_40px_rgba(244,114,182,0.22)] max-h-[88vh] custom-scroll relative">
@@ -7899,6 +7917,13 @@
             db.collection("settings").doc("owner_notify_state").onSnapshot((doc) => {
                 if (!doc.exists) return;
                 const d = doc.data() || {};
+                if (d.clearedCatCutoffs && typeof d.clearedCatCutoffs === 'object') {
+                    Object.keys(d.clearedCatCutoffs).forEach(k => {
+                        const v = Number(d.clearedCatCutoffs[k]) || 0;
+                        if (v > (Number(clearedCategoryCutoffs[k]) || 0)) clearedCategoryCutoffs[k] = v;
+                    });
+                    try { localStorage.setItem('palette_cleared_cat_cutoffs', JSON.stringify(clearedCategoryCutoffs)); } catch (_) {}
+                }
                 if (d.oneTime12hRecoveredV9 === true) {
                     window._remote12hRecoveredV9 = true;
                     try { localStorage.setItem('palette_owner_12h_recovered_v9', 'done'); } catch (_) {}
@@ -10883,9 +10908,22 @@
             }
         }
 
+        let clearedCategoryCutoffs = safeParseLocalJson('palette_cleared_cat_cutoffs', {});
+        function getClearedCategoryCutoff(cat) {
+            return Math.max(Number(clearedCategoryCutoffs[cat]) || 0, Number(clearedCategoryCutoffs['all']) || 0);
+        }
+        function markClearedCategoryCutoff(cat, ts = Date.now()) {
+            clearedCategoryCutoffs[cat] = ts;
+            try { localStorage.setItem('palette_cleared_cat_cutoffs', JSON.stringify(clearedCategoryCutoffs)); } catch (_) {}
+            db.collection("settings").doc("owner_notify_state").set({
+                clearedCatCutoffs: clearedCategoryCutoffs
+            }, { merge: true }).catch(() => {});
+        }
+
         // Đổi mục lọc hoạt động con
         function setActivitySubFilter(filterName) {
             activeActivitySubFilter = filterName;
+            window._activitiesDisplayLimit = 50;
             renderUsersModalContent();
             playCheerfulClickSound();
         }
@@ -11426,14 +11464,47 @@
                 }
 
                 const trackedActs = getTrackedActivitiesSinceBaseline();
-                const linkCount = trackedActs.filter(a => getActivityCategory(a) === 'link').length;
-                const cmtCount = trackedActs.filter(a => getActivityCategory(a) === 'comment').length;
-                const failCount = trackedActs.filter(a => getActivityCategory(a) === 'fail').length;
-                const webBugCount = Math.max(trackedActs.filter(a => getActivityCategory(a) === 'web_bug').length, pendingSosReports.length);
+                // Gộp thêm báo lỗi web đang chờ nếu chưa có trong trackedActs
+                const existingBugReqIds = new Set(trackedActs.map(a => a.sourceReqId).filter(Boolean));
+                const extraBugActs = (pendingSosReports || [])
+                    .filter(rep => rep && rep.id && !existingBugReqIds.has(rep.id))
+                    .map(rep => ({
+                        id: `rec-bug-${rep.id}`,
+                        username: rep.username || "Thành viên",
+                        avatar: rep.avatar || getUserAvatarOrDefault(rep.username),
+                        title: rep.type === 'integrity_alert' ? "Cảnh báo mất Link/Tim 🚨" : "🐞 Báo lỗi web",
+                        details: String(rep.message || ''),
+                        images: Array.isArray(rep.images) ? rep.images.map((src, i) => ({ label: `Ảnh lỗi ${i + 1}`, src })) : [],
+                        actType: "web_bug",
+                        sourceReqId: rep.id,
+                        createdAt: getExactItemTimestampMs(rep) || Date.now()
+                    }));
+                const allTrackedWithBugs = [...trackedActs, ...extraBugActs]
+                    .sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
+
+                const linkCount = allTrackedWithBugs.filter(a => getActivityCategory(a) === 'link').length;
+                const cmtCount = allTrackedWithBugs.filter(a => getActivityCategory(a) === 'comment').length;
+                const failCount = allTrackedWithBugs.filter(a => getActivityCategory(a) === 'fail').length;
+                const webBugCount = allTrackedWithBugs.filter(a => getActivityCategory(a) === 'web_bug').length;
                 const sosCount = pendingManualLinkRequests.length;
-                const wheelCount = trackedActs.filter(a => getActivityCategory(a) === 'wheel').length;
-                const otherCount = trackedActs.filter(a => getActivityCategory(a) === 'other').length;
+                const wheelCount = allTrackedWithBugs.filter(a => getActivityCategory(a) === 'wheel').length;
+                const otherCount = allTrackedWithBugs.filter(a => getActivityCategory(a) === 'other').length;
                 const shopWait = pendingPencilRequests.length + pendingCmtRewards.length;
+
+                const catLabelsMap = {
+                    all: "Tất cả",
+                    link: "Mở Link",
+                    comment: "Bình luận",
+                    wheel: "Mini Game",
+                    fail: "Lỗi lấy link",
+                    web_bug: "Báo lỗi web",
+                    other: "Điểm danh / Thành viên mới"
+                };
+
+                const filteredList = allTrackedWithBugs.filter(act => {
+                    if (activeActivitySubFilter === 'all') return true;
+                    return getActivityCategory(act) === activeActivitySubFilter;
+                });
 
                 const summary6hBox = document.createElement('div');
                 summary6hBox.className = "bg-gradient-to-br from-pink-500/15 via-purple-500/15 to-sky-500/15 border border-pink-300/45 rounded-2xl p-3 mb-2.5 space-y-2 shrink-0";
@@ -11442,7 +11513,7 @@
                         <span class="text-xs font-black pastel-fast-wave">📊 Tổng thông báo (Mới nhất ➔ Cũ)</span>
                         <div class="flex items-center gap-1.5">
                             <button type="button" onclick="setActivitySubFilter('all')" class="text-[10px] px-2 py-0.5 rounded-lg font-extrabold active:scale-95 transition border ${activeActivitySubFilter === 'all' ? 'bg-pink-500/35 border-pink-300 text-white' : 'bg-white/10 hover:bg-white/20 border-white/20 text-sky-100'}">
-                                📋 Tất cả (${trackedActs.length})
+                                📋 Tất cả (${allTrackedWithBugs.length})
                             </button>
                             <button type="button" onclick="syncRecentSixHourActivities(false)" class="text-[10px] bg-white/10 hover:bg-white/20 border border-white/20 text-sky-100 font-bold px-2 py-0.5 rounded-lg active:scale-95 transition">
                                 🔄 Quét lại tin sót
@@ -11450,38 +11521,44 @@
                         </div>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10.5px] font-bold">
-                        <button type="button" onclick="setActivitySubFilter('link')" class="bg-emerald-500/15 hover:bg-emerald-500/25 border ${activeActivitySubFilter === 'link' ? 'border-emerald-200 ring-2 ring-emerald-300/60 bg-emerald-500/30' : 'border-emerald-300/35'} text-emerald-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            🔓 Mở Link: <b class="text-white">${linkCount}</b>
-                        </button>
-                        <button type="button" onclick="setActivitySubFilter('comment')" class="bg-pink-500/15 hover:bg-pink-500/25 border ${activeActivitySubFilter === 'comment' ? 'border-pink-200 ring-2 ring-pink-300/60 bg-pink-500/30' : 'border-pink-300/35'} text-pink-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            💬 Bình luận: <b class="text-white">${cmtCount}</b>
-                        </button>
-                        <button type="button" onclick="setActivitySubFilter('wheel')" class="bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border ${activeActivitySubFilter === 'wheel' ? 'border-fuchsia-200 ring-2 ring-fuchsia-300/60 bg-fuchsia-500/30' : 'border-fuchsia-300/35'} text-fuchsia-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            🎮 Mini Game: <b class="text-white">${wheelCount}</b>
-                        </button>
-                        <button type="button" onclick="setActivitySubFilter('fail')" class="bg-red-500/15 hover:bg-red-500/25 border ${activeActivitySubFilter === 'fail' ? 'border-red-200 ring-2 ring-red-300/60 bg-red-500/30' : 'border-red-300/35'} text-red-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            ❌ Lỗi lấy link: <b class="text-white">${failCount}</b>
-                        </button>
-                        <button type="button" onclick="setActivitySubFilter('web_bug')" class="bg-amber-500/15 hover:bg-amber-500/25 border ${activeActivitySubFilter === 'web_bug' ? 'border-amber-200 ring-2 ring-amber-300/60 bg-amber-500/30' : 'border-amber-300/40'} text-amber-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            🐞 Báo lỗi web: <b class="text-white">${webBugCount}</b>
-                        </button>
+                        <div onclick="setActivitySubFilter('link')" class="flex items-center justify-between gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 border ${activeActivitySubFilter === 'link' ? 'border-emerald-200 ring-2 ring-emerald-300/60 bg-emerald-500/30' : 'border-emerald-300/35'} text-emerald-200 px-2 py-1.5 rounded-xl text-left transition cursor-pointer active:scale-95">
+                            <span class="truncate">🔓 Mở Link: <b class="text-white">${linkCount}</b></span>
+                            ${linkCount > 0 ? `<button type="button" onclick="event.stopPropagation(); clearActivitiesByCategory('link')" class="w-5 h-5 rounded-lg bg-red-500/25 hover:bg-red-500/50 text-red-200 text-[10px] flex items-center justify-center shrink-0" title="Xóa hết mục Mở Link">🗑️</button>` : ''}
+                        </div>
+                        <div onclick="setActivitySubFilter('comment')" class="flex items-center justify-between gap-1 bg-pink-500/15 hover:bg-pink-500/25 border ${activeActivitySubFilter === 'comment' ? 'border-pink-200 ring-2 ring-pink-300/60 bg-pink-500/30' : 'border-pink-300/35'} text-pink-200 px-2 py-1.5 rounded-xl text-left transition cursor-pointer active:scale-95">
+                            <span class="truncate">💬 Bình luận: <b class="text-white">${cmtCount}</b></span>
+                            ${cmtCount > 0 ? `<button type="button" onclick="event.stopPropagation(); clearActivitiesByCategory('comment')" class="w-5 h-5 rounded-lg bg-red-500/25 hover:bg-red-500/50 text-red-200 text-[10px] flex items-center justify-center shrink-0" title="Xóa hết mục Bình luận">🗑️</button>` : ''}
+                        </div>
+                        <div onclick="setActivitySubFilter('wheel')" class="flex items-center justify-between gap-1 bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border ${activeActivitySubFilter === 'wheel' ? 'border-fuchsia-200 ring-2 ring-fuchsia-300/60 bg-fuchsia-500/30' : 'border-fuchsia-300/35'} text-fuchsia-200 px-2 py-1.5 rounded-xl text-left transition cursor-pointer active:scale-95">
+                            <span class="truncate">🎮 Mini Game: <b class="text-white">${wheelCount}</b></span>
+                            ${wheelCount > 0 ? `<button type="button" onclick="event.stopPropagation(); clearActivitiesByCategory('wheel')" class="w-5 h-5 rounded-lg bg-red-500/25 hover:bg-red-500/50 text-red-200 text-[10px] flex items-center justify-center shrink-0" title="Xóa hết mục Mini Game">🗑️</button>` : ''}
+                        </div>
+                        <div onclick="setActivitySubFilter('fail')" class="flex items-center justify-between gap-1 bg-red-500/15 hover:bg-red-500/25 border ${activeActivitySubFilter === 'fail' ? 'border-red-200 ring-2 ring-red-300/60 bg-red-500/30' : 'border-red-300/35'} text-red-200 px-2 py-1.5 rounded-xl text-left transition cursor-pointer active:scale-95">
+                            <span class="truncate">❌ Lỗi lấy link: <b class="text-white">${failCount}</b></span>
+                            ${failCount > 0 ? `<button type="button" onclick="event.stopPropagation(); clearActivitiesByCategory('fail')" class="w-5 h-5 rounded-lg bg-red-500/35 hover:bg-red-500/60 text-red-100 text-[10px] flex items-center justify-center shrink-0" title="Xóa hết mục Lỗi lấy link">🗑️</button>` : ''}
+                        </div>
+                        <div onclick="setActivitySubFilter('web_bug')" class="flex items-center justify-between gap-1 bg-amber-500/15 hover:bg-amber-500/25 border ${activeActivitySubFilter === 'web_bug' ? 'border-amber-200 ring-2 ring-amber-300/60 bg-amber-500/30' : 'border-amber-300/40'} text-amber-200 px-2 py-1.5 rounded-xl text-left transition cursor-pointer active:scale-95">
+                            <span class="truncate">🐞 Báo lỗi web: <b class="text-white">${webBugCount}</b></span>
+                            ${webBugCount > 0 ? `<button type="button" onclick="event.stopPropagation(); clearActivitiesByCategory('web_bug')" class="w-5 h-5 rounded-lg bg-red-500/25 hover:bg-red-500/50 text-red-200 text-[10px] flex items-center justify-center shrink-0" title="Xóa hết mục Báo lỗi web">🗑️</button>` : ''}
+                        </div>
                         <button type="button" onclick="closeUsersListModal(); openLinkReviewModal('link_review');" class="bg-pink-500/15 hover:bg-pink-500/25 border border-pink-300/40 text-pink-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
                             🔗 Chờ duyệt link: <b class="text-white">${sosCount}</b>
                         </button>
                         <button type="button" onclick="closeUsersListModal(); openPencilShopModal();" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-300/35 text-purple-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
                             ✏️ Ping/Cmt chờ: <b class="text-white">${shopWait}</b>
                         </button>
-                        <button type="button" onclick="setActivitySubFilter('other')" class="col-span-2 sm:col-span-3 bg-sky-500/15 hover:bg-sky-500/25 border ${activeActivitySubFilter === 'other' ? 'border-sky-200 ring-2 ring-sky-300/60 bg-sky-500/30' : 'border-sky-300/35'} text-sky-200 px-2 py-1.5 rounded-xl text-left transition active:scale-95">
-                            ✨ Điểm danh / Thành viên mới: <b class="text-white">${otherCount}</b>
-                        </button>
+                        <div onclick="setActivitySubFilter('other')" class="col-span-2 sm:col-span-3 flex items-center justify-between gap-1 bg-sky-500/15 hover:bg-sky-500/25 border ${activeActivitySubFilter === 'other' ? 'border-sky-200 ring-2 ring-sky-300/60 bg-sky-500/30' : 'border-sky-300/35'} text-sky-200 px-2 py-1.5 rounded-xl text-left transition cursor-pointer active:scale-95">
+                            <span class="truncate">✨ Điểm danh / Thành viên mới: <b class="text-white">${otherCount}</b></span>
+                            ${otherCount > 0 ? `<button type="button" onclick="event.stopPropagation(); clearActivitiesByCategory('other')" class="w-5 h-5 rounded-lg bg-red-500/25 hover:bg-red-500/50 text-red-200 text-[10px] flex items-center justify-center shrink-0" title="Xóa hết mục Điểm danh / Thành viên mới">🗑️</button>` : ''}
+                        </div>
                     </div>
+                    ${activeActivitySubFilter !== 'all' && filteredList.length > 0 ? `
+                        <button type="button" onclick="clearActivitiesByCategory('${activeActivitySubFilter}')" class="w-full bg-red-500/20 hover:bg-red-500/35 border border-red-400/45 text-red-200 font-extrabold py-1.5 px-3 rounded-xl text-[11px] active:scale-95 transition flex items-center justify-center gap-1.5">
+                            <span>🗑️ Xóa toàn bộ thông báo mục "${catLabelsMap[activeActivitySubFilter] || activeActivitySubFilter}" (${filteredList.length})</span>
+                        </button>
+                    ` : ''}
                 `;
                 container.appendChild(summary6hBox);
-
-                const filteredList = trackedActs.filter(act => {
-                    if (activeActivitySubFilter === 'all') return true;
-                    return getActivityCategory(act) === activeActivitySubFilter;
-                });
 
                 if (filteredList.length === 0) {
                     const emptyDiv = document.createElement('div');
@@ -11491,8 +11568,7 @@
                     return;
                 }
 
-                // Hiển thị đầy đủ thông báo không bị giới hạn nhỏ giọt
-                const displayLimit = window._activitiesDisplayLimit || 100;
+                const displayLimit = window._activitiesDisplayLimit || 50;
                 const visibleActivities = filteredList.slice(0, displayLimit);
 
                 visibleActivities.forEach(act => {
@@ -11554,36 +11630,18 @@
                     }
 
                     const targetChar = findCharForActivity(act);
+                    const isClickable = Boolean(targetChar);
                     const item = document.createElement('div');
-                    item.className = `${borderClass} border rounded-2xl p-2.5 text-xs space-y-1 relative transition cursor-pointer hover:brightness-110 hover:border-pink-300/70 active:scale-[0.97] select-none`;
+                    item.className = `${borderClass} border rounded-2xl p-2.5 text-xs space-y-1 relative transition cursor-pointer hover:brightness-110 hover:border-pink-300/70 active:scale-[0.98] select-none`;
 
-                    // Bấm vào bất kỳ dòng nào đều chuyển trang ngay lập tức không bị đơ kẹt
-                    item.onclick = () => {
-                        closeUsersListModal();
-                        if (targetChar) {
-                            openCharDetail(targetChar);
-                        } else if (cat === 'wheel') {
-                            const titleLow = (act.title || '').toLowerCase();
-                            if (titleLow.includes('vòng xoay')) openLuckyWheelModal();
-                            else if (titleLow.includes('thẻ') || titleLow.includes('bốc')) openSailorCardModal();
-                            else if (titleLow.includes('cược') || titleLow.includes('vía')) openCuocMauModal();
-                            else if (titleLow.includes('x và o') || titleLow.includes('caro')) openXoGameModal();
-                            else if (titleLow.includes('xì dách')) openXiDachModal();
-                            else openLuckyGamesHubModal();
-                        } else if (cat === 'web_bug' || cat === 'sos') {
-                            openLinkReviewModal(cat === 'web_bug' ? 'web_bug' : 'link_review');
-                        } else if (cat === 'link') {
-                            goToStory();
-                        } else {
-                            openPencilModal();
-                        }
-                    };
+                    item.onclick = () => openActivityDetailModal(act);
+
                     let actImagesHtml = '';
                     if (Array.isArray(act.images) && act.images.length > 0) {
                         actImagesHtml = `<div class="flex flex-wrap gap-2 pl-8 pt-1">` + act.images.map(imgObj => `
                             <div class="flex flex-col items-center">
-                                <img src="${imgObj.src}" onclick="event.stopPropagation(); openLightboxImage(this.src)" title="Bấm phóng to ${imgObj.label || 'ảnh'}" class="w-16 h-20 object-cover rounded-xl border border-red-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
-                                <span class="text-[9px] text-sky-200/70 mt-0.5">${imgObj.label || 'Ảnh gửi'}</span>
+                                <img src="${imgObj.src}" onclick="event.stopPropagation(); openLightboxImage(this.src)" title="Bấm phóng to ${cmtEsc(imgObj.label || 'ảnh')}" class="w-16 h-20 object-cover rounded-xl border border-red-300/40 cursor-pointer hover:brightness-110 active:scale-95 transition">
+                                <span class="text-[9px] text-sky-200/70 mt-0.5">${cmtEsc(imgObj.label || 'Ảnh gửi')}</span>
                             </div>
                         `).join('') + `</div>`;
                     }
@@ -11592,29 +11650,30 @@
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2 min-w-0">
                                 <img src="${avt}" alt="" referrerpolicy="no-referrer" onerror="this.src='${PALETTE_DEFAULT_AVATARS[0]}'" class="w-6 h-6 rounded-full object-cover shrink-0 border border-pink-300/40">
-                                <span class="font-extrabold text-pink-300 truncate">${act.username}</span>
+                                <span class="font-extrabold text-pink-300 truncate">${cmtEsc(act.username || '')}</span>
                                 ${badgeHtml}
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="text-[10px] text-sky-200/50 font-mono">${timeStr}</span>
-                                <button type="button" onclick="event.stopPropagation(); deleteSingleActivity('${act.id}')" class="w-5 h-5 rounded-full bg-red-500/20 hover:bg-red-500/50 text-red-300 border border-red-400/30 flex items-center justify-center text-[10px] font-black transition active:scale-90" title="Xóa dòng này">✕</button>
+                                <span class="text-[10px] text-sky-200/50 font-mono">${cmtEsc(timeStr)}</span>
+                                <button type="button" onclick="event.stopPropagation(); deleteSingleActivity('${cmtEsc(act.id)}')" class="w-5 h-5 rounded-full bg-red-500/20 hover:bg-red-500/50 text-red-300 border border-red-400/30 flex items-center justify-center text-[10px] font-black transition active:scale-90" title="Xóa dòng này">✕</button>
                             </div>
                         </div>
-                        <div class="font-bold text-sky-100 pl-8 leading-snug">${act.title}</div>
-                        ${act.details ? `<div class="text-[11px] text-sky-200/75 pl-8 leading-relaxed">${act.details}</div>` : ''}
+                        <div class="font-bold text-sky-100 pl-8 leading-snug">${cmtEsc(act.title || '')}</div>
+                        ${act.details ? `<div class="text-[11px] text-sky-200/75 pl-8 leading-relaxed">${cmtEsc(act.details)}</div>` : ''}
                         ${actImagesHtml}
-                        ${isClickable ? `<div class="text-[10px] text-sky-300 font-bold pl-8 pt-0.5 flex items-center gap-1">👉 Bấm để nhảy tới trang ${targetChar.name} ➔</div>` : ''}
+                        <div class="text-[10px] text-sky-300/80 font-bold pl-8 pt-0.5 flex items-center gap-1">
+                            ${isClickable ? `👉 Chạm xem chi tiết / tới trang ${cmtEsc(targetChar.name)} ➔` : '🔍 Chạm để xem chi tiết thông báo ➔'}
+                        </div>
                     `;
                     container.appendChild(item);
                 });
 
-                // Nút xem thêm mượt mà nếu còn hoạt động cũ
-                if (filteredList.length > (window._activitiesDisplayLimit || 25)) {
+                if (filteredList.length > displayLimit) {
                     const moreBox = document.createElement('div');
                     moreBox.className = "pt-2 text-center";
                     moreBox.innerHTML = `
-                        <button type="button" onclick="window._activitiesDisplayLimit = (window._activitiesDisplayLimit || 25) + 30; renderUsersModalContent();" class="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-sky-200 font-extrabold py-2 px-3 rounded-xl text-xs active:scale-95 transition">
-                            Xem thêm 30 hoạt động cũ (còn ${filteredList.length - (window._activitiesDisplayLimit || 25)}) ▾
+                        <button type="button" onclick="window._activitiesDisplayLimit = ${displayLimit} + 50; renderUsersModalContent();" class="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-sky-200 font-extrabold py-2 px-3 rounded-xl text-xs active:scale-95 transition">
+                            Xem thêm 50 thông báo cũ hơn (còn ${filteredList.length - displayLimit}) ▾
                         </button>
                     `;
                     container.appendChild(moreBox);
@@ -11622,9 +11681,111 @@
             }
         }
 
+        function openActivityDetailModal(act) {
+            if (!act) return;
+            const modal = document.getElementById('activityDetailModal');
+            const avtEl = document.getElementById('actDetailAvatar');
+            const userEl = document.getElementById('actDetailUser');
+            const timeEl = document.getElementById('actDetailTime');
+            const bodyEl = document.getElementById('actDetailBody');
+            const actionsEl = document.getElementById('actDetailActions');
+            if (!modal || !bodyEl || !actionsEl) return;
+
+            const cat = getActivityCategory(act);
+            const targetChar = findCharForActivity(act);
+            const tsMs = getExactItemTimestampMs(act);
+            const exactTime = tsMs
+                ? (new Date(tsMs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · ' + new Date(tsMs).toLocaleDateString('vi-VN'))
+                : formatCommentTime(act);
+
+            if (avtEl) {
+                avtEl.src = act.avatar || getUserAvatarOrDefault(act.username) || PALETTE_DEFAULT_AVATARS[0];
+                avtEl.onerror = () => { avtEl.src = PALETTE_DEFAULT_AVATARS[0]; };
+            }
+            if (userEl) userEl.innerText = act.username || "Thành viên";
+            if (timeEl) timeEl.innerText = exactTime;
+
+            const imgsHtml = (Array.isArray(act.images) && act.images.length > 0)
+                ? `<div class="bg-black/35 border border-white/10 rounded-2xl p-2.5 space-y-1.5">
+                        <div class="text-[10.5px] font-bold text-amber-200">📸 Ảnh đính kèm (Chạm để phóng to):</div>
+                        <div class="flex flex-wrap gap-2.5 justify-center">
+                            ${act.images.map(imgObj => `
+                                <div class="flex flex-col items-center">
+                                    <img src="${imgObj.src}" onclick="openLightboxImage(this.src)" class="w-24 h-28 object-cover rounded-xl border border-pink-300/45 cursor-pointer hover:brightness-110 active:scale-95 transition">
+                                    <span class="text-[9.5px] text-sky-200/75 mt-1 font-bold">${cmtEsc(imgObj.label || 'Ảnh gửi')}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                   </div>`
+                : '';
+
+            const detailLines = [
+                act.details ? `<div class="bg-black/35 border border-white/10 rounded-2xl p-3 text-sky-100/95 leading-relaxed whitespace-pre-wrap break-words">${cmtEsc(act.details)}</div>` : '',
+                act.failReason && (!act.details || !act.details.includes(act.failReason))
+                    ? `<div class="bg-red-500/15 border border-red-400/35 rounded-2xl p-2.5 text-red-200 leading-relaxed"><b>Lý do:</b> ${cmtEsc(act.failReason)}</div>` : '',
+                act.charName ? `<div class="text-[11px] text-pink-200/90"><b>Nhân vật:</b> ${cmtEsc(act.charName)}</div>` : '',
+                act.proofMode ? `<div class="text-[11px] text-sky-200/80"><b>Chế độ:</b> ${cmtEsc(act.proofMode)}</div>` : ''
+            ].filter(Boolean).join('');
+
+            bodyEl.innerHTML = `
+                <div class="font-extrabold text-sm text-amber-200 leading-snug">${cmtEsc(act.title || 'Chi tiết thông báo')}</div>
+                ${detailLines || '<div class="text-sky-200/60 italic">Không có nội dung mô tả thêm.</div>'}
+                ${imgsHtml}
+            `;
+
+            let actBtnsHtml = '';
+            if (targetChar) {
+                actBtnsHtml += `
+                    <button type="button" onclick="closeActivityDetailModal(); jumpToActivityTarget('${cmtEsc(act.id)}'); if (!'${cmtEsc(act.commentId || '')}') { closeUsersListModal(); openCharDetailById('${cmtEsc(targetChar.id)}'); }" class="jelly-btn w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 text-white font-black py-2.5 rounded-xl text-xs shadow active:scale-95 transition">
+                        👉 Nhảy tới ${cmtEsc(targetChar.name)}${cat === 'comment' ? ' (Xem bình luận)' : ''} ➔
+                    </button>
+                `;
+            }
+            if (cat === 'fail') {
+                const resolvedCid = resolveCharIdForFailItem(act.charId, act.charName);
+                const gotLink = hasUserUnlockedCharNow(act.username, resolvedCid, act.accountKey, act.unlockedDocId, act.charName);
+                if (resolvedCid && !gotLink) {
+                    const encU = encodeURIComponent(act.username || '').replace(/'/g, '%27');
+                    const encC = encodeURIComponent(resolvedCid || '').replace(/'/g, '%27');
+                    const encM = encodeURIComponent(act.proofMode || '').replace(/'/g, '%27');
+                    const encK = encodeURIComponent(act.accountKey || '').replace(/'/g, '%27');
+                    const encUnl = encodeURIComponent(act.unlockedDocId || '').replace(/'/g, '%27');
+                    actBtnsHtml += `
+                        <button type="button" onclick="closeActivityDetailModal(); ownerQuickApproveFromFail(decodeURIComponent('${encU}'), decodeURIComponent('${encC}'), decodeURIComponent('${encM}'), decodeURIComponent('${encK}'), decodeURIComponent('${encUnl}'));" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black py-2.5 rounded-xl text-xs shadow active:scale-95 transition">
+                            ✓ Duyệt & Mở Link Cho ${cmtEsc(act.username)}
+                        </button>
+                    `;
+                }
+            }
+            if (cat === 'web_bug' || cat === 'sos') {
+                actBtnsHtml += `
+                    <button type="button" onclick="closeActivityDetailModal(); closeUsersListModal(); openLinkReviewModal('${cat === 'web_bug' ? 'web_bug' : 'link_review'}');" class="w-full bg-amber-500/25 hover:bg-amber-500/40 border border-amber-300/50 text-amber-200 font-black py-2 rounded-xl text-xs active:scale-95 transition">
+                        🔗 Mở mục ${cat === 'web_bug' ? 'Lỗi Web' : 'SOS Duyệt Link'}
+                    </button>
+                `;
+            }
+            actBtnsHtml += `
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="deleteSingleActivity('${cmtEsc(act.id)}'); closeActivityDetailModal();" class="bg-red-500/20 hover:bg-red-500/35 border border-red-400/40 text-red-200 font-bold py-2 rounded-xl text-xs active:scale-95 transition">
+                        🗑️ Xóa thông báo
+                    </button>
+                    <button type="button" onclick="closeActivityDetailModal()" class="bg-white/10 hover:bg-white/20 text-white font-bold py-2 rounded-xl text-xs active:scale-95 transition">
+                        Đóng lại
+                    </button>
+                </div>
+            `;
+            actionsEl.innerHTML = actBtnsHtml;
+            modal.classList.remove('hidden');
+            playCheerfulClickSound();
+        }
+
+        function closeActivityDetailModal() {
+            document.getElementById('activityDetailModal')?.classList.add('hidden');
+        }
+
         async function clearAllActivitiesLog() {
             if (!checkIsOwnerAccount()) return;
-            if (!confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử hoạt động không?")) return;
+            if (!confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử thông báo hoạt động không?\n\n(Chỉ xóa thông báo hiển thị của Chủ Web, hoàn toàn KHÔNG ảnh hưởng dữ liệu bên tài khoản user!)")) return;
             try {
                 const snapshot = await db.collection("activities").get();
                 const docs = snapshot.docs;
@@ -11633,11 +11794,25 @@
                     docs.slice(i, i + 400).forEach(doc => batch.delete(doc.ref));
                     await batch.commit();
                 }
+                if (pendingSosReports.length > 0) {
+                    for (let i = 0; i < pendingSosReports.length; i += 400) {
+                        const batch = db.batch();
+                        pendingSosReports.slice(i, i + 400).forEach(rep => {
+                            batch.delete(db.collection("sos_bug_reports").doc(rep.id));
+                        });
+                        await batch.commit();
+                    }
+                    pendingSosReports = [];
+                    updateAdminLinkReviewBadge();
+                }
+                markClearedCategoryCutoff('all', Date.now());
                 memberActivities = [];
+                ownerUnreadActivitiesCount = 0;
                 activeActivitySubFilter = 'all';
+                updateOwnerUnreadActivityBadge();
                 updateActivitiesBadgeUI();
                 renderUsersModalContent();
-                alert("Đã xóa sạch lịch sử hoạt động!");
+                alert("Đã xóa sạch lịch sử thông báo hoạt động (dữ liệu acc user giữ nguyên 100%)!");
             } catch (err) {
                 console.error("Lỗi xóa hoạt động:", err);
                 alert("Chưa thể xóa hoạt động lúc này.");
@@ -11647,8 +11822,17 @@
         async function deleteSingleActivity(actId) {
             if (!checkIsOwnerAccount() || !actId) return;
             try {
-                await db.collection("activities").doc(actId).delete();
+                if (String(actId).startsWith('rec-bug-')) {
+                    const bugId = String(actId).slice('rec-bug-'.length);
+                    await db.collection("sos_bug_reports").doc(bugId).delete().catch(() => {});
+                    pendingSosReports = pendingSosReports.filter(r => r.id !== bugId);
+                    updateAdminLinkReviewBadge();
+                } else if (!String(actId).startsWith('rec-')) {
+                    await db.collection("activities").doc(actId).delete().catch(() => {});
+                }
                 memberActivities = memberActivities.filter(a => a.id !== actId);
+                ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                updateOwnerUnreadActivityBadge();
                 updateActivitiesBadgeUI();
                 renderUsersModalContent();
             } catch (e) {
@@ -11658,29 +11842,57 @@
         }
 
         async function clearActivitiesByCategory(category) {
-            if (!checkIsOwnerAccount() || !category || category === 'all') return;
+            if (!checkIsOwnerAccount() || !category) return;
+            if (category === 'all') {
+                await clearAllActivitiesLog();
+                return;
+            }
             const labels = {
                 link: "Mở Link",
-                comment: "Cmt",
+                comment: "Bình luận",
                 wheel: "Mini Game",
-                fail: "Lỗi"
+                fail: "Lỗi lấy link",
+                web_bug: "Báo lỗi web",
+                other: "Điểm danh / Thành viên mới"
             };
             const targetActs = memberActivities.filter(a => getActivityCategory(a) === category);
-            if (targetActs.length === 0) return;
-            if (!confirm(`Bạn có chắc muốn xóa toàn bộ ${targetActs.length} mục trong "${labels[category] || category}" không? (Các mục khác vẫn giữ nguyên)`)) return;
+            const totalCount = category === 'web_bug'
+                ? Math.max(targetActs.length, pendingSosReports.length)
+                : targetActs.length;
+            if (totalCount === 0) {
+                alert(`Mục "${labels[category] || category}" hiện chưa có thông báo nào để xóa!`);
+                return;
+            }
+            if (!confirm(`Bạn có chắc muốn xóa toàn bộ ${totalCount} thông báo trong mục "${labels[category] || category}" không?\n\n(Chỉ xóa thông báo hiển thị của Chủ Web, các mục khác và toàn bộ dữ liệu bên tài khoản user vẫn giữ nguyên 100%!)`)) return;
 
             try {
-                for (let i = 0; i < targetActs.length; i += 400) {
+                const realIds = targetActs.map(a => a.id).filter(id => id && !String(id).startsWith('rec-'));
+                for (let i = 0; i < realIds.length; i += 400) {
                     const batch = db.batch();
-                    targetActs.slice(i, i + 400).forEach(act => {
-                        batch.delete(db.collection("activities").doc(act.id));
+                    realIds.slice(i, i + 400).forEach(id => {
+                        batch.delete(db.collection("activities").doc(id));
                     });
                     await batch.commit();
                 }
+                if (category === 'web_bug' && pendingSosReports.length > 0) {
+                    for (let i = 0; i < pendingSosReports.length; i += 400) {
+                        const batch = db.batch();
+                        pendingSosReports.slice(i, i + 400).forEach(rep => {
+                            batch.delete(db.collection("sos_bug_reports").doc(rep.id));
+                        });
+                        await batch.commit();
+                    }
+                    pendingSosReports = [];
+                    updateAdminLinkReviewBadge();
+                }
+                markClearedCategoryCutoff(category, Date.now());
                 memberActivities = memberActivities.filter(a => getActivityCategory(a) !== category);
-                activeActivitySubFilter = 'all';
+                ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                updateOwnerUnreadActivityBadge();
                 updateActivitiesBadgeUI();
                 renderUsersModalContent();
+                playPaletteTingSound();
+                alert(`✓ Đã xóa sạch thông báo mục "${labels[category] || category}"! Dữ liệu tài khoản user không bị ảnh hưởng.`);
             } catch (e) {
                 console.error("Lỗi xóa riêng mục hoạt động:", e);
                 alert("Có lỗi khi xóa mục này: " + (e?.message || "Vui lòng thử lại"));
@@ -12053,8 +12265,12 @@
                     });
                 }
 
-                // LỌC CHẶT CHẼ: CHỈ GIỮ LẠI ĐÚNG CÁC MỤC TRONG 12 TIẾNG & SẮP XẾP MỚI NHẤT LÊN ĐẦU
-                const strictlyIn12h = freshActs.filter(a => getExactItemTimestampMs(a) >= cutoffMs);
+                // LỌC CHẶT CHẼ: CHỈ GIỮ LẠI ĐÚNG CÁC MỤC TỪ 1H SÁNG & BỎ QUA CÁC MỤC ĐÃ BỊ CHỦ WEB XÓA
+                const strictlyIn12h = freshActs.filter(a => {
+                    const ts = getExactItemTimestampMs(a);
+                    if (ts < cutoffMs) return false;
+                    return ts > getClearedCategoryCutoff(getActivityCategory(a));
+                });
                 strictlyIn12h.sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
                 memberActivities = strictlyIn12h;
 
