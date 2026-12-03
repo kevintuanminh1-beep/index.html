@@ -5466,6 +5466,14 @@
                 }
                 return;
             }
+            if (file.size === 0) {
+                cachedFbDataUrl = "";
+                if (span) {
+                    span.innerText = "⚠️ Ảnh 0 byte (chưa tải từ cloud)";
+                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                }
+                return;
+            }
             if (span) {
                 span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
                 span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
@@ -5474,6 +5482,10 @@
             cachedFbOcrData = null;
             pendingFbFilePromise = processImageForFastOCR(file).then(res => {
                 cachedFbDataUrl = res || "";
+                if (!cachedFbDataUrl && span) {
+                    span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh khác nhé";
+                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                }
                 return cachedFbDataUrl;
             }).catch(() => {
                 cachedFbDataUrl = "";
@@ -5546,32 +5558,53 @@
             return null;
         }
 
-        function verifyDrawnCanvasHasContent(ctx, w, h) {
-            const probe = document.createElement('canvas');
+        async function detectImageMimeFromBlob(blob) {
+            if (blob && blob.type && blob.type.startsWith('image/')) return blob.type;
             try {
-                probe.width = 64;
-                probe.height = 64;
-                const pCtx = probe.getContext('2d');
-                pCtx.drawImage(ctx.canvas, 0, 0, w, h, 0, 0, 64, 64);
-                const data = pCtx.getImageData(0, 0, 64, 64).data;
+                const buf = await blob.slice(0, 16).arrayBuffer();
+                const b = new Uint8Array(buf);
+                if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'image/jpeg';
+                if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) return 'image/png';
+                if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return 'image/gif';
+                if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+                    b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
+            } catch (_) {}
+            return 'image/jpeg';
+        }
 
-                let hasOpaque = false;
-                let minLuma = 255;
-                let maxLuma = 0;
-                for (let i = 0; i < data.length; i += 4) {
-                    if (data[i + 3] > 15) {
-                        hasOpaque = true;
-                        const luma = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-                        if (luma < minLuma) minLuma = luma;
-                        if (luma > maxLuma) maxLuma = luma;
-                    }
+        function arrayBufferToDataUrl(buf, mime = 'image/jpeg') {
+            try {
+                const bytes = new Uint8Array(buf);
+                let binary = '';
+                const chunk = 0x8000;
+                for (let i = 0; i < bytes.length; i += chunk) {
+                    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
                 }
-                return hasOpaque && (maxLuma - minLuma) >= 3 && minLuma < 252;
+                return `data:${mime};base64,${btoa(binary)}`;
+            } catch (_) {
+                return '';
+            }
+        }
+
+        function verifyDrawnCanvasHasContent(ctx, w, h) {
+            try {
+                // Kiểm tra trực tiếp trên canvas chính (tránh lỗi copy GPU trên Samsung Internet)
+                let hasNonWhitePixel = false;
+                for (let gy = 1; gy <= 8; gy++) {
+                    const py = Math.min(h - 1, Math.floor((h * gy) / 9));
+                    for (let gx = 1; gx <= 8; gx++) {
+                        const px = Math.min(w - 1, Math.floor((w * gx) / 9));
+                        const d = ctx.getImageData(px, py, 1, 1).data;
+                        if (d[3] > 15 && (d[0] < 252 || d[1] < 252 || d[2] < 252)) {
+                            hasNonWhitePixel = true;
+                            break;
+                        }
+                    }
+                    if (hasNonWhitePixel) break;
+                }
+                return hasNonWhitePixel;
             } catch (_) {
                 return true;
-            } finally {
-                probe.width = 0;
-                probe.height = 0;
             }
         }
 
@@ -5604,7 +5637,6 @@
             const ctx = canvas.getContext('2d');
             if (!ctx) return "";
             try {
-                // Tô trắng TRƯỚC khi vẽ để tránh lỗi destination-over làm trắng ảnh trên Safari/Android
                 ctx.fillStyle = "#ffffff";
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
@@ -5622,11 +5654,17 @@
             }
         }
 
-        function loadBlobViaFileReaderDataUrl(blob) {
+        function loadBlobViaFileReaderDataUrl(blob, fallbackMime = 'image/jpeg') {
             return new Promise((resolve) => {
                 try {
                     const reader = new FileReader();
-                    reader.onload = (e) => resolve(e.target?.result || "");
+                    reader.onload = (e) => {
+                        let res = String(e.target?.result || "");
+                        if (res.startsWith('data:application/octet-stream;') || res.startsWith('data:;')) {
+                            res = res.replace(/^data:[^;]*;/, `data:${fallbackMime};`);
+                        }
+                        resolve(res);
+                    };
                     reader.onerror = () => resolve("");
                     reader.readAsDataURL(blob);
                 } catch (_) {
@@ -5639,17 +5677,23 @@
             return new Promise((resolve) => {
                 if (!srcUrl) return resolve("");
                 let done = false;
+                let t = null;
                 const finish = (val) => {
                     if (done) return;
                     done = true;
+                    if (t) clearTimeout(t);
                     resolve(val || "");
                 };
-                const t = setTimeout(() => finish(""), 12000);
+                t = setTimeout(() => finish(""), 10000);
                 const img = new Image();
                 img.onload = async () => {
-                    clearTimeout(t);
                     try {
-                        if (img.decode) await img.decode().catch(() => {});
+                        if (img.decode) {
+                            await Promise.race([
+                                img.decode().catch(() => {}),
+                                new Promise(r => setTimeout(r, 1200))
+                            ]);
+                        }
                         const nw = img.naturalWidth || img.width;
                         const nh = img.naturalHeight || img.height;
                         const out = drawBitmapOrImgToJpeg(img, nw, nh, maxDim, quality);
@@ -5658,26 +5702,22 @@
                         finish("");
                     }
                 };
-                img.onerror = () => {
-                    clearTimeout(t);
-                    finish("");
-                };
+                img.onerror = () => finish("");
                 img.src = srcUrl;
             });
         }
 
         async function decodeBlobNativelyToJpeg(blob, maxDim = 1280, quality = 0.85) {
-            // 1. Ưu tiên đọc DataURL qua FileReader + img.decode() (ổn định nhất trên mọi máy Android/Samsung/iOS)
-            const rawDataUrl = await loadBlobViaFileReaderDataUrl(blob);
-            if (rawDataUrl) {
-                const viaImg = await drawDataUrlOrBlobViaImage(rawDataUrl, maxDim, quality);
-                if (viaImg) return viaImg;
-            }
+            if (!blob || blob.size === 0) return "";
+            const detectedMime = await detectImageMimeFromBlob(blob);
+            const workingBlob = (blob.type && blob.type.startsWith('image/'))
+                ? blob
+                : blob.slice(0, blob.size, detectedMime);
 
-            // 2. Thử qua ObjectURL + img.decode()
+            // 1. Thử qua ObjectURL trước (siêu nhanh, không bị lỗi MIME hay giới hạn chuỗi base64)
             let objUrl = "";
             try {
-                objUrl = URL.createObjectURL(blob);
+                objUrl = URL.createObjectURL(workingBlob);
                 const viaObj = await drawDataUrlOrBlobViaImage(objUrl, maxDim, quality);
                 if (viaObj) return viaObj;
             } catch (_) {
@@ -5685,11 +5725,11 @@
                 if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (_) {} }
             }
 
-            // 3. Thử qua createImageBitmap (kèm fallback kích thước nhỏ hơn nếu GPU tràn bộ nhớ)
+            // 2. Thử qua createImageBitmap
             if (typeof createImageBitmap === 'function') {
-                for (const dim of [maxDim, 900]) {
+                for (const dim of [maxDim, 900, 720]) {
                     try {
-                        const bitmap = await createImageBitmap(blob);
+                        const bitmap = await createImageBitmap(workingBlob);
                         const jpegUrl = drawBitmapOrImgToJpeg(bitmap, bitmap.width, bitmap.height, dim, quality);
                         if (typeof bitmap.close === 'function') bitmap.close();
                         if (jpegUrl) return jpegUrl;
@@ -5697,15 +5737,23 @@
                 }
             }
 
-            // 4. Thử lại với kích thước nhẹ hơn (720px) nếu ảnh quá lớn khiến canvas 1280px bị tràn bộ nhớ GPU trên Android
-            if (rawDataUrl) {
-                const viaSmallImg = await drawDataUrlOrBlobViaImage(rawDataUrl, 720, 0.78);
-                if (viaSmallImg) return viaSmallImg;
+            // 3. Đọc DataURL qua FileReader (đã vá MIME) hoặc fallback ArrayBuffer
+            let rawDataUrl = await loadBlobViaFileReaderDataUrl(workingBlob, detectedMime);
+            if (!rawDataUrl) {
+                try {
+                    const ab = await workingBlob.arrayBuffer();
+                    rawDataUrl = arrayBufferToDataUrl(ab, detectedMime);
+                } catch (_) {}
             }
 
-            // 5. Phương án cuối: trả về thẳng ảnh gốc (hỗ trợ ảnh lớn tới 8MB) để AI vẫn đọc bình thường
-            if (rawDataUrl && rawDataUrl.startsWith('data:image/') && rawDataUrl.length < 11000000) {
-                return rawDataUrl;
+            if (rawDataUrl) {
+                const viaImg = await drawDataUrlOrBlobViaImage(rawDataUrl, maxDim, quality);
+                if (viaImg) return viaImg;
+                const viaSmallImg = await drawDataUrlOrBlobViaImage(rawDataUrl, 720, 0.78);
+                if (viaSmallImg) return viaSmallImg;
+                if (rawDataUrl.startsWith('data:image/') && rawDataUrl.length < 11000000) {
+                    return rawDataUrl;
+                }
             }
             return "";
         }
@@ -19529,13 +19577,26 @@
         async function handleFastFbFileSelected(input) {
             handleFileSelected(input, 'fastProofFbImgName');
             const file = input?.files?.[0];
+            const span = document.getElementById('fastProofFbImgName');
             if (!file) {
                 cachedFastFbDataUrl = "";
                 pendingFastFbPromise = null;
                 return;
             }
+            if (file.size === 0) {
+                cachedFastFbDataUrl = "";
+                if (span) {
+                    span.innerText = "⚠️ Ảnh 0 byte (chưa tải từ cloud)";
+                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                }
+                return;
+            }
             pendingFastFbPromise = processImageForFastOCR(file).then(res => {
                 cachedFastFbDataUrl = res || "";
+                if (!cachedFastFbDataUrl && span) {
+                    span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh khác nhé";
+                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                }
                 return cachedFastFbDataUrl;
             }).catch(() => {
                 cachedFastFbDataUrl = "";
