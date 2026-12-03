@@ -3773,24 +3773,41 @@
             }
         }
 
+        function canUseOcrIndexedDbCache() {
+            try {
+                return typeof window !== 'undefined' && !!window.indexedDB;
+            } catch (_) {
+                return false;
+            }
+        }
+
         async function getOrCreateOcrWorker(useNoCache = false) {
             if (sharedOcrWorker) return sharedOcrWorker;
             if (sharedOcrWorkerPromise) return sharedOcrWorkerPromise;
 
             sharedOcrWorkerPromise = (async () => {
-                const opts = {
-                    cacheMethod: useNoCache ? 'none' : 'write',
+                const makeOpts = (noCache) => ({
+                    cacheMethod: noCache ? 'none' : 'write',
                     logger: (m) => {
                         if (typeof activeOcrLoggerCb === 'function') activeOcrLoggerCb(m);
                     },
                     errorHandler: (err) => {
                         if (typeof activeOcrErrorCb === 'function') activeOcrErrorCb(err);
                     }
-                };
-                // Dùng thẳng gói 'eng' (1.9MB) tải & quét nhanh gấp 5-8 lần (bộ lọc chuẩn hóa đã bỏ dấu tiếng Việt nên khớp 100%)
-                const worker = await Tesseract.createWorker('eng', 1, opts);
-                sharedOcrWorker = worker;
-                return worker;
+                });
+                const forceNoCache = useNoCache || !canUseOcrIndexedDbCache();
+                try {
+                    const worker = await Tesseract.createWorker('eng', 1, makeOpts(forceNoCache));
+                    sharedOcrWorker = worker;
+                    return worker;
+                } catch (firstErr) {
+                    if (!forceNoCache) {
+                        const worker = await Tesseract.createWorker('eng', 1, makeOpts(true));
+                        sharedOcrWorker = worker;
+                        return worker;
+                    }
+                    throw firstErr;
+                }
             })();
 
             try {
@@ -3829,7 +3846,7 @@
 
                         timerId = setTimeout(() => {
                             fail(new Error("Quá thời gian xử lý ảnh (mạng yếu hoặc trình duyệt chặn AI). Bạn hãy thử mở bằng Chrome/Safari hoặc bấm SOS bên dưới nhé!"));
-                        }, 20000);
+                        }, sharedOcrWorker ? 24000 : 36000);
 
                         activeOcrErrorCb = (err) => fail(err || new Error("Bộ đọc AI bị gián đoạn trên thiết bị này"));
                         activeOcrLoggerCb = (m) => {
@@ -4121,7 +4138,7 @@
                 return true;
             }
             try {
-                const head = await file.slice(0, 16).text();
+                const head = await file.slice(0, 32).text();
                 return /ftyp(heic|heix|hevc|hevx|mif1|msf1)/i.test(head);
             } catch (_) {
                 return false;
@@ -5468,8 +5485,11 @@
         let cachedDcDataUrls = [];
         let pendingFbFilePromise = null;
         let pendingDcFilePromise = null;
+        let normalFbPickSeq = 0;
+        let normalDcPickSeq = 0;
 
         async function handleFbFileSelected(input) {
+            const seq = ++normalFbPickSeq;
             const span = document.getElementById('proofFbImgName');
             const file = input.files && input.files[0];
             if (!file) {
@@ -5492,26 +5512,33 @@
                 return;
             }
             if (span) {
-                span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
-                span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                span.innerText = "⏳ Đang nạp ảnh: " + (file.name || "1 ảnh đã chọn");
+                span.className = "text-[11px] text-amber-200 font-bold truncate flex-1";
             }
             cachedFbOcrText = "";
             cachedFbOcrData = null;
             pendingFbFilePromise = processImageForFastOCR(file).then(res => {
+                if (seq !== normalFbPickSeq) return cachedFbDataUrl;
                 cachedFbDataUrl = res || "";
-                if (!cachedFbDataUrl && span) {
-                    span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh khác nhé";
-                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                if (span) {
+                    if (cachedFbDataUrl) {
+                        span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
+                        span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                    } else {
+                        span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh khác nhé";
+                        span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                    }
                 }
                 return cachedFbDataUrl;
             }).catch(() => {
-                cachedFbDataUrl = "";
+                if (seq === normalFbPickSeq) cachedFbDataUrl = "";
                 return "";
             });
             await pendingFbFilePromise;
         }
 
         async function handleDcFileChange(input) {
+            const seq = ++normalDcPickSeq;
             const span = document.getElementById('proofDcImgName');
             const clearBtn = document.getElementById('clearDcBtn');
             const file = input.files && input.files[0];
@@ -5528,20 +5555,26 @@
             }
 
             if (span) {
-                span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
-                span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                span.innerText = "⏳ Đang nạp ảnh: " + (file.name || "1 ảnh đã chọn");
+                span.className = "text-[11px] text-amber-200 font-bold truncate flex-1";
             }
             if (clearBtn) clearBtn.classList.remove('hidden');
 
             pendingDcFilePromise = processImageForFastOCR(file).then(base64 => {
+                if (seq !== normalDcPickSeq) return cachedDcDataUrls;
                 cachedDcDataUrls = base64 ? [base64] : [];
-                if (!base64 && span) {
-                    span.innerText = "⚠️ Ảnh lỗi / chưa hỗ trợ";
-                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                if (span) {
+                    if (base64) {
+                        span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
+                        span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                    } else {
+                        span.innerText = "⚠️ Ảnh lỗi / chưa hỗ trợ";
+                        span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                    }
                 }
                 return cachedDcDataUrls;
             }).catch(() => {
-                cachedDcDataUrls = [];
+                if (seq === normalDcPickSeq) cachedDcDataUrls = [];
                 return [];
             });
             await pendingDcFilePromise;
@@ -5605,20 +5638,17 @@
 
         function verifyDrawnCanvasHasContent(ctx, w, h) {
             try {
-                let hasNonWhitePixel = false;
-                for (let gy = 1; gy <= 16; gy++) {
-                    const py = Math.min(h - 1, Math.floor((h * gy) / 17));
-                    for (let gx = 1; gx <= 16; gx++) {
-                        const px = Math.min(w - 1, Math.floor((w * gx) / 17));
+                for (let gy = 1; gy <= 24; gy++) {
+                    const py = Math.min(h - 1, Math.floor((h * gy) / 25));
+                    for (let gx = 1; gx <= 24; gx++) {
+                        const px = Math.min(w - 1, Math.floor((w * gx) / 25));
                         const d = ctx.getImageData(px, py, 1, 1).data;
                         if (d[3] > 15 && (d[0] < 254 || d[1] < 254 || d[2] < 254)) {
-                            hasNonWhitePixel = true;
-                            break;
+                            return true;
                         }
                     }
-                    if (hasNonWhitePixel) break;
                 }
-                return hasNonWhitePixel;
+                return false;
             } catch (_) {
                 return true;
             }
@@ -5635,11 +5665,17 @@
             let width = rawW;
             let height = rawH;
             if (maxDim >= 1200) {
-                const maxW = rawW >= rawH ? 1350 : 900;
-                const maxH = rawW >= rawH ? 1050 : 1450;
-                const scale = Math.min(1, maxW / rawW, maxH / rawH);
+                const maxW = rawW >= rawH ? 1600 : 1080;
+                const maxH = rawW >= rawH ? 1200 : 1700;
+                let scale = Math.min(1, maxW / rawW, maxH / rawH);
                 width = Math.max(1, Math.round(rawW * scale));
                 height = Math.max(1, Math.round(rawH * scale));
+                const maxPx = 1650000;
+                if (width * height > maxPx) {
+                    const shrink = Math.sqrt(maxPx / (width * height));
+                    width = Math.max(1, Math.round(width * shrink));
+                    height = Math.max(1, Math.round(height * shrink));
+                }
             } else if (width > maxDim || height > maxDim) {
                 if (width > height) {
                     height = Math.round((height * maxDim) / width);
@@ -5769,7 +5805,7 @@
                 if (viaImg) return viaImg;
                 const viaSmallImg = await drawDataUrlOrBlobViaImage(rawDataUrl, 720, 0.78);
                 if (viaSmallImg) return viaSmallImg;
-                if (rawDataUrl.startsWith('data:image/') && rawDataUrl.length < 11000000) {
+                if (/^data:image\/(jpeg|jpg|png|webp|gif);/i.test(rawDataUrl) && rawDataUrl.length < 11000000) {
                     return rawDataUrl;
                 }
             }
@@ -5819,7 +5855,7 @@
                         let scale = Math.min(1.35, Math.max(1.0, maxOutWidth / w));
                         let outW = Math.max(1, Math.round(w * scale));
                         let outH = Math.max(1, Math.round(cropH * scale));
-                        const maxPixels = 1100000;
+                        const maxPixels = 1450000;
                         if (outW * outH > maxPixels) {
                             const shrink = Math.sqrt(maxPixels / (outW * outH));
                             outW = Math.max(1, Math.round(outW * shrink));
@@ -5847,17 +5883,22 @@
                                 else if (lum > 185) lightPx++;
                             }
                         }
-                        const isDarkMode = darkPx > lightPx && darkPx > 120;
+                        const minDarkSamples = Math.max(25, Math.floor((outW * outH) / 6000));
+                        const isDarkMode = darkPx > lightPx && darkPx > minDarkSamples;
 
                         for (let i = 0; i < d.length; i += 4) {
                             let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
                             if (isDarkMode) {
-                                // Đảo nền tối -> nền trắng chữ đen dịu, không cắt xén làm mất chữ xanh/xám
+                                // Đảo nền tối -> nền trắng tinh, chữ xám nhạt/trắng thành đen sắc nét để OCR đọc chuẩn
                                 gray = 255 - gray;
-                                gray = gray < 165 ? Math.max(0, Math.round(gray * 0.85)) : Math.min(255, Math.round(gray + 18));
+                                if (gray >= 168) gray = 255;
+                                else if (gray <= 145) gray = Math.max(0, Math.round(gray * 0.56));
+                                else gray = Math.round(gray * 0.76);
                             } else {
-                                // Nền sáng: giữ nguyên chữ xanh #Tag / xám nhạt, tuyệt đối không làm trắng ảnh
-                                gray = gray < 205 ? Math.max(0, Math.round(gray * 0.92)) : Math.min(255, Math.round(gray + 10));
+                                // Nền sáng: giữ nguyên chữ xanh #Tag / xám nhạt, đẩy nền xám nhạt thành trắng
+                                if (gray >= 218) gray = 255;
+                                else if (gray <= 155) gray = Math.max(0, Math.round(gray * 0.78));
+                                else gray = Math.min(255, Math.round(gray * 0.92));
                             }
                             d[i] = d[i + 1] = d[i + 2] = gray;
                             d[i + 3] = 255;
@@ -15598,12 +15639,23 @@
             });
         }
 
-        // Chuẩn hóa chữ chịu lỗi font kiểu (quy đổi 0->o, 1/|->l, rn->m, bỏ dấu)
+        const SMALL_CAPS_AND_LOOKALIKE_MAP = {
+            'ᴀ':'a','ʙ':'b','ᴄ':'c','ᴅ':'d','ᴇ':'e','ғ':'f','ꜰ':'f','ɢ':'g','ʜ':'h','ɪ':'i',
+            'ᴊ':'j','ᴋ':'k','ʟ':'l','ᴍ':'m','ɴ':'n','ᴏ':'o','ᴘ':'p','ǫ':'q','ʀ':'r','ꜱ':'s',
+            'ᴛ':'t','ᴜ':'u','ᴠ':'v','ᴡ':'w','ʏ':'y','ᴢ':'z','ı':'i','ł':'l','Ł':'l','ø':'o',
+            'Ø':'o','ß':'ss','æ':'ae','Æ':'ae','œ':'oe','Œ':'oe','đ':'d','Đ':'d'
+        };
+
+        // Chuẩn hóa chữ chịu mọi loại font kiểu (NFKD, small caps, chữ tròn, lỗi OCR 0->o, 1/|->l, rn->m, bỏ dấu)
         function normalizeFuzzyOcr(str) {
-            return (str || "")
-                .toLowerCase()
-                .normalize('NFD')
+            let s = String(str || "");
+            s = s.replace(/[\u24B6-\u24CF]/g, ch => String.fromCharCode(65 + ch.charCodeAt(0) - 0x24B6));
+            s = s.replace(/[\u24D0-\u24E9]/g, ch => String.fromCharCode(97 + ch.charCodeAt(0) - 0x24D0));
+            s = s.replace(/[ᴀʙᴄᴅᴇғꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡʏᴢıłŁøØßæÆœŒđĐ]/g, ch => SMALL_CAPS_AND_LOOKALIKE_MAP[ch] || ch);
+            return s
+                .normalize('NFKD')
                 .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
                 .replace(/đ/g, 'd')
                 .replace(/0/g, 'o')
                 .replace(/1/g, 'l')
@@ -15629,12 +15681,13 @@
             return dp[a.length][b.length];
         }
 
-        // Kiểm tra từ đơn (từ ngắn <= 3 ký tự bắt buộc chuẩn 100%, từ dài cho phép sai lệch nhẹ font chữ)
+        // Kiểm tra từ đơn (từ 3 ký tự giữ nguyên chữ đầu khi lệch 1 nét OCR, từ dài cho phép sai lệch nhẹ font chữ)
         function isFuzzyWordMatch(w1, w2) {
             if (w1 === w2) return true;
             const maxLen = Math.max(w1.length, w2.length);
             if (Math.abs(w1.length - w2.length) > 2) return false;
-            if (maxLen <= 3) return w1 === w2;
+            if (maxLen <= 2) return w1 === w2;
+            if (maxLen === 3) return w1.length === 3 && w2.length === 3 && w1[0] === w2[0] && levenshteinDist(w1, w2) <= 1;
             if (maxLen <= 5) return levenshteinDist(w1, w2) <= 1;
             return levenshteinDist(w1, w2) <= 2;
         }
@@ -15736,10 +15789,24 @@
                 'kiemtraaimokhoa', 'kiemtraaivamokhoa', 'tomaunguoithuong',
                 'sacmaunhanhnhen', 'chonanhcmtfb', 'chonanhftimfb',
                 'copycautotinh', 'bitreoduyetloi', 'guisosnho',
-                'khubinhluanfeedback', 'binhluanvoiten', 'thegioichimau',
+                'khubinhluanfeedback', '1000deping', 'thegioichimau',
                 'luugiunguoithuong', 'linkgoogleaistudio', 'datomauxong'
             ];
             return webMarkers.some(m => compact.includes(m));
+        }
+
+        function foldOcrDigitsOnly(str) {
+            return String(str || '').toLowerCase()
+                .replace(/o|d/g, '0')
+                .replace(/[li|!]/g, '1')
+                .replace(/z/g, '2')
+                .replace(/e/g, '3')
+                .replace(/a/g, '4')
+                .replace(/s/g, '5')
+                .replace(/g/g, '6')
+                .replace(/t/g, '7')
+                .replace(/b/g, '8')
+                .replace(/q/g, '9');
         }
 
         function matchVerificationCode(ocrText, codeDigits) {
@@ -15748,35 +15815,28 @@
             const digits = String(codeDigits).trim();
             if (!digits) return false;
 
-            // 1. Khớp trực tiếp chuẩn xác
-            if (raw.includes(`P-${digits}`) || raw.includes(`p-${digits}`) || raw.includes(`[P-${digits}]`) || raw.includes(`[p-${digits}]`)) return true;
-            if (raw.includes(`P${digits}`) || raw.includes(`p${digits}`)) return true;
+            // 1. Khớp trực tiếp (kể cả khi OCR tách khoảng trắng hoặc mất ngoặc)
+            const rawCompact = raw.replace(/[\s\-–—_.,\[\](){}]/g, '').toLowerCase();
+            if (rawCompact.includes(`p${digits}`) || rawCompact.includes(digits)) return true;
 
-            // 2. Chuyển đổi các ký tự OCR hay đọc nhầm sang số
-            const trans = raw.toLowerCase()
-                .replace(/[\[\(\{<]/g, ' [ ')
-                .replace(/[\]\)\}>]/g, ' ] ')
-                .replace(/[\-_:.]/g, ' ')
-                .replace(/o/g, '0')
-                .replace(/[li|!]/g, '1')
-                .replace(/z/g, '2')
-                .replace(/b/g, '8')
-                .replace(/s/g, '5');
-
-            // 3. Tìm kiếm cụm từ chứa tiền tố P hoặc nằm trong ngoặc vuông
-            const regexP = new RegExp(`(?:p|r|d|f)\\s*([0-9]{4,6})`, 'gi');
-            let match;
-            while ((match = regexP.exec(trans)) !== null) {
-                const foundNum = match[1];
-                if (foundNum === digits || levenshteinDist(foundNum, digits) <= 1) return true;
+            // 2. Bắt chuẩn cụm [P-xxxx] / P-xxxx và sửa ký tự OCR đọc nhầm bên trong cụm mã
+            const regexPrefix = /[\[\(\{<]?\s*(?:p|r|f)\s*[\-_:.–—]?\s*([0-9a-zA-Z|\s]{4,8})\s*[\]\)\}>]?/gi;
+            let m;
+            while ((m = regexPrefix.exec(raw)) !== null) {
+                const candidate = foldOcrDigitsOnly(m[1]).replace(/[^0-9]/g, '');
+                if (!candidate) continue;
+                if (candidate.includes(digits) || (candidate.length === digits.length && levenshteinDist(candidate, digits) <= 1)) {
+                    return true;
+                }
             }
 
-            // 4. Tìm các cụm 4-5 số đứng độc lập hoặc bị OCR tách khoảng trắng
-            const standaloneMatches = trans.match(/\b[0-9]{4,5}\b/g);
-            if (standaloneMatches && standaloneMatches.some(m => m === digits || levenshteinDist(m, digits) <= 1)) {
+            // 3. Cụm đúng số ký tự của mã (5 chữ số) sau khi quy đổi nét chữ-số
+            const trans = foldOcrDigitsOnly(raw.replace(/[\[\(\{<\]\)\}>\-_:.]/g, ' '));
+            const exactLenRegex = new RegExp(`\\b[0-9]{${digits.length}}\\b`, 'g');
+            const exactMatches = trans.match(exactLenRegex);
+            if (exactMatches && exactMatches.some(num => num === digits || levenshteinDist(num, digits) <= 1)) {
                 return true;
             }
-            if (trans.replace(/\s+/g, '').includes(digits)) return true;
 
             return false;
         }
@@ -16259,31 +16319,43 @@
                     }
                 }
 
-                // 1. DUYỆT ẢNH BƯỚC 1: CHỈ CẦN CÓ DÒNG TAG CỦA NHÂN VẬT LÀ ĐƯỢC (NHANH & KHÔNG TỪ CHỐI OAN)
+                // 1. DUYỆT ẢNH BƯỚC 1: CHỈ YÊU CẦU CÓ DÒNG TAG TRÙNG CỦA NHÂN VẬT
                 setProgress(30, "Đang kiểm tra Tag nhân vật ở Bước 1...");
                 const { data: fbOcrRes } = await runTesseractOCR(job.fbDataUrl, (ratio) => {
-                    setProgress(Math.round(30 + ratio * 22), "Đang đọc Tag bài viết...");
+                    setProgress(Math.round(30 + ratio * 20), "Đang đọc Tag bài viết...");
                 });
 
                 let fbTextRaw = fbOcrRes.text || "";
-                if (isOwnWebScreenshotText(fbTextRaw)) {
-                    throw new Error("Ảnh bước 1 là ảnh chụp màn hình web! Bạn hãy chụp bài viết trên Facebook nhé.");
+                if (isOwnWebScreenshotText(fbTextRaw) || hasForbiddenProofAppText(fbTextRaw)) {
+                    throw new Error("Ảnh bước 1 không phải ảnh bài viết Facebook hợp lệ! Bạn hãy chụp bài viết trên Facebook nhé.");
                 }
 
-                let hasPostTag = Array.isArray(job.tagCandidates) && job.tagCandidates.length > 0
-                    ? job.tagCandidates.some(t => checkTagMatchSmart(fbTextRaw, t))
-                    : checkTagMatchSmart(fbTextRaw, job.targetPostTag);
+                const checkFbTagCandidates = (txt) => Array.isArray(job.tagCandidates) && job.tagCandidates.length > 0
+                    ? job.tagCandidates.some(t => checkTagMatchSmart(txt, t))
+                    : checkTagMatchSmart(txt, job.targetPostTag);
+
+                let hasPostTag = checkFbTagCandidates(fbTextRaw);
 
                 if (!hasPostTag && (job.targetPostTag || (job.tagCandidates && job.tagCandidates.length))) {
-                    const enhancedFb = await enhanceDiscordStripForOCR(job.fbDataUrl, 0, 1.0, 1150);
-                    if (enhancedFb) {
-                        setProgress(54, "Đang quét nét lại vùng Tag...");
-                        const topOcr = await runTesseractOCR(enhancedFb);
-                        if (topOcr?.data?.text) {
-                            fbTextRaw += "\n" + topOcr.data.text;
-                            hasPostTag = Array.isArray(job.tagCandidates) && job.tagCandidates.length > 0
-                                ? job.tagCandidates.some(t => checkTagMatchSmart(fbTextRaw, t))
-                                : checkTagMatchSmart(fbTextRaw, job.targetPostTag);
+                    const fbStrips = [
+                        [0, 1.0, 1150, 52, "Đang quét nét lại vùng Tag..."],
+                        [0.04, 0.56, 1200, 55, "Đang phóng nét phần trên bài viết..."],
+                        [0.42, 0.94, 1200, 58, "Đang phóng nét phần dưới bài viết..."]
+                    ];
+                    for (const [y0, y1, wMax, pct, msg] of fbStrips) {
+                        const enhancedFb = await enhanceDiscordStripForOCR(job.fbDataUrl, y0, y1, wMax);
+                        if (!enhancedFb) continue;
+                        setProgress(pct, msg);
+                        const stripOcr = await runTesseractOCR(enhancedFb);
+                        if (stripOcr?.data?.text) {
+                            fbTextRaw += "\n" + stripOcr.data.text;
+                            if (isOwnWebScreenshotText(fbTextRaw) || hasForbiddenProofAppText(fbTextRaw)) {
+                                throw new Error("Ảnh bước 1 không phải ảnh bài viết Facebook hợp lệ! Bạn hãy chụp bài viết trên Facebook nhé.");
+                            }
+                            if (checkFbTagCandidates(fbTextRaw)) {
+                                hasPostTag = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -16292,10 +16364,10 @@
                     throw new Error(`Ảnh bước 1 chưa thấy dòng Tag "${job.targetPostTag || job.charName}"! Bạn đừng cắt ảnh nhé — hãy chụp thấy rõ dòng Tag bài viết của nhân vật trên Facebook.`);
                 }
 
-                // 2. DUYỆT ẢNH BƯỚC 3: BẮT BUỘC GIAO DIỆN CHUNG CỦA FACEBOOK TRÊN MỌI MÁY + MÃ XÁC THỰC
-                setProgress(62, "Đang kiểm tra giao diện Facebook & mã...");
+                // 2. DUYỆT ẢNH BƯỚC 3: BẮT BUỘC KHUNG BÌNH LUẬN FACEBOOK ("Bình luận dưới tên...", "Comment as...", "Viết bình luận...", ...) + MÃ XÁC THỰC
+                setProgress(62, "Đang kiểm tra khung bình luận Facebook & mã...");
                 let { data: cmtOcrRes } = await runTesseractOCR(job.cmtDataUrl, (ratio) => {
-                    setProgress(Math.round(62 + ratio * 24), "Đang quét giao diện Facebook & mã...");
+                    setProgress(Math.round(62 + ratio * 18), "Đang quét khung bình luận Facebook & mã...");
                 });
 
                 let cmtTextRaw = cmtOcrRes.text || "";
@@ -16308,13 +16380,23 @@
                 let codeMatched = matchVerificationCode(cmtTextRaw, job.verifyCode);
 
                 if (!isRealFbComment || !codeMatched) {
-                    const enhancedCmt = await enhanceDiscordStripForOCR(job.cmtDataUrl, 0, 1.0, 1150);
-                    if (enhancedCmt) {
-                        setProgress(88, "Đang quét nét lại giao diện Facebook & mã...");
+                    const cmtStrips = [
+                        { y0: 0, y1: 1.0, wMax: 1150, pct: 82, msg: "Đang quét nét toàn ảnh bình luận...", need: () => true },
+                        { y0: 0.58, y1: 1.0, wMax: 1200, pct: 88, msg: "Đang đọc khung nhập bình luận phía dưới...", need: () => !isRealFbComment || !codeMatched },
+                        { y0: 0.0, y1: 0.65, wMax: 1200, pct: 93, msg: "Đang đọc vùng bình luận phía trên...", need: () => !isRealFbComment || !codeMatched }
+                    ];
+                    for (const st of cmtStrips) {
+                        if (!st.need()) break;
+                        const enhancedCmt = await enhanceDiscordStripForOCR(job.cmtDataUrl, st.y0, st.y1, st.wMax);
+                        if (!enhancedCmt) continue;
+                        setProgress(st.pct, st.msg);
                         const botOcr = await runTesseractOCR(enhancedCmt);
                         if (botOcr?.data?.text) {
                             cmtTextRaw += "\n" + botOcr.data.text;
                             cmtLines = [...cmtLines, ...(botOcr.data.lines || [])];
+                            if (isOwnWebScreenshotText(cmtTextRaw)) {
+                                throw new Error("Ảnh bước 3 là ảnh chụp màn hình web! Bạn hãy dán câu tỏ tình kèm mã lên bài viết Facebook rồi chụp lại nhé.");
+                            }
                             if (!isRealFbComment) isRealFbComment = isFacebookCommentScreenshot(cmtTextRaw, cmtLines, job.confessText, job.verifyCode);
                             if (!codeMatched) codeMatched = matchVerificationCode(cmtTextRaw, job.verifyCode);
                         }
@@ -16322,7 +16404,7 @@
                 }
 
                 if (hasForbiddenProofAppText(cmtTextRaw) || !isRealFbComment) {
-                    throw new Error("Ảnh bước 3 chưa nhận diện được giao diện bình luận của Facebook! Lưu ý: Bạn ĐỪNG cắt ảnh, hãy chụp đầy đủ màn hình bình luận ngay dưới bài viết Facebook (thấy rõ nút Thích, Trả lời, thời gian hoặc ô Viết bình luận). Không chụp từ Ghi chú hay Messenger!");
+                    throw new Error('Ảnh bước 3 chưa thấy khung bình luận Facebook! Lưu ý: Bạn ĐỪNG cắt ảnh, hãy chụp đầy đủ màn hình bình luận có khung "Bình luận dưới tên...", "Viết bình luận...", "Comment as..." hoặc "Write a comment..." trên Facebook. Không chụp từ Ghi chú hay Messenger!');
                 }
 
                 if (!codeMatched) {
@@ -16730,12 +16812,21 @@
             if (isOwnWebScreenshotText(rawText)) return true;
             const norm = normalizeFuzzyOcr(rawText);
             if (!norm) return false;
-            const forbiddenApps = [
-                'discord', 'gui tin nhan toi', 'zalo', 'messenger', 'tiktok',
-                'instagram', 'telegram', 'ghi chu', 'apple notes', 'samsung notes',
-                'colornote', 'google docs', 'soan thao', 'ban nhap', 'whatsapp', 'snapchat'
+
+            const strictAppUi = [
+                'gui tin nhan toi', 'apple notes', 'samsung notes',
+                'colornote', 'google docs', 'soan thao', 'ban nhap', 'ghi chu'
             ];
-            return forbiddenApps.some(bad => norm.includes(bad));
+            if (strictAppUi.some(bad => norm.includes(bad))) return true;
+
+            const compact = norm.replace(/\s+/g, '');
+            const hasClearFbUi = compact.includes('binhluanduoiten') || compact.includes('binhluanvoitucach')
+                || compact.includes('vietbinhluan') || compact.includes('commentas')
+                || compact.includes('writeacomment') || compact.includes('palettesohoa');
+            if (hasClearFbUi) return false;
+
+            const otherApps = ['discord', 'zalo', 'messenger', 'tiktok', 'instagram', 'telegram', 'whatsapp', 'snapchat'];
+            return otherApps.some(bad => norm.includes(bad));
         }
 
         function extractNonConfessUiLines(rawText, ocrLines = null, confessText = '', verifyCode = '') {
@@ -16797,50 +16888,89 @@
             return hasActionRowTogether || (actionCount >= 2 && hasFbHeaderOrUi) || (actionCount >= 1 && compact.includes('palettesohoa') && hasFbHeaderOrUi);
         }
 
+        const FB_COMMENT_BOX_PHRASES = [
+            // Bản tiếng Việt (App Android/iOS, Web Desktop, Mobile Web, FB Lite)
+            "binh luan duoi ten",
+            "binh luan voi tu cach",
+            "binh luan voi ten",
+            "viet binh luan",
+            "viet binh luan cong khai",
+            "viet binh luan duoi ten",
+            "viet cau tra loi",
+            "viet phan hoi",
+            "tra loi duoi ten",
+            "tra loi voi tu cach",
+            "tra loi voi ten",
+            "binh luan cong khai",
+            "them binh luan",
+            "nhap binh luan",
+            "gui binh luan",
+            "de lai binh luan",
+            // Bản tiếng Anh (App Android/iOS, Web Desktop, Mobile Web, FB Lite)
+            "comment as",
+            "commenting as",
+            "write a comment",
+            "write comment",
+            "write a public comment",
+            "write a reply",
+            "reply as",
+            "replying as",
+            "add a comment",
+            "leave a comment",
+            "public comment"
+        ];
+
+        function hasFacebookCommentBoxPhrase(uiLines, uiText) {
+            const fullNorm = normalizeFuzzyOcr(uiText);
+            const fullCompact = fullNorm.replace(/\s+/g, '');
+            const fullFolded = foldOcrLookalikeChars(fullNorm);
+            const fullFoldedCompact = fullFolded.replace(/\s+/g, '');
+
+            for (const phrase of FB_COMMENT_BOX_PHRASES) {
+                const pCompact = phrase.replace(/\s+/g, '');
+                const pFolded = foldOcrLookalikeChars(phrase);
+                const pFoldedCompact = pFolded.replace(/\s+/g, '');
+
+                if (fullNorm.includes(phrase) || fullCompact.includes(pCompact)) return true;
+                if (fullFolded.includes(pFolded) || fullFoldedCompact.includes(pFoldedCompact)) return true;
+            }
+
+            // Kiểm tra chịu lỗi OCR trên từng dòng (rất hữu ích khi 'eng' đọc sai 1-3 chữ cái có dấu tiếng Việt)
+            for (const rawLine of uiLines) {
+                const ln = normalizeFuzzyOcr(rawLine);
+                if (!ln) continue;
+                const lnFolded = foldOcrLookalikeChars(ln);
+                const lc = lnFolded.replace(/\s+/g, '');
+
+                for (const phrase of FB_COMMENT_BOX_PHRASES) {
+                    const wordsCount = phrase.split(' ').length;
+                    const ratio = wordsCount >= 4 ? 0.75 : 1.0;
+                    if (fuzzyMatchText(ln, phrase, ratio) || fuzzyMatchText(lnFolded, foldOcrLookalikeChars(phrase), ratio)) {
+                        return true;
+                    }
+
+                    const pFoldedCompact = foldOcrLookalikeChars(phrase).replace(/\s+/g, '');
+                    if (pFoldedCompact.length >= 11 && lc.length >= pFoldedCompact.length - 3) {
+                        const len = pFoldedCompact.length;
+                        const maxDist = Math.min(4, Math.floor(len * 0.25));
+                        for (let i = 0; i <= lc.length - Math.max(8, len - 2); i++) {
+                            const sub = lc.slice(i, i + len);
+                            if (levenshteinDist(sub, pFoldedCompact) <= maxDist) return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
         function isFacebookCommentScreenshot(rawText, ocrLines = null, confessText = '', verifyCode = '') {
             if (!rawText || hasForbiddenProofAppText(rawText)) return false;
             const uiLines = extractNonConfessUiLines(rawText, ocrLines, confessText, verifyCode);
             if (uiLines.length === 0) return false;
 
             const uiText = uiLines.join('\n');
-            const norm = normalizeFuzzyOcr(uiText);
-            const compact = norm.replace(/\s+/g, '');
-
-            // 1. Dòng nút tương tác chung dưới mọi bình luận Facebook ("Vừa xong Thích Trả lời", "Like Reply", ...)
-            const hasCommentActionRow = uiLines.some(l => {
-                if (l.length > 70) return false;
-                const ln = normalizeFuzzyOcr(l);
-                const lc = ln.replace(/\s+/g, '');
-                const hasL = /\b(thich|thlch|th1ch|tlch|like|liked|da thich|yeu thich|thuong thuong)\b/.test(ln) || lc.includes('thich') || lc.includes('thlch');
-                const hasR = /\b(tra loi|tra lol|tra l0i|phan hoi|reply|replied)\b/.test(ln) || lc.includes('traloi') || lc.includes('tralol') || lc.includes('phanhoi');
-                const hasT = /\b(vua xong|just now|phut|gio|ngay|tuan|mins?|hrs?|days?)\b/.test(ln) || lc.includes('vuaxong') || lc.includes('justnow') || /\b\d+\s*[mhd]\b/.test(ln);
-                return (hasL && hasR) || (hasT && (hasL || hasR));
-            });
-
-            // 2. Thanh bình luận / bộ lọc / link Facebook chuẩn
-            const hasFbCommentChrome = compact.includes('vietbinhluan') || compact.includes('writeacomment')
-                || compact.includes('binhluanduoiten') || compact.includes('commentingas')
-                || compact.includes('phuhopnhat') || compact.includes('mostrelevant')
-                || compact.includes('tatcabinhluan') || compact.includes('allcomments')
-                || compact.includes('binhluanhangdau') || compact.includes('topcomments')
-                || compact.includes('facebookcom') || compact.includes('xemthembinhluan') || compact.includes('viewmorecomments')
-                || compact.includes('traloibinhluan');
-
-            // 3. Thanh hành động bài viết FB ("Thích Bình luận Chia sẻ")
-            const hasPostActionRow = uiLines.some(l => {
-                if (l.length > 70) return false;
-                const ln = normalizeFuzzyOcr(l);
-                const lc = ln.replace(/\s+/g, '');
-                const lLike = lc.includes('thich') || lc.includes('thlch') || /\blike\b/.test(ln);
-                const lCmt = lc.includes('binhluan') || /\bcomments?\b/.test(ln);
-                const lShare = lc.includes('chiase') || /\bshare\b/.test(ln);
-                return [lLike, lCmt, lShare].filter(Boolean).length >= 2;
-            });
-
-            // 4. Huy hiệu / tên Page Facebook
-            const hasFbMeta = compact.includes('palettesohoa') || compact.includes('fancung') || compact.includes('topfan') || compact.includes('tacgia');
-
-            return hasCommentActionRow || hasFbCommentChrome || hasPostActionRow || (hasFbMeta && (compact.includes('thich') || compact.includes('traloi') || compact.includes('like') || compact.includes('reply') || compact.includes('binhluan')));
+            // Bắt buộc nhận diện được khung nhập bình luận đặc trưng của Facebook (Việt/Anh)
+            return hasFacebookCommentBoxPhrase(uiLines, uiText);
         }
 
         // ================= ADMIN: FORM & QUẢN TRỊ =================
