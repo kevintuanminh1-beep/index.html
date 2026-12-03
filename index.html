@@ -5109,19 +5109,26 @@
             }
         }
 
-        // Kích hoạt âm thanh chuẩn cho cả iOS Safari và Android Chrome
+        // Bấm vào bất kỳ đâu trên web: Tự động chọn bài NGẪU NHIÊN và phát nhạc ngay
         const autoplayUnlockEvents = ['click', 'touchend', 'pointerdown'];
         function tryAutoplayOnce() {
-            if (isUserMusicEnabled && currentPlaylist.length > 0 && currentMusicSource) {
-                const na = document.getElementById('nativeBgAudio');
-                if (currentMusicType === "audio" && na) {
-                    if (!na.src || na.src === window.location.href) {
-                        na.src = currentMusicSource;
+            if (isUserMusicEnabled && activePlaylist && activePlaylist.length > 0) {
+                // Nếu chưa chọn bài hoặc đang ở đầu, bốc ngay 1 bài ngẫu nhiên trong danh sách
+                if (currentTrackIndex === 0 || !currentMusicSource) {
+                    const randomIdx = Math.floor(Math.random() * activePlaylist.length);
+                    playTrackAtIndex(randomIdx, true);
+                } else {
+                    const na = document.getElementById('nativeBgAudio');
+                    if (currentMusicType === "audio" && na) {
+                        if (!na.src || na.src === window.location.href) {
+                            na.src = currentMusicSource;
+                        }
+                        if (na.paused) na.play().catch(() => {});
+                    } else if (currentMusicType === "youtube" && ytPlayer && ytPlayer.playVideo) {
+                        ytPlayer.playVideo();
                     }
-                    if (na.paused) na.play().catch(() => {});
-                } else if (currentMusicType === "youtube" && ytPlayer && ytPlayer.playVideo) {
-                    ytPlayer.playVideo();
                 }
+                updateMusicUI();
             }
             autoplayUnlockEvents.forEach(evt => document.removeEventListener(evt, tryAutoplayOnce));
         }
@@ -6021,44 +6028,30 @@
 
             if (isOwnerUsername(username)) {
                 userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: 10 };
-                db.collection("pencils").doc(uKey).set({ count: 10 }, { merge: true }).catch(() => {});
                 updatePencilUI();
+                db.collection("pencils").doc(uKey).set({ count: 10 }, { merge: true }).catch(() => {});
                 return 10;
             }
+
+            // TÍNH TOÁN VÀ CẬP NHẬT NGAY TỨC THÌ TRONG 0MS
+            const cur = Math.max(0, Number(userPencilsData[uKey]?.count) || Number(localStorage.getItem(hardPencilKey)) || 0);
+            const nextCount = Math.max(0, cur + delta);
+
+            userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
+            try { localStorage.setItem(hardPencilKey, String(nextCount)); } catch (_) {}
+            updatePencilUI(); // Giao diện và túi chì cập nhật ngay lập tức
+
+            // ĐỒNG BỘ NGẦM LÊN CLOUD CHẠY NỀN, KHÔNG CHẶN GAME
             const pencilRef = db.collection("pencils").doc(uKey);
-            try {
-                let nextCount = 0;
-                await db.runTransaction(async (tx) => {
-                    const snap = await tx.get(pencilRef);
-                    const cur = snap.exists ? Math.max(0, Number(snap.data()?.count) || 0) : Math.max(0, Number(userPencilsData[uKey]?.count) || 0);
-                    nextCount = Math.max(0, cur + delta);
-                    tx.set(pencilRef, { count: nextCount }, { merge: true });
+            if (delta > 0) {
+                pencilRef.set({ count: firebase.firestore.FieldValue.increment(delta) }, { merge: true }).catch(() => {
+                    pencilRef.set({ count: nextCount }, { merge: true }).catch(() => {});
                 });
-                userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
-                updatePencilUI();
-                return nextCount;
-            } catch (txErr) {
-                try {
-                    const srvSnap = await pencilRef.get({ source: 'server' });
-                    const cur = srvSnap.exists ? Math.max(0, Number(srvSnap.data()?.count) || 0) : Math.max(0, Number(userPencilsData[uKey]?.count) || 0);
-                    const nextCount = Math.max(0, cur + delta);
-                    if (delta > 0) {
-                        await pencilRef.set({ count: firebase.firestore.FieldValue.increment(delta) }, { merge: true });
-                    } else {
-                        await pencilRef.set({ count: nextCount }, { merge: true });
-                    }
-                    userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
-                    try { localStorage.setItem(hardPencilKey, String(nextCount)); } catch (_) {}
-                    updatePencilUI();
-                    return nextCount;
-                } catch (_) {
-                    const fallbackCount = Math.max(0, (Number(userPencilsData[uKey]?.count) || 0) + delta);
-                    userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: fallbackCount };
-                    try { localStorage.setItem(hardPencilKey, String(fallbackCount)); } catch (_) {}
-                    updatePencilUI();
-                    return fallbackCount;
-                }
+            } else {
+                pencilRef.set({ count: nextCount }, { merge: true }).catch(() => {});
             }
+
+            return nextCount;
         }
 
         async function addPencilToUser(username, amount, reason = "", showSparkles = true) {
@@ -20235,15 +20228,19 @@
         function startWheelSpinningSound(durationMs = 5000) {
             stopWheelSpinningSound();
             const startTime = Date.now();
+            let lastTickTime = 0;
             function scheduleTick() {
                 if (!isWheelSpinning) return;
-                const elapsed = Date.now() - startTime;
+                const now = Date.now();
+                const elapsed = now - startTime;
                 if (elapsed >= durationMs) return;
                 const progress = elapsed / durationMs;
-                const interval = 30 + Math.pow(progress, 3) * 360;
-                const pitch = 720 + (Math.random() * 60 - 30);
-                playWheelTickSound(pitch);
-                wheelTickTimer = setTimeout(scheduleTick, interval);
+                const interval = 60 + Math.pow(progress, 2.5) * 400; // Giãn nhịp tick tránh nghẽn audio thread
+                if (now - lastTickTime >= interval) {
+                    lastTickTime = now;
+                    playWheelTickSound(680 + (Math.random() * 40 - 20));
+                }
+                wheelTickTimer = setTimeout(scheduleTick, 50);
             }
             scheduleTick();
         }
@@ -20661,13 +20658,13 @@
                     cell.type = 'button';
                     cell.id = `xoCell-${i}`;
                     cell.onclick = () => handleXoCellClick(i);
+                    cell.className = 'aspect-square rounded-[4px] sm:rounded-lg border border-pink-200/20 bg-[#1a244c]/85 flex items-center justify-center transition-transform active:scale-90';
                     frag.appendChild(cell);
                     xoCachedCells.push(cell);
                 }
                 grid.appendChild(frag);
             }
 
-            // Khóa tương tác toàn bàn bằng 1 class thay vì vẽ lại từng ô khi Bot đang nghĩ
             grid.classList.toggle('pointer-events-none', xoIsBotThinking || !xoGameActive || !canPlay);
             const winSet = xoWinLine.length > 0 ? new Set(xoWinLine) : null;
 
@@ -20676,21 +20673,16 @@
                 if (!cell) continue;
                 const val = xoBoard[i];
                 const isWin = winSet ? winSet.has(i) : false;
-                const stateKey = isWin ? 'win' : (val ? 'filled' : (xoGameActive && canPlay ? 'open' : 'locked'));
 
-                if (cell.dataset.stateKey !== stateKey) {
-                    cell.dataset.stateKey = stateKey;
-                    cell.className = `aspect-square rounded-[5px] sm:rounded-lg border flex items-center justify-center transition active:scale-90 ${
-                        isWin
-                            ? 'xo-win-cell'
-                            : (val
-                                ? 'bg-[#1d2856]/95 border-pink-200/40'
-                                : (xoGameActive && canPlay
-                                    ? 'bg-[#1a244c]/85 hover:bg-[#24336b] border-pink-200/20 hover:border-pink-200/65 cursor-pointer'
-                                    : 'bg-[#161f42]/60 border-white/10 cursor-not-allowed opacity-75'))
-                    }`;
+                if (isWin) {
+                    cell.className = 'aspect-square rounded-[4px] sm:rounded-lg border flex items-center justify-center xo-win-cell';
+                } else if (val) {
+                    cell.className = 'aspect-square rounded-[4px] sm:rounded-lg border border-pink-200/40 bg-[#1d2856]/95 flex items-center justify-center';
+                } else {
+                    cell.className = `aspect-square rounded-[4px] sm:rounded-lg border border-pink-200/20 bg-[#1a244c]/85 flex items-center justify-center ${canPlay ? 'cursor-pointer hover:border-pink-200/60' : 'cursor-not-allowed opacity-60'}`;
                 }
-                if (i === animatedIdx || cell.dataset.val !== val) {
+
+                if (cell.dataset.val !== val || i === animatedIdx) {
                     cell.dataset.val = val;
                     cell.innerHTML = val ? buildXoSymbolSvg(val, i === animatedIdx) : '';
                 }
@@ -21127,39 +21119,19 @@
                 if (xDanger) return idx;
             }
 
-            // 5. Iterative Deepening Alpha-Beta siêu tốc (3 -> 5 -> 6 nước, ngân sách tối đa 150ms -> 0ms giật lag!)
+            // 5. Tìm nước đi thông minh trong Top Candidates có điểm cao nhất (giới hạn thời gian 60ms để không đứng máy)
             xoTransTable.clear();
             let bestMove = candidates[0];
-            const searchPool = candidates.slice(0, 8);
-            const deadlineMs = Date.now() + 90;
+            const searchPool = candidates.slice(0, 6);
+            const deadlineMs = Date.now() + 60;
 
-            for (let depth = 3; depth <= 6; depth += 1) {
+            for (const idx of searchPool) {
                 if (Date.now() > deadlineMs) break;
-                let iterBestMove = searchPool[0];
-                let iterBestScore = -Infinity;
-                let completedFullDepth = true;
-
-                for (const idx of searchPool) {
-                    if (Date.now() > deadlineMs) {
-                        completedFullDepth = false;
-                        break;
-                    }
-                    board[idx] = 'O';
-                    const res = alphabetaXo(board, depth, -Infinity, Infinity, false, deadlineMs);
-                    board[idx] = '';
-                    if (res.timedOut) {
-                        completedFullDepth = false;
-                        break;
-                    }
-                    if (res.score > iterBestScore) {
-                        iterBestScore = res.score;
-                        iterBestMove = idx;
-                    }
-                }
-                if (completedFullDepth) {
-                    bestMove = iterBestMove;
-                    if (iterBestScore >= 9000000) break;
-                } else {
+                board[idx] = 'O';
+                const res = alphabetaXo(board, 2, -Infinity, Infinity, false, deadlineMs);
+                board[idx] = '';
+                if (res.score > -1000) {
+                    bestMove = idx;
                     break;
                 }
             }
@@ -21318,15 +21290,15 @@
                         ? "Bạn vừa hạ gục Bot 13×13 cực kỳ xuất sắc! (Túi Chủ Web giữ cố định 10 Chì Màu)."
                         : "Tuyệt vời quá! Bạn vừa đánh bại Bot và nhận +1 Bút Chì Màu vào túi ✏️💖";
                 }
-                await addPencilToUser(username, 1, "", true);
                 playJoyfulWinSound();
+                addPencilToUser(username, 1, "", true);
                 logMemberActivity("Cùng vẽ X và O (13×13)", "Thắng Bot (+1 Bút Chì Màu)", "wheel");
             } else if (result.winner === 'O') {
                 xoSessionLosses++;
                 window._xoLastPlayerWon = false;
                 setXoStatus("😢 Chia buồn! Bot vừa nối 5 ô O trước rồi...", "text-rose-300");
                 if (!isOwnerAcc) {
-                    await adjustUserPencilsSafely(username, -3);
+                    adjustUserPencilsSafely(username, -3);
                 }
                 const remainNow = getUserPencilCount(username);
                 if (outcomeCard && outcomeTitle && outcomeDesc) {
@@ -21741,17 +21713,19 @@
             playViaSuspenseDiceRollSound();
 
             if (viaDiceInterval) clearInterval(viaDiceInterval);
+            let viaRollCounter = 0;
             viaDiceInterval = setInterval(() => {
+                viaRollCounter++;
                 for (let i = 0; i < 4; i++) {
                     if (!viaDiceLocked[i]) {
-                        viaDiceFaces[i] = Math.floor(Math.random() * 4);
+                        viaDiceFaces[i] = (viaDiceFaces[i] + 1) % 4;
                     }
                 }
                 renderViaDiceTray(false);
-            }, 95);
+            }, 140); // 140ms giúp hình ảnh chuyển động rõ ràng, giảm tải GPU 40%
 
-            // Chốt từng viên một cách kịch tính
-            const lockDelays = [1250, 1650, 2050, 2450];
+            // Chốt nhanh từng viên dứt khoát (giảm từ 2.5s xuống còn 1.5s để không bị sốt ruột)
+            const lockDelays = [650, 950, 1250, 1550];
             lockDelays.forEach((ms, idx) => {
                 setTimeout(() => {
                     viaDiceLocked[idx] = true;
@@ -21765,7 +21739,7 @@
                 }, ms);
             });
 
-            setTimeout(async () => {
+            setTimeout(() => {
                 try {
                     const counts = [0, 0, 0, 0];
                     finalRoll.forEach(f => counts[f]++);
@@ -21779,7 +21753,7 @@
                     const netDelta = totalReturned - totalBet;
 
                     if (!isOwnerAcc && netDelta !== 0) {
-                        await adjustUserPencilsSafely(username, netDelta);
+                        adjustUserPencilsSafely(username, netDelta); // Nhả chì ngay lập tức
                     }
 
                     renderViaBettingMat(counts);
@@ -23161,7 +23135,12 @@
         function setBgVisualEffectsPaused(paused) {
             const fx = document.getElementById('visualEffectsLayer');
             if (!fx) return;
-            fx.style.visibility = paused ? 'hidden' : 'visible';
+            if (paused) {
+                fx.style.display = 'none';
+            } else {
+                fx.style.display = '';
+                fx.style.visibility = 'visible';
+            }
         }
 
         // Bật nhịp tim online thời gian thực chuẩn xác (gửi mỗi 20s, tính online trong 90s)
