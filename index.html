@@ -2950,7 +2950,7 @@
             <div class="px-9">
                 <span class="text-[10px] bg-pink-400/20 text-pink-200 border border-pink-200/40 px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">Bầu Cua 4 Mặt · Lấy Vía</span>
                 <h3 class="text-lg sm:text-xl font-black pastel-fast-wave mt-0.5">Cược Màu Lấy Vía</h3>
-                <p class="text-[10.5px] text-sky-100/80 font-medium">Cược tối đa <b class="text-pink-200">1 ô</b> &amp; <b class="text-amber-300">5 Chì/ván</b> · <b class="text-pink-200">3 ngày / 1 lần</b></p>
+                <p class="text-[10.5px] text-sky-100/80 font-medium">Cược tối đa <b class="text-pink-200">1 ô</b> &amp; <b class="text-amber-300">5 Chì/ván</b> · <b class="text-pink-200">3 lượt / 1 ngày</b></p>
             </div>
 
             <!-- Thanh Túi Chì & Lượt hôm nay -->
@@ -2962,8 +2962,8 @@
                 </div>
                 <div class="bg-[#1b254d]/85 border border-amber-200/30 rounded-2xl p-1.5 flex items-center justify-center gap-1.5 font-extrabold">
                     <span>✨</span>
-                    <span class="text-amber-200">Lượt:</span>
-                    <span id="viaRemainBadge" class="text-pink-200">5/5</span>
+                    <span class="text-amber-200">Lượt hôm nay:</span>
+                    <span id="viaRemainBadge" class="text-pink-200">3/3</span>
                 </div>
             </div>
 
@@ -3029,7 +3029,7 @@
                     – Mặt bạn đặt xuất hiện <b>K lần</b> trên 4 khối (1, 2, 3 hoặc 4 lần): Giữ nguyên vốn và <b class="text-emerald-300">ăn thêm K × số chì đã đặt</b> ở mặt đó!<br>
                     – Không xuất hiện: <b class="text-rose-300">Mất số chì</b> đặt ở mặt đó.
                 </li>
-                <li>• <b>Giới hạn:</b> <b class="text-pink-200">3 ngày được chơi 1 lần</b> (cần có ít nhất 1 Chì Màu trong túi để đặt cược).</li>
+                <li>• <b>Giới hạn:</b> <b class="text-pink-200">Mỗi ngày được chơi tối đa 3 lần (3/3 lượt)</b>, tự động làm mới vào mỗi ngày mới.</li>
             </ul>
             <button type="button" onclick="closeViaRulesModal()" class="w-full bg-gradient-to-r from-pink-400 to-amber-300 text-[#18102c] font-black py-2 rounded-xl text-xs active:scale-95 transition">
                 Đã hiểu, lấy vía ngay! 🎲
@@ -11554,13 +11554,30 @@
                     }
 
                     const targetChar = findCharForActivity(act);
-                    const isClickable = Boolean(targetChar);
-
                     const item = document.createElement('div');
-                    item.className = `${borderClass} border rounded-2xl p-2.5 text-xs space-y-1 relative transition ${isClickable ? 'cursor-pointer hover:brightness-110 hover:border-pink-300/70 active:scale-[0.98]' : ''}`;
-                    if (isClickable) {
-                        item.onclick = () => jumpToActivityTarget(act.id);
-                    }
+                    item.className = `${borderClass} border rounded-2xl p-2.5 text-xs space-y-1 relative transition cursor-pointer hover:brightness-110 hover:border-pink-300/70 active:scale-[0.97] select-none`;
+
+                    // Bấm vào bất kỳ dòng nào đều chuyển trang ngay lập tức không bị đơ kẹt
+                    item.onclick = () => {
+                        closeUsersListModal();
+                        if (targetChar) {
+                            openCharDetail(targetChar);
+                        } else if (cat === 'wheel') {
+                            const titleLow = (act.title || '').toLowerCase();
+                            if (titleLow.includes('vòng xoay')) openLuckyWheelModal();
+                            else if (titleLow.includes('thẻ') || titleLow.includes('bốc')) openSailorCardModal();
+                            else if (titleLow.includes('cược') || titleLow.includes('vía')) openCuocMauModal();
+                            else if (titleLow.includes('x và o') || titleLow.includes('caro')) openXoGameModal();
+                            else if (titleLow.includes('xì dách')) openXiDachModal();
+                            else openLuckyGamesHubModal();
+                        } else if (cat === 'web_bug' || cat === 'sos') {
+                            openLinkReviewModal(cat === 'web_bug' ? 'web_bug' : 'link_review');
+                        } else if (cat === 'link') {
+                            goToStory();
+                        } else {
+                            openPencilModal();
+                        }
+                    };
                     let actImagesHtml = '';
                     if (Array.isArray(act.images) && act.images.length > 0) {
                         actImagesHtml = `<div class="flex flex-wrap gap-2 pl-8 pt-1">` + act.images.map(imgObj => `
@@ -11824,6 +11841,8 @@
                 }
 
                 // Bổ sung link mở từ unlock_timestamps từ 1h sáng hôm nay
+                const unlockTsSnap = null;
+                const cmtSnap = null;
                 if (unlockTsSnap) {
                     unlockTsSnap.forEach(doc => {
                         const uKey = doc.id.toLowerCase();
@@ -12071,11 +12090,9 @@
             document.getElementById('registeredUsersModal').classList.remove('hidden');
             switchUsersModalTab(activeUsersModalTab);
             playPaletteTingSound();
-            if (typeof window.loadOwnerAdminCollectionsOnce === 'function') {
-                window.loadOwnerAdminCollectionsOnce(true);
-            }
-            if (typeof ownerLivePollNewActivities === 'function') {
-                ownerLivePollNewActivities();
+            // Chỉ tải ngầm khi mở tab Thành Viên để không nghẽn mạng làm treo trang
+            if (activeUsersModalTab === 'registered' && typeof window.loadOwnerAdminCollectionsOnce === 'function') {
+                window.loadOwnerAdminCollectionsOnce(false);
             }
         }
 
@@ -20311,13 +20328,14 @@
 
         function getUserWheelSpinsToday(username) {
             if (!username) return 0;
-            const uKey = username.toLowerCase();
+            if (isOwnerUsername(username)) return 0;
+            const uKey = getUserStorageKey(username) || (currentUser ? getCurrentUserKey() : '') || username.toLowerCase();
             const todayKey = getLocalDateKey();
-            const pData = userPencilsData[uKey] || {};
+            const pData = userPencilsData[uKey] || userPencilsData[username.toLowerCase()] || (currentUser ? userPencilsData[getCurrentUserKey()] : null) || {};
             let fbCount = (pData.wheelDate === todayKey) ? (Number(pData.wheelCount) || 0) : 0;
             let localCount = 0;
             try {
-                const localRec = JSON.parse(localStorage.getItem(`palette_wheel_spins_${uKey}`) || '{}');
+                const localRec = JSON.parse(localStorage.getItem(`palette_wheel_spins_${uKey}`) || localStorage.getItem(`palette_wheel_spins_${username.toLowerCase()}`) || '{}');
                 if (localRec.date === todayKey) localCount = Number(localRec.count) || 0;
             } catch (_) {}
             return Math.max(fbCount, localCount);
@@ -20326,14 +20344,14 @@
         function updateWheelUI() {
             const spinBtn = document.getElementById('spinWheelBtn');
             if (!spinBtn || isWheelSpinning) return;
-            const isOwner = currentUser?.isOwner;
+            const isOwner = currentUser && isOwnerUsername(currentUser.username);
             const used = currentUser ? getUserWheelSpinsToday(currentUser.username) : 0;
             const remain = Math.max(0, 3 - used);
 
             if (!isOwner && remain <= 0) {
-                spinBtn.disabled = false;
-                spinBtn.innerText = "Đã hết lượt hôm nay (0/3)";
-                spinBtn.className = "w-full bg-white/10 text-pink-200/60 border border-white/20 font-bold text-xs py-2.5 rounded-xl cursor-pointer mt-2";
+                spinBtn.disabled = true;
+                spinBtn.innerText = "Đã hết lượt hôm nay (3/3)";
+                spinBtn.className = "w-full bg-white/10 text-pink-200/40 border border-white/15 font-bold text-xs py-2.5 rounded-xl cursor-not-allowed mt-2";
             } else {
                 spinBtn.disabled = false;
                 spinBtn.innerText = isOwner ? "Quay Ngay (Chủ Web: Không giới hạn)" : `Quay Ngay (Còn ${remain}/3 lượt)`;
@@ -20405,7 +20423,7 @@
             const wheelBadge = document.getElementById('hubWheelRemainBadge');
             const sailorBadge = document.getElementById('hubSailorRemainBadge');
             const viaBadge = document.getElementById('hubViaRemainBadge');
-            const isOwner = currentUser?.isOwner;
+            const isOwner = isOwnerUsername(currentUser.username);
 
             if (wheelBadge) {
                 const usedW = getUserWheelSpinsToday(currentUser.username);
@@ -20418,10 +20436,9 @@
                 sailorBadge.innerText = isOwner ? "Không giới hạn" : `${remS}/3 lượt`;
             }
             if (viaBadge) {
-                const viaInfo = getUserViaCooldownInfo(currentUser.username);
-                viaBadge.innerText = isOwner
-                    ? "Không giới hạn"
-                    : (viaInfo.canPlay ? "Sẵn sàng (3 ngày/lần)" : `Chờ ${viaInfo.daysLeft} ngày`);
+                const usedV = getUserViaPlaysToday(currentUser.username);
+                const remV = Math.max(0, 3 - usedV);
+                viaBadge.innerText = isOwner ? "Không giới hạn" : `${remV}/3 lượt`;
             }
 
             const modal = document.getElementById('luckyGamesHubModal');
@@ -21320,26 +21337,27 @@
         let isViaRolling = false;
         let viaDiceInterval = null;
 
-        function getUserViaCooldownInfo(username) {
-            if (!username) return { canPlay: false, daysLeft: 3, lastDate: '' };
-            if (isOwnerUsername(username)) return { canPlay: true, daysLeft: 0, lastDate: '' };
-
-            const uKey = username.toLowerCase();
+        function getUserViaPlaysToday(username) {
+            if (!username) return 0;
+            if (isOwnerUsername(username)) return 0;
+            const uKey = getUserStorageKey(username) || (currentUser ? getCurrentUserKey() : '') || username.toLowerCase();
             const todayKey = getLocalDateKey();
-            const pData = userPencilsData[uKey] || {};
-            let localRec = {};
+            const pData = userPencilsData[uKey] || userPencilsData[username.toLowerCase()] || (currentUser ? userPencilsData[getCurrentUserKey()] : null) || {};
+            let fbCount = (pData.viaDate === todayKey) ? (Number(pData.viaCount) || 0) : 0;
+            let localCount = 0;
             try {
-                localRec = JSON.parse(localStorage.getItem(`palette_via_plays_${uKey}`) || '{}') || {};
+                const localRec = JSON.parse(localStorage.getItem(`palette_via_plays_${uKey}`) || localStorage.getItem(`palette_via_plays_${username.toLowerCase()}`) || '{}');
+                if (localRec.date === todayKey) localCount = Number(localRec.count) || 0;
             } catch (_) {}
+            return Math.max(fbCount, localCount);
+        }
 
-            const candidates = [pData.viaLastDate, pData.viaDate, localRec.lastDate, localRec.date]
-                .filter(d => typeof d === 'string' && d.includes('-'));
-            const lastDate = candidates.length > 0 ? candidates.sort().pop() : '';
-
-            if (!lastDate) return { canPlay: true, daysLeft: 0, lastDate: '' };
-            const diffDays = getDateKeyDifference(lastDate, todayKey);
-            if (diffDays >= 3) return { canPlay: true, daysLeft: 0, lastDate };
-            return { canPlay: false, daysLeft: Math.max(1, 3 - diffDays), lastDate };
+        function getUserViaCooldownInfo(username) {
+            if (!username) return { canPlay: false, remain: 0, used: 3 };
+            if (isOwnerUsername(username)) return { canPlay: true, remain: 3, used: 0 };
+            const used = getUserViaPlaysToday(username);
+            const remain = Math.max(0, 3 - used);
+            return { canPlay: remain > 0, remain: remain, used: used };
         }
 
         function renderViaFaceMediaHtml(faceIdx, sizeCls = "w-10 h-10") {
@@ -21415,8 +21433,9 @@
         function updateViaHeaderUI() {
             if (!currentUser) return;
             const bal = getUserPencilCount(currentUser.username);
-            const isOwner = currentUser.isOwner;
-            const viaInfo = getUserViaCooldownInfo(currentUser.username);
+            const isOwner = isOwnerUsername(currentUser.username);
+            const used = getUserViaPlaysToday(currentUser.username);
+            const remain = Math.max(0, 3 - used);
             const totalBet = viaBets.reduce((a, b) => a + b, 0);
 
             const balEl = document.getElementById('viaPencilBalance');
@@ -21426,9 +21445,7 @@
 
             if (balEl) balEl.innerText = bal;
             if (remEl) {
-                remEl.innerText = isOwner
-                    ? "∞ (Chủ Web)"
-                    : (viaInfo.canPlay ? "1/1 (Sẵn sàng)" : `Chờ ${viaInfo.daysLeft} ngày`);
+                remEl.innerText = isOwner ? "Không giới hạn (Chủ Web)" : `${remain}/3 lượt`;
             }
             if (totEl) totEl.innerText = `Đang cược: ${totalBet}/5 Chì`;
 
@@ -21437,13 +21454,13 @@
                     rollBtn.disabled = true;
                     rollBtn.innerText = "Hết Chì Màu rồi (0 Chì)";
                     rollBtn.className = "flex-1 bg-white/10 text-pink-200/50 border border-white/15 font-bold text-xs py-2.5 rounded-xl cursor-not-allowed";
-                } else if (!isOwner && !viaInfo.canPlay) {
+                } else if (!isOwner && remain <= 0) {
                     rollBtn.disabled = true;
-                    rollBtn.innerText = `⏳ Chờ ${viaInfo.daysLeft} ngày nữa (3 ngày/lần)`;
+                    rollBtn.innerText = "Đã hết lượt hôm nay (3/3)";
                     rollBtn.className = "flex-1 bg-white/10 text-pink-200/50 border border-white/15 font-bold text-xs py-2.5 rounded-xl cursor-not-allowed";
                 } else {
                     rollBtn.disabled = false;
-                    rollBtn.innerText = totalBet > 0 ? `🎲 Tung Xúc Xắc (Cược ${totalBet} Chì)` : "🎲 Tung Xúc Xắc Lấy Vía";
+                    rollBtn.innerText = totalBet > 0 ? `🎲 Tung Xúc Xắc (Cược ${totalBet} Chì)` : (isOwner ? "🎲 Tung Xúc Xắc Lấy Vía" : `🎲 Tung Xúc Xắc (Còn ${remain}/3 lượt)`);
                     rollBtn.className = "jelly-btn flex-1 bg-gradient-to-r from-pink-400 via-rose-400 to-amber-400 hover:brightness-110 text-[#1b1030] font-black text-xs py-2.5 rounded-xl shadow-[0_0_20px_rgba(244,114,182,0.45)] active:scale-95 transition";
                 }
             }
@@ -21614,8 +21631,10 @@
             const totalBet = viaBets.reduce((a, b) => a + b, 0);
             const viaInfo = getUserViaCooldownInfo(username);
 
-            if (!isOwnerAcc && !viaInfo.canPlay) {
-                alert(`Bạn đã chơi Cược Màu Lấy Vía rồi! Trò này 3 ngày mới được chơi 1 lần (còn ${viaInfo.daysLeft} ngày nữa mới mở lại nhé 💖).`);
+            const usedCount = getUserViaPlaysToday(username);
+            if (!isOwnerAcc && usedCount >= 3) {
+                alert("Hôm nay bạn đã dùng hết 3/3 lượt Cược Màu Lấy Vía rồi! Hãy quay lại vào ngày mai nhé 💖");
+                updateViaHeaderUI();
                 return;
             }
             if (!isOwnerAcc && curPencils <= 0) {
@@ -21636,11 +21655,17 @@
                 return;
             }
 
-            // Ghi nhận ngày chơi mới nhất (chu kỳ 3 ngày / 1 lần)
+            // Ghi nhận lượt chơi trong ngày (3 lượt / 1 ngày)
             const todayKey = getLocalDateKey();
-            localStorage.setItem(`palette_via_plays_${uKey}`, JSON.stringify({ lastDate: todayKey, date: todayKey, count: 1 }));
-            userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), viaLastDate: todayKey, viaDate: todayKey, viaCount: 1 };
-            db.collection("pencils").doc(uKey).set({ viaLastDate: todayKey, viaDate: todayKey, viaCount: 1 }, { merge: true }).catch(() => {});
+            const newCount = usedCount + 1;
+            localStorage.setItem(`palette_via_plays_${uKey}`, JSON.stringify({ date: todayKey, count: newCount }));
+            localStorage.setItem(`palette_via_plays_${username.toLowerCase()}`, JSON.stringify({ date: todayKey, count: newCount }));
+            userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), viaDate: todayKey, viaCount: newCount };
+            userPencilsData[username.toLowerCase()] = { ...(userPencilsData[username.toLowerCase()] || {}), viaDate: todayKey, viaCount: newCount };
+            db.collection("pencils").doc(uKey).set({ viaDate: todayKey, viaCount: newCount }, { merge: true }).catch(() => {});
+            if (uKey !== username.toLowerCase()) {
+                db.collection("pencils").doc(username.toLowerCase()).set({ viaDate: todayKey, viaCount: newCount }, { merge: true }).catch(() => {});
+            }
 
             isViaRolling = true;
             viaDiceLocked = [false, false, false, false];
@@ -24262,24 +24287,34 @@
             }
 
             const username = currentUser.username;
-            const uKey = getUserStorageKey(username) || username.toLowerCase();
+            const isOwner = isOwnerUsername(username);
+            const uKey = getUserStorageKey(username) || (currentUser ? getCurrentUserKey() : '') || username.toLowerCase();
             const todayKey = getLocalDateKey();
             const usedCount = getUserWheelSpinsToday(username);
 
-            if (usedCount >= 3 && !currentUser.isOwner) {
-                alert("Hôm nay bạn đã dùng hết 3 lượt quay rồi! Hãy quay lại thử vận may vào ngày mai nhé.");
+            if (!isOwner && usedCount >= 3) {
+                alert("Hôm nay bạn đã dùng hết 3/3 lượt quay rồi! Hãy quay lại thử vận may vào ngày mai nhé.");
+                updateWheelUI();
                 return;
             }
 
             const newCount = usedCount + 1;
             localStorage.setItem(`palette_wheel_spins_${uKey}`, JSON.stringify({ date: todayKey, count: newCount }));
+            localStorage.setItem(`palette_wheel_spins_${username.toLowerCase()}`, JSON.stringify({ date: todayKey, count: newCount }));
             userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), wheelDate: todayKey, wheelCount: newCount };
+            userPencilsData[username.toLowerCase()] = { ...(userPencilsData[username.toLowerCase()] || {}), wheelDate: todayKey, wheelCount: newCount };
 
-            // Lưu số lượt quay lên Firebase để user đổi máy hay mở tab ẩn danh vẫn bị khóa đúng 3 lượt/ngày
+            // Lưu số lượt quay lên Firebase cả 2 key để đổi máy hoặc tab ẩn danh vẫn bị khóa đúng 3 lượt/ngày
             db.collection("pencils").doc(uKey).set({
                 wheelDate: todayKey,
                 wheelCount: newCount
             }, { merge: true }).catch(() => {});
+            if (uKey !== username.toLowerCase()) {
+                db.collection("pencils").doc(username.toLowerCase()).set({
+                    wheelDate: todayKey,
+                    wheelCount: newCount
+                }, { merge: true }).catch(() => {});
+            }
 
             isWheelSpinning = true;
             const spinBtn = document.getElementById('spinWheelBtn');
@@ -24404,13 +24439,14 @@
 
         function getUserSailorFlipsToday(username) {
             if (!username) return 0;
-            const uKey = username.toLowerCase();
+            if (isOwnerUsername(username)) return 0;
+            const uKey = getUserStorageKey(username) || (currentUser ? getCurrentUserKey() : '') || username.toLowerCase();
             const todayKey = getLocalDateKey();
-            const pData = userPencilsData[uKey] || {};
+            const pData = userPencilsData[uKey] || userPencilsData[username.toLowerCase()] || (currentUser ? userPencilsData[getCurrentUserKey()] : null) || {};
             let fbCount = (pData.sailorDate === todayKey) ? (Number(pData.sailorCount) || 0) : 0;
             let localCount = 0;
             try {
-                const localRec = JSON.parse(localStorage.getItem(`palette_sailor_flips_${uKey}`) || '{}');
+                const localRec = JSON.parse(localStorage.getItem(`palette_sailor_flips_${uKey}`) || localStorage.getItem(`palette_sailor_flips_${username.toLowerCase()}`) || '{}');
                 if (localRec.date === todayKey) localCount = Number(localRec.count) || 0;
             } catch (_) {}
             return Math.max(fbCount, localCount);
@@ -24419,7 +24455,7 @@
         function updateSailorLimitUI() {
             const badge = document.getElementById('sailorRemainingFlipsBadge');
             if (!badge || !currentUser) return;
-            if (currentUser.isOwner) {
+            if (isOwnerUsername(currentUser.username)) {
                 badge.innerText = "Không giới hạn (Chủ Web)";
             } else {
                 const used = getUserSailorFlipsToday(currentUser.username);
@@ -24747,20 +24783,27 @@
             }
 
             const username = currentUser.username;
-            const uKey = getUserStorageKey(username) || username.toLowerCase();
+            const isOwner = isOwnerUsername(username);
+            const uKey = getUserStorageKey(username) || (currentUser ? getCurrentUserKey() : '') || username.toLowerCase();
             const todayKey = getLocalDateKey();
             const usedCount = getUserSailorFlipsToday(username);
 
-            if (usedCount >= 3 && !currentUser.isOwner) {
-                alert("Hôm nay bạn đã dùng hết 3 lượt lật thẻ rồi! Hãy quay lại thử vận may vào ngày mai nhé 💖");
+            if (!isOwner && usedCount >= 3) {
+                alert("Hôm nay bạn đã dùng hết 3/3 lượt lật thẻ rồi! Hãy quay lại thử vận may vào ngày mai nhé 💖");
+                updateSailorLimitUI();
                 return;
             }
 
             // Ghi nhận lượt lật ngay
             const newCount = usedCount + 1;
             localStorage.setItem(`palette_sailor_flips_${uKey}`, JSON.stringify({ date: todayKey, count: newCount }));
+            localStorage.setItem(`palette_sailor_flips_${username.toLowerCase()}`, JSON.stringify({ date: todayKey, count: newCount }));
             userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), sailorDate: todayKey, sailorCount: newCount };
+            userPencilsData[username.toLowerCase()] = { ...(userPencilsData[username.toLowerCase()] || {}), sailorDate: todayKey, sailorCount: newCount };
             db.collection("pencils").doc(uKey).set({ sailorDate: todayKey, sailorCount: newCount }, { merge: true }).catch(() => {});
+            if (uKey !== username.toLowerCase()) {
+                db.collection("pencils").doc(username.toLowerCase()).set({ sailorDate: todayKey, sailorCount: newCount }, { merge: true }).catch(() => {});
+            }
             updateSailorLimitUI();
 
             // Bốc từ bộ bài đã xáo đều không lặp lại cho tới khi hết cả kho
