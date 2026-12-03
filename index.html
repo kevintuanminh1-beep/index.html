@@ -826,7 +826,6 @@
                 <img id="navAvatar" src="https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg" alt="" referrerpolicy="no-referrer" onerror="this.src='https://images.weserv.nl/?url=https://files.catbox.moe/5t1nqp.jpg&w=100&output=jpg'" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover border border-pink-200/60 shrink-0">
                 <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                 <span id="navUsername" class="font-black text-pink-200 truncate max-w-[65px] xs:max-w-[95px] sm:max-w-[150px]"></span>
-                <span id="navUnreadNotifyBadge" class="hidden bg-pink-500 text-white px-1 sm:px-1.5 py-0.5 rounded-full font-black text-[9px] sm:text-[10px] animate-pulse shrink-0"></span>
             </button>
         </div>
 
@@ -836,13 +835,12 @@
                 <span>🐞</span>
                 <span id="userBugReportLabel">Báo lỗi</span>
             </button>
-            <button id="ownerOnlyUsersBtn" onclick="openUsersListModal(ownerUnreadActivitiesCount > 0 ? 'activities' : null)" class="hidden h-8 sm:h-9 px-2 sm:px-3 rounded-full border border-sky-300/40 bg-[#121c38]/90 backdrop-blur-md shadow-md text-xs font-bold items-center gap-1 sm:gap-1.5 active:scale-95 transition text-sky-200 hover:text-white" title="Chỉ chủ web mới thấy">
+            <button id="ownerOnlyUsersBtn" onclick="openUsersListModal('registered')" class="hidden h-8 sm:h-9 px-2 sm:px-3 rounded-full border border-sky-300/40 bg-[#121c38]/90 backdrop-blur-md shadow-md text-xs font-bold items-center gap-1 sm:gap-1.5 active:scale-95 transition text-sky-200 hover:text-white" title="Chỉ chủ web mới thấy">
                 <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="9" cy="7" r="4"></circle>
                 </svg>
-                <span class="hidden sm:inline-block">Thành viên:</span>
-                <span id="registeredUserCountBadge" class="bg-sky-500/30 text-sky-200 px-1.5 sm:px-2 py-0.5 rounded-full font-black text-[10px] sm:text-[11px] border border-sky-300/40">1</span>
+                <span class="hidden sm:inline-block">Thành viên</span>
                 <span id="ownerUnreadActivityBadge" class="hidden bg-amber-400 text-[#121c38] px-1 sm:px-1.5 py-0.5 rounded-full font-black text-[9px] sm:text-[10px] animate-pulse shrink-0"></span>
             </button>
         </div>
@@ -1387,17 +1385,7 @@
                 </div>
             </div>
 
-            <div class="mb-4">
-                <div class="flex items-center justify-between mb-2">
-                    <h4 class="text-xs font-extrabold text-amber-300 flex items-center gap-1.5 uppercase">
-                        <svg class="custom-bell-icon w-3.5 h-3.5 text-amber-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2"></path><path d="M6.7 8.2a5.5 5.5 0 0 1 10.6 0c.8 3.4.2 5.6 2.2 7.8H4.5c2-2.2 1.4-4.4 2.2-7.8Z"></path><path d="M9.6 19a2.6 2.6 0 0 0 4.8 0"></path></svg>
-                        <span>Thông Báo Đã Nhận (</span><span id="userNotifyCount">0</span><span>)</span>
-                    </h4>
-                    <button onclick="clearUserNotifications()" class="text-[10px] text-sky-300 hover:text-white underline">Xóa hết</button>
-                </div>
-                <div id="ownerNotifyFilterBar" class="hidden flex items-center gap-1.5 mb-2"></div>
-                <div id="userNotificationsList" class="space-y-2 max-h-52 overflow-y-auto custom-scroll pr-1"></div>
-            </div>
+             
 
             <button onclick="handleLogout()" class="jelly-btn w-full bg-red-500/25 hover:bg-red-500/40 border border-red-400/50 text-red-200 font-extrabold py-2.5 rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-2">
                 <svg class="w-4 h-4 text-red-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
@@ -1889,8 +1877,7 @@
             <!-- THANH 2 TAB CHỌN MỤC (ĐÃ BỎ TAB ONLINE ĐỂ TIẾT KIỆM BỘ NHỚ) -->
             <div class="grid grid-cols-2 gap-1.5 p-1 bg-black/40 rounded-2xl border border-white/10 mb-3 shrink-0">
                 <button id="tabBtnRegistered" onclick="switchUsersModalTab('registered')" class="py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 bg-pink-500/30 text-pink-200 border border-pink-300/40">
-                    <span>👥 Đã Đăng Ký</span>
-                    <span id="tabBadgeRegistered" class="text-[10px] bg-pink-400/30 px-1.5 rounded-full font-black">0</span>
+                    <span>👥 Thành Viên</span>
                 </button>
                 <button id="tabBtnActivities" onclick="switchUsersModalTab('activities')" class="py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 text-sky-200/70 hover:text-white relative">
                     <span>⚡ Hoạt Động</span>
@@ -7581,11 +7568,8 @@
         // Đã được chuẩn hóa thống nhất ở phần trên
 
         let _syncActsQueueChain = Promise.resolve();
-        function syncNewActivitiesToOwnerNotifications(actsList) {
-            if (!checkIsOwnerAccount() || !Array.isArray(actsList) || actsList.length === 0) return Promise.resolve();
-            const batchCopy = [...actsList];
-            _syncActsQueueChain = _syncActsQueueChain.then(() => _runSyncNewActivitiesToOwnerNotifications(batchCopy)).catch(() => {});
-            return _syncActsQueueChain;
+        function syncNewActivitiesToOwnerNotifications() {
+            return Promise.resolve();
         }
 
         async function _runSyncNewActivitiesToOwnerNotifications(actsList) {
@@ -7791,6 +7775,9 @@
                 }
             }, () => {});
 
+            if (isOwnerUsername(username)) {
+                return;
+            }
             isFirstNotificationSnapshot = true;
             window.knownUserNotificationKeys = new Set();
             window.userDismissedNotifyKeys = window.userDismissedNotifyKeys || {};
@@ -8202,13 +8189,14 @@
                         rawDocsByLower[low].push(doc.id);
                         Object.keys(chars).forEach(cid => { if (chars[cid] === true) groupedByLower[low][cid] = true; });
                     });
-                    Object.keys(groupedByLower).forEach(low => {
-                        const mergedMap = { ...groupedByLower[low] };
+                    const allUnlKeys = new Set([...Object.keys(groupedByLower), ...Object.keys(userPencilsData)]);
+                    allUnlKeys.forEach(low => {
+                        const mergedMap = { ...(groupedByLower[low] || {}) };
                         const savedMap = userPencilsData[low]?.savedLinks || {};
                         Object.keys(savedMap).forEach(cid => { if (savedMap[cid] === true) mergedMap[cid] = true; });
                         userUnlockedState[low] = mergedMap;
                         const display = registeredUsers[low]?.username;
-                        if (display) userUnlockedState[display] = mergedMap;
+                        if (display && !userUnlockedState[display]) userUnlockedState[display] = mergedMap;
                         (rawDocsByLower[low] || []).forEach(id => { userUnlockedState[id] = mergedMap; });
                     });
 
@@ -8504,22 +8492,10 @@
             if (topicInput && checkIsOwnerAccount()) {
                 topicInput.value = ownerNtfyTopic || "";
             }
-            window._userNotifDisplayLimit = 25;
             if (checkIsOwnerAccount()) {
                 markOwnerNotificationsAsRead();
-                ownerLivePollNewActivities();
-                db.collection("notifications").doc(OWNER_USER.toLowerCase()).get({ source: 'server' }).then(snap => {
-                    if (snap.exists) {
-                        userNotificationLogs[OWNER_USER.toLowerCase()] = sortLogsNewestFirst(snap.data()?.logs || []);
-                        renderUserNotifications();
-                    }
-                }).catch(() => {});
             }
-
             document.getElementById('userAccountModal').classList.remove('hidden');
-            renderUserNotifications();
-            const nListEl = document.getElementById('userNotificationsList');
-            if (nListEl) nListEl.scrollTop = 0;
         }
 
         function closeUserAccountModal() {
@@ -8536,6 +8512,7 @@
         }
 
         function renderUserNotifications() {
+            return;
             const listContainer = document.getElementById('userNotificationsList');
             const countEl = document.getElementById('userNotifyCount');
             const filterBar = document.getElementById('ownerNotifyFilterBar');
@@ -10498,8 +10475,8 @@
             );
         }
 
-        async function restoreOwnerMissingNotifications(forceIgnoreDismissed = false) {
-            if (!checkIsOwnerAccount()) return;
+        async function restoreOwnerMissingNotifications() {
+            return;
             const ownerKey = OWNER_USER.toLowerCase();
             const notifRef = db.collection("notifications").doc(ownerKey);
             // CHỈ hồi thông báo từ 01:00 sáng hôm nay đến hiện tại (cấm hồi tin cũ hơn)
@@ -10706,6 +10683,7 @@
         }
 
         (function runOneTime12hRecoveryOnce() {
+            return;
             const flagKey = 'palette_owner_auto_recover_once_v11';
             if (localStorage.getItem(flagKey) === 'done') return;
             let tries = 0;
@@ -10833,7 +10811,7 @@
         let activeUsersModalTab = 'registered'; // 'registered' | 'online' | 'activities'
         let activeActivitySubFilter = 'all'; // 'all' | 'link' | 'comment_like' | 'wheel'
         let expandedMemberUsername = null;
-        let memberSortCriteria = 'unlocked'; // 'unlocked' | 'pencils'
+        let memberSortCriteria = 'pencils';
 
         function setMemberSortCriteria(crit) {
             memberSortCriteria = crit;
@@ -11258,7 +11236,12 @@
                     const u = registeredUsers[key] || { username: key };
                     const uName = u.username || key;
                     const uLow = uName.toLowerCase();
-                    const userChars = userUnlockedState[uName] || userUnlockedState[uLow] || userUnlockedState[key] || {};
+                    const unlId = u.unlockedDocId || '';
+                    const userChars = userUnlockedState[key]
+                        || (unlId ? userUnlockedState[unlId] : null)
+                        || userUnlockedState[uName]
+                        || userUnlockedState[uLow]
+                        || {};
                     let unlCount = 0;
                     const unlockedIds = [];
                     for (const cid in userChars) {
@@ -11267,53 +11250,34 @@
                             unlockedIds.push(cid);
                         }
                     }
+                    const pencils = isOwnerUsername(uName)
+                        ? 10
+                        : (userPencilsData[key] && typeof userPencilsData[key].count !== 'undefined'
+                            ? Math.max(0, Number(userPencilsData[key].count) || 0)
+                            : getUserPencilCount(uName));
                     return {
                         key,
                         u,
                         uName,
                         uLow,
-                        pencils: getUserPencilCount(uName),
+                        pencils,
                         unlCount,
                         unlockedIds
                     };
                 });
 
                 memberRows.sort((a, b) => {
-                    if (memberSortCriteria === 'newest') {
-                        const ta = Number(a.u?.createdAt) || 0;
-                        const tb = Number(b.u?.createdAt) || 0;
-                        if (tb !== ta) return tb - ta;
-                    } else if (memberSortCriteria === 'unlocked') {
-                        if (b.unlCount !== a.unlCount) return b.unlCount - a.unlCount;
-                        if (b.pencils !== a.pencils) return b.pencils - a.pencils;
-                    } else {
-                        if (b.pencils !== a.pencils) return b.pencils - a.pencils;
-                        if (b.unlCount !== a.unlCount) return b.unlCount - a.unlCount;
-                    }
+                    if (b.pencils !== a.pencils) return b.pencils - a.pencils;
+                    if (b.unlCount !== a.unlCount) return b.unlCount - a.unlCount;
                     return a.uName.localeCompare(b.uName);
                 });
 
                 const searchBar = document.createElement('div');
-                searchBar.className = "mb-2 shrink-0";
+                searchBar.className = "mb-2.5 shrink-0";
                 searchBar.innerHTML = `
-                    <input id="ownerMemberSearchInput" type="text" value="${cmtEsc(ownerMemberSearchKeyword)}" oninput="ownerMemberSearchKeyword = this.value; window._usersModalDisplayLimit = 30; clearTimeout(window._ownerSearchTimer); window._ownerSearchTimer = setTimeout(() => { renderUsersModalContent(); const inp = document.getElementById('ownerMemberSearchInput'); if (inp) { inp.focus(); const len = inp.value.length; try { inp.setSelectionRange(len, len); } catch(_){} } }, 140);" placeholder="🔍 Tìm tên thành viên trong ${totalUsers} người..." class="w-full bg-black/45 border border-white/15 focus:border-pink-300/60 rounded-2xl px-3 py-2 text-xs text-white placeholder-sky-200/45 outline-none">
+                    <input id="ownerMemberSearchInput" type="text" value="${cmtEsc(ownerMemberSearchKeyword)}" oninput="ownerMemberSearchKeyword = this.value; window._usersModalDisplayLimit = 30; clearTimeout(window._ownerSearchTimer); window._ownerSearchTimer = setTimeout(() => { renderUsersModalContent(); const inp = document.getElementById('ownerMemberSearchInput'); if (inp) { inp.focus(); const len = inp.value.length; try { inp.setSelectionRange(len, len); } catch(_){} } }, 140);" placeholder="🔍 Tìm tên thành viên..." class="w-full bg-black/45 border border-white/15 focus:border-pink-300/60 rounded-2xl px-3 py-2 text-xs text-white placeholder-sky-200/45 outline-none">
                 `;
                 container.appendChild(searchBar);
-
-                const rankBar = document.createElement('div');
-                rankBar.className = "grid grid-cols-3 gap-1 p-1 bg-black/45 border border-white/10 rounded-2xl mb-2.5 shrink-0";
-                rankBar.innerHTML = `
-                    <button type="button" onclick="setMemberSortCriteria('unlocked')" class="py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition active:scale-95 flex items-center justify-center gap-1 ${memberSortCriteria === 'unlocked' ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-[0_0_10px_rgba(52,211,153,0.4)]' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        <span>🔓 Mở nhiều</span>
-                    </button>
-                    <button type="button" onclick="setMemberSortCriteria('pencils')" class="py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition active:scale-95 flex items-center justify-center gap-1 ${memberSortCriteria === 'pencils' ? 'bg-gradient-to-r from-amber-500 to-pink-500 text-white shadow-[0_0_10px_rgba(251,191,36,0.4)]' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        <span>✏️ Nhiều chì</span>
-                    </button>
-                    <button type="button" onclick="setMemberSortCriteria('newest')" class="py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition active:scale-95 flex items-center justify-center gap-1 ${memberSortCriteria === 'newest' ? 'bg-gradient-to-r from-sky-500 to-purple-500 text-white shadow-[0_0_10px_rgba(56,189,248,0.4)]' : 'bg-white/5 text-sky-200/70 hover:bg-white/10'}">
-                        <span>🆕 Mới nhất</span>
-                    </button>
-                `;
-                container.appendChild(rankBar);
 
                 const kw = ownerMemberSearchKeyword.trim().toLowerCase();
                 const filteredRows = kw ? memberRows.filter(r => r.uLow.includes(kw)) : memberRows;
@@ -11366,16 +11330,10 @@
                                         <span>${u.username}</span>
                                         ${isOwnerAcc ? '<span class="text-[9px] bg-amber-400/30 text-amber-300 px-1 rounded font-bold">Chủ Web</span>' : ''}
                                     </div>
-                                    <!-- CHIA LÀM HAI HÀNG RIÊNG BIỆT KHÔNG BỊ TRỘN LẪN -->
-                                    <div class="mt-1 flex flex-col gap-0.5 text-[10.5px] font-bold">
-                                        <div class="flex items-center gap-1.5 text-amber-300 leading-tight">
-                                            <span>✏️</span>
-                                            <span>${pencils} Bút Chì Màu</span>
-                                        </div>
-                                        <div class="flex items-center gap-1.5 text-emerald-300 leading-tight">
-                                            <span>🔓</span>
-                                            <span>${unlockedChars.length} nhân vật đã mở khóa</span>
-                                        </div>
+                                    <div class="mt-1 flex items-center gap-2 flex-wrap text-[10.5px] font-bold leading-tight">
+                                        <span class="text-amber-300">✏️ ${pencils} Chì</span>
+                                        <span class="text-white/25">·</span>
+                                        <span class="text-emerald-300">🔓 ${unlockedChars.length} link đã mở</span>
                                     </div>
                                 </div>
                             </div>
