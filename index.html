@@ -1027,17 +1027,6 @@
                 <button type="button" onclick="closeLinkReviewModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-red-500/40 text-white text-sm font-black flex items-center justify-center shrink-0 active:scale-90 transition" title="Đóng">✕</button>
             </div>
             <div class="flex-1 min-h-0 flex flex-col space-y-2.5 text-xs overflow-hidden">
-                <!-- CÔNG TẮC MỞ TẤT CẢ LINK THƯỜNG (TRỪ SẮC MÀU NHANH NHẸN) -->
-                <div class="bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-sky-500/15 border border-emerald-300/45 rounded-2xl p-2.5 flex items-center justify-between gap-2 shrink-0">
-                    <div class="min-w-0">
-                        <div class="font-extrabold text-emerald-200 text-[11.5px]">⚡ Mở tất cả link (Bỏ qua duyệt)</div>
-                        <div class="text-[10px] text-sky-200/75 leading-snug">Bật: Mở thẳng mọi link thường (trừ Nhanh Nhẹn & Đang fix).</div>
-                    </div>
-                    <button type="button" id="freeOpenNormalLinksToggleBtn" onclick="toggleFreeOpenNormalLinks()" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white/10 border border-white/20 text-sky-200 shrink-0 active:scale-95 transition">
-                        Đang Tắt
-                    </button>
-                </div>
-
                 <div class="flex items-center justify-between shrink-0">
                     <span class="font-bold text-amber-300">Danh sách ảnh chờ xem xét:</span>
                     <span id="adminPendingLinkCountInModal" class="text-[10px] text-pink-300 font-bold">0 yêu cầu</span>
@@ -7370,7 +7359,8 @@
         };
 
         window._menuIconsDocUpdatedAt = 0;
-        window.freeOpenNormalLinks = localStorage.getItem('palette_free_open_normal_links') === 'true';
+        window.freeOpenNormalLinks = false;
+        try { localStorage.removeItem('palette_free_open_normal_links'); } catch (_) {}
 
         // ================= FIRESTORE LISTENERS (CÓ CHỐNG TRẮNG WEB & TỰ ĐỘNG KHÓA KHI ĐẦY) =================
         function initFirebaseListeners() {
@@ -7492,11 +7482,9 @@
                     try { localStorage.setItem('palette_maintenance', String(data.maintenanceMode)); } catch (_) {}
                     updateMaintenanceUI();
                 }
-                if (typeof data.freeOpenNormalLinks === 'boolean') {
-                    window.freeOpenNormalLinks = data.freeOpenNormalLinks;
-                    try { localStorage.setItem('palette_free_open_normal_links', String(data.freeOpenNormalLinks)); } catch (_) {}
-                    updateFreeOpenToggleUI();
-                    updateAIStudioButton();
+                if (data.freeOpenNormalLinks === true && checkIsOwnerAccount()) {
+                    db.collection("settings").doc("main").set({ freeOpenNormalLinks: false }, { merge: true }).catch(() => {});
+                    db.collection("settings").doc("free_open_config").set({ freeOpenNormalLinks: false, updatedAt: Date.now() }, { merge: true }).catch(() => {});
                 }
                 if (data.availableCategories) {
                     availableCategories = data.availableCategories;
@@ -7598,14 +7586,9 @@
                         }
                     }
                 });
-                fetchSettingDoc("free_open_config", (doc) => {
-                    if (!doc.exists) return;
-                    const val = Boolean(doc.data()?.freeOpenNormalLinks);
-                    window.freeOpenNormalLinks = val;
-                    try { localStorage.setItem('palette_free_open_normal_links', String(val)); } catch (_) {}
-                    updateFreeOpenToggleUI();
-                    updateAIStudioButton();
-                });
+                if (checkIsOwnerAccount()) {
+                    db.collection("settings").doc("free_open_config").set({ freeOpenNormalLinks: false }, { merge: true }).catch(() => {});
+                }
                 fetchSettingDoc("proof_samples", (doc) => {
                     if (doc.exists && doc.data()?.samples) {
                         const s = doc.data().samples;
@@ -9737,34 +9720,6 @@
             }
         }
 
-        function updateFreeOpenToggleUI() {
-            const btn = document.getElementById('freeOpenNormalLinksToggleBtn');
-            if (!btn) return;
-            const isOn = Boolean(window.freeOpenNormalLinks);
-            btn.innerText = isOn ? "Đang Bật" : "Đang Tắt";
-            btn.className = isOn
-                ? "px-3 py-1.5 rounded-xl text-[11px] font-black bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.55)] shrink-0 active:scale-95 transition"
-                : "px-3 py-1.5 rounded-xl text-[11px] font-black bg-white/10 border border-white/20 text-sky-200 shrink-0 active:scale-95 transition";
-        }
-
-        async function toggleFreeOpenNormalLinks() {
-            if (!checkIsOwnerAccount()) return;
-            const nextState = !Boolean(window.freeOpenNormalLinks);
-            window.freeOpenNormalLinks = nextState;
-            try { localStorage.setItem('palette_free_open_normal_links', String(nextState)); } catch (_) {}
-            updateFreeOpenToggleUI();
-            updateAIStudioButton();
-            playPaletteTingSound();
-            try {
-                await Promise.all([
-                    db.collection("settings").doc("free_open_config").set({ freeOpenNormalLinks: nextState, updatedAt: Date.now() }, { merge: true }),
-                    db.collection("settings").doc("main").set({ freeOpenNormalLinks: nextState }, { merge: true })
-                ]);
-            } catch (err) {
-                console.warn("Lỗi đồng bộ công tắc mở link:", err);
-            }
-        }
-
         function openLinkReviewModal(initialTab = null) {
             if (!checkIsOwnerAccount()) {
                 alert("Mục này chỉ dành riêng cho Chủ Web (Bibi 0304)!");
@@ -9773,7 +9728,6 @@
             if (initialTab) activeLinkReviewTab = initialTab;
             else if (pendingSosReports.length > 0 && pendingManualLinkRequests.length === 0) activeLinkReviewTab = 'web_bug';
             else activeLinkReviewTab = 'link_review';
-            updateFreeOpenToggleUI();
             renderAdminPendingLinkReviews();
             const modal = document.getElementById('adminLinkReviewModal');
             if (modal) modal.classList.remove('hidden');
@@ -15406,8 +15360,7 @@
 
         function updateAIStudioButton() {
             if (!activeChar) return;
-            const isFreeOpenActive = Boolean(window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed');
-            const isUnlocked = isFreeOpenActive || window.hasCurrentUserUnlockedChar(activeChar.id);
+            const isUnlocked = window.hasCurrentUserUnlockedChar(activeChar.id);
             const btn = document.getElementById('aiStudioLinkBtn');
             const text = document.getElementById('aiBtnText');
             const prompt = document.getElementById('aiRequirementPrompt');
@@ -15427,11 +15380,7 @@
             }
 
             const isActiveFast = isFastCharActive(activeChar);
-            if (isFreeOpenActive) {
-                prompt.classList.add('hidden');
-            } else {
-                prompt.classList.remove('hidden');
-            }
+            prompt.classList.remove('hidden');
             closedBox.classList.add('hidden');
 
             const pencilOptWrap = document.getElementById('aiPencilOptionWrap');
@@ -15886,8 +15835,7 @@
                 alert("Link của nhân vật này hiện đang fix!");
                 return;
             }
-            const isFreeOpenNow = Boolean(window.freeOpenNormalLinks && !isFastCharActive(activeChar) && activeChar.status !== 'closed');
-            const isUnlockedNow = isFreeOpenNow || window.hasCurrentUserUnlockedChar(activeChar.id);
+            const isUnlockedNow = window.hasCurrentUserUnlockedChar(activeChar.id);
             if (isUnlockedNow) {
                 openCharAiLinkAndSave(activeChar.id, activeChar.aiStudioUrl);
                 return;
@@ -19190,11 +19138,7 @@
             }
             activeChar = target;
 
-            if (window.freeOpenNormalLinks && !isFastCharActive(target) && target.status !== 'closed') {
-                alert(`✨ Link "${target.name}" hiện đang mở sẵn cho tất cả mọi người! Bạn bấm vào nút Mở Link Google AI Studio xem ngay nhé.`);
-                openCharDetail(target);
-                return;
-            }
+             
 
             if (isFastCharActive(target)) {
                 alert(`Nhân vật "${target.name}" đang mở đợt tại Sắc Màu Nhanh Nhẹn! Chuyển bạn qua mục Nhanh Nhẹn nhé.`);
