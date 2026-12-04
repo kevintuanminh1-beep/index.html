@@ -6108,14 +6108,26 @@
             try { localStorage.setItem(hardPencilKey, String(nextCount)); } catch (_) {}
             updatePencilUI(); // Giao diện và túi chì cập nhật ngay lập tức
 
-            // ĐỒNG BỘ NGẦM LÊN CLOUD CHẠY NỀN, KHÔNG CHẶN GAME
+            // ĐỒNG BỘ LÊN CLOUD AN TOÀN BẰNG ATOMIC/TRANSACTION (KHÔNG BAO GIỜ GHI ĐÈ MẤT CHÌ CŨ)
             const pencilRef = db.collection("pencils").doc(uKey);
             if (delta > 0) {
-                pencilRef.set({ count: firebase.firestore.FieldValue.increment(delta) }, { merge: true }).catch(() => {
-                    pencilRef.set({ count: nextCount }, { merge: true }).catch(() => {});
-                });
+                pencilRef.set({ count: firebase.firestore.FieldValue.increment(delta) }, { merge: true }).catch(() => {});
             } else {
-                pencilRef.set({ count: nextCount }, { merge: true }).catch(() => {});
+                db.runTransaction(async (tx) => {
+                    const snap = await tx.get(pencilRef);
+                    const srvCount = snap.exists ? (Number(snap.data()?.count) || 0) : cur;
+                    const safeNext = Math.max(0, srvCount + delta);
+                    tx.set(pencilRef, { count: safeNext }, { merge: true });
+                    return safeNext;
+                }).then((safeNext) => {
+                    userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: safeNext };
+                    try { localStorage.setItem(hardPencilKey, String(safeNext)); } catch (_) {}
+                    updatePencilUI();
+                }).catch(() => {
+                    if (window.hasPencilsServerSynced || cur > 0) {
+                        pencilRef.set({ count: nextCount }, { merge: true }).catch(() => {});
+                    }
+                });
             }
 
             return nextCount;
@@ -6295,6 +6307,10 @@
                     return;
                 }
 
+                if (typeof data.count === 'number') {
+                    userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), ...data };
+                    try { localStorage.setItem(`palette_hard_lock_pencils_${uKey}`, String(Math.max(0, data.count))); } catch (_) {}
+                }
                 const difference = getDateKeyDifference(prevDate, todayStr);
                 const oldStreak = Math.max(0, Number(data.checkinStreak) || (prevDate ? 1 : 0));
                 const day = difference === 1 ? (oldStreak >= 7 ? 1 : oldStreak + 1) : 1;
@@ -7057,12 +7073,14 @@
                     openPencilShopModal();
                     return;
                 }
-                const pencilSnapshot = await pencilRef.get();
+                const pencilSnapshot = await pencilRef.get({ source: 'server' }).catch(() => pencilRef.get());
                 const pencilData = pencilSnapshot.exists ? pencilSnapshot.data() : {};
                 const nextCount = isOwnerUsername(targetUsername) ? 10 : ((Number(pencilData.count) || 0) + 5);
 
                 const batchPromises = [
-                    pencilRef.set({ ...pencilData, count: nextCount }, { merge: true }),
+                    pencilRef.set({
+                        count: isOwnerUsername(targetUsername) ? 10 : firebase.firestore.FieldValue.increment(5)
+                    }, { merge: true }),
                     requestRef.delete()
                 ];
 
@@ -19644,8 +19662,8 @@
                     const pencilRef = db.collection("pencils").doc(uKey);
 
                     const [reqSnap, pencilSnapshot] = await Promise.all([
-                        reqRef.get().catch(() => null),
-                        pencilRef.get().catch(() => null)
+                        reqRef.get({ source: 'server' }).catch(() => reqRef.get().catch(() => null)),
+                        pencilRef.get({ source: 'server' }).catch(() => pencilRef.get().catch(() => null))
                     ]);
                     if (!reqSnap || !reqSnap.exists) continue;
 
@@ -19653,7 +19671,9 @@
                     const nextCount = isOwnerUsername(req.author) ? 10 : ((Number(pencilData.count) || 0) + 5);
 
                     const writes = [
-                        pencilRef.set({ ...pencilData, count: nextCount }, { merge: true }),
+                        pencilRef.set({
+                            count: isOwnerUsername(req.author) ? 10 : firebase.firestore.FieldValue.increment(5)
+                        }, { merge: true }),
                         reqRef.delete()
                     ];
 
@@ -19708,8 +19728,8 @@
                     const isTestingOwner = (uKey === OWNER_USER.toLowerCase());
 
                     const [reqSnap, pencilSnap] = await Promise.all([
-                        reqRef.get().catch(() => null),
-                        pencilRef.get().catch(() => null)
+                        reqRef.get({ source: 'server' }).catch(() => reqRef.get().catch(() => null)),
+                        pencilRef.get({ source: 'server' }).catch(() => pencilRef.get().catch(() => null))
                     ]);
                     if (!reqSnap || !reqSnap.exists) continue;
 
@@ -19720,12 +19740,12 @@
 
                     const batch = db.batch();
                     if (!alreadyRewarded) {
+                        const atomicCount = isOwnerUsername(req.username) ? 10 : firebase.firestore.FieldValue.increment(rewardPoints);
                         const updateObj = isTestingOwner
-                            ? { count: nextCount }
+                            ? { count: atomicCount }
                             : {
-                                count: nextCount,
+                                count: atomicCount,
                                 cmtRewarded: {
-                                    ...(pencilData.cmtRewarded || {}),
                                     [safeCharId]: rewardPoints,
                                     [`${safeCharId}__${req.kind}`]: rewardPoints
                                 }
@@ -20338,9 +20358,9 @@
             const safeCharId = cmtSafeId(req.charId);
             const isTestingOwner = (uKey === OWNER_USER.toLowerCase());
             try {
-                const reqSnap = await reqRef.get();
+                const reqSnap = await reqRef.get({ source: 'server' }).catch(() => reqRef.get());
                 if (!reqSnap.exists) { alert("Yêu cầu này đã được xử lý rồi."); renderAdminCmtRewards(); return; }
-                const pencilSnap = await pencilRef.get();
+                const pencilSnap = await pencilRef.get({ source: 'server' }).catch(() => pencilRef.get());
                 const pencilData = pencilSnap.exists ? pencilSnap.data() : {};
                 const prevAmt = !isTestingOwner ? (pencilData.cmtRewarded?.[safeCharId] || (pencilData.cmtRewarded?.[`${safeCharId}__${req.kind}`] ? rewardPoints : 0)) : 0;
                 const alreadyRewarded = Boolean(prevAmt);
@@ -20348,12 +20368,12 @@
 
                 const batch = db.batch();
                 if (!alreadyRewarded) {
+                    const atomicCount = isOwnerUsername(req.username) ? 10 : firebase.firestore.FieldValue.increment(rewardPoints);
                     const updateObj = isTestingOwner
-                        ? { count: nextCount }
+                        ? { count: atomicCount }
                         : {
-                            count: nextCount,
+                            count: atomicCount,
                             cmtRewarded: {
-                                ...(pencilData.cmtRewarded || {}),
                                 [safeCharId]: rewardPoints,
                                 [`${safeCharId}__${req.kind}`]: rewardPoints
                             }
@@ -22826,6 +22846,8 @@
                 } else if (xdPlayerHasStood && !xdBotHasStood) {
                     setXiDachBanner("Tiếp tục lượt của Bot cute kawaii...", "text-sky-200", "bg-black/35 border-sky-300/30", XD_SVG.clock);
                     handleNextBotTurnStep();
+                } else if (xdPlayerHasStood && xdBotHasStood) {
+                    revealAndSettleXiDach();
                 } else {
                     setXiDachBanner("Tiếp tục ván bài đang chơi dở nhé!", "text-pink-100", "bg-black/35 border-pink-200/25", XD_SVG.card);
                 }
@@ -23046,6 +23068,8 @@
 
                         // Nếu chia xong 2 lá đầu mà có Xì Bàng hoặc Xì Dách -> Mở bài ngay
                         if (pE2.type === 'xibang' || pE2.type === 'xidach' || bE2.type === 'xibang' || bE2.type === 'xidach') {
+                            xdIsResolving = true;
+                            updateXiDachUI(false);
                             setXiDachBanner("Xuất hiện Xì Bàng / Xì Dách! Chuẩn bị so bài...", "text-amber-200", "bg-amber-500/15 border-amber-300/45", XD_SVG.sparkle);
                             setTimeout(revealAndSettleXiDach, 700);
                             return;
@@ -23370,6 +23394,7 @@
         }
 
         function revealAndSettleXiDach() {
+            if (!xdGameActive) return;
             xdIsResolving = true;
             playXdRevealFlipSound();
             updateXiDachUI(true);
@@ -25251,15 +25276,28 @@
 
                 const isOwnerAccCard = isOwnerUsername(username);
                 if (actType === 'secret' || pickedCard.category === 'secret') {
-                    const nextCount = isOwnerAccCard ? 10 : (curPencils > 0 ? (curPencils * 2) : curPencils);
-                    const gain = nextCount - curPencils;
-                    if (!isOwnerAccCard && gain > 0) {
-                        await db.collection("pencils").doc(uKey).set({ count: nextCount }, { merge: true });
+                    let nextCount = isOwnerAccCard ? 10 : (curPencils > 0 ? (curPencils * 2) : curPencils);
+                    if (!isOwnerAccCard) {
+                        const pRef = db.collection("pencils").doc(uKey);
+                        try {
+                            nextCount = await db.runTransaction(async (tx) => {
+                                const snap = await tx.get(pRef);
+                                const srv = snap.exists ? Math.max(0, Number(snap.data()?.count) || 0) : curPencils;
+                                const doubled = srv > 0 ? srv * 2 : 0;
+                                if (doubled > srv) tx.set(pRef, { count: doubled }, { merge: true });
+                                return doubled;
+                            });
+                        } catch (_) {
+                            if (nextCount > curPencils) await pRef.set({ count: nextCount }, { merge: true }).catch(() => {});
+                        }
                         userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
                         try { localStorage.setItem(`palette_hard_lock_pencils_${uKey}`, String(nextCount)); } catch (_) {}
                         updatePencilUI();
-                        triggerNotification("NHÂN ĐÔI BÚT CHÌ MÀU!", `Chúc mừng bạn lật trúng thẻ SECRET! Số chì được nhân đôi thành ${nextCount} chì!`, username);
+                        if (nextCount > 0) {
+                            triggerNotification("NHÂN ĐÔI BÚT CHÌ MÀU!", `Chúc mừng bạn lật trúng thẻ SECRET! Số chì được nhân đôi thành ${nextCount} chì!`, username);
+                        }
                     }
+                    const gain = Math.max(0, nextCount - curPencils);
                     playSecretJackpotSound();
                     statusText = "Chúc mừng bạn đã bốc trúng thẻ Secret x2!";
                     statusClass = "text-xs sm:text-sm font-black light-green-pastel-wave leading-relaxed";
@@ -25295,10 +25333,7 @@
                     const actualDeduct = isOwnerAccCard ? 0 : Math.min(penAmt, curPencils);
                     const remain = isOwnerAccCard ? 10 : Math.max(0, curPencils - actualDeduct);
                     if (!isOwnerAccCard && actualDeduct > 0) {
-                        await db.collection("pencils").doc(uKey).set({ count: remain }, { merge: true });
-                        userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: remain };
-                        try { localStorage.setItem(`palette_hard_lock_pencils_${uKey}`, String(remain)); } catch (_) {}
-                        updatePencilUI();
+                        await adjustUserPencilsSafely(username, -actualDeduct);
                     }
                     playSadDeflateSound();
                     statusText = "Bạn đã bốc trúng thẻ meme, xin chia buồn.";
