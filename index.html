@@ -7448,6 +7448,9 @@
                 updateFastColorSubtitle();
                 updateGuide24hText();
                 tryHandlePendingFastLink();
+                if (typeof tryAutoReopenProofAfterReload === 'function') {
+                    tryAutoReopenProofAfterReload();
+                }
             };
 
             const handleCharactersLoadError = (error) => {
@@ -16150,6 +16153,7 @@
         let normalConfessVerifyCode = "";
         let hasClickedNormalFbJump = false;
         let activeBgProofJobId = null;
+        let hasCheckedAutoReopenProof = false;
 
         function getProofScopedKey(accKey, mode, charId) {
             const u = String(accKey || getCurrentUserKey() || 'guest').trim().toLowerCase();
@@ -16162,6 +16166,10 @@
 
         function getProofFbJumpStorageKey(accKey, mode, charId) {
             return `palette_fb_jumped_${getProofScopedKey(accKey, mode, charId)}`;
+        }
+
+        function getProofStep1StorageKey(accKey, mode, charId) {
+            return `palette_proof_step1_${getProofScopedKey(accKey, mode, charId)}`;
         }
 
         function saveProofDraftState(mode, charId, patch = {}) {
@@ -16197,10 +16205,22 @@
 
         function saveProofStep1TempImage(mode, charId, dataUrl) {
             if (!charId || !currentUser || !dataUrl) return;
-            const scoped = getProofScopedKey(getCurrentUserKey(), mode, charId);
+            const accKey = getCurrentUserKey();
+            const stepKey = getProofStep1StorageKey(accKey, mode, charId);
+            const payload = JSON.stringify({ dataUrl, savedAt: Date.now() });
             try {
-                localStorage.setItem('palette_proof_step1_img', JSON.stringify({ scoped, dataUrl, savedAt: Date.now() }));
-            } catch (_) {}
+                localStorage.setItem(stepKey, payload);
+            } catch (_) {
+                try {
+                    const oldKeys = [];
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith('palette_proof_step1_') && k !== stepKey) oldKeys.push(k);
+                    }
+                    oldKeys.forEach(k => localStorage.removeItem(k));
+                    localStorage.setItem(stepKey, payload);
+                } catch (__) {}
+            }
         }
 
         function clearProofDraftState(accKey, mode, charId, clearJump = true) {
@@ -16208,19 +16228,89 @@
             const u = accKey || getCurrentUserKey();
             try {
                 localStorage.removeItem(getProofDraftStorageKey(u, mode, charId));
+                localStorage.removeItem(getProofStep1StorageKey(u, mode, charId));
                 if (clearJump) {
                     localStorage.removeItem(getProofFbJumpStorageKey(u, mode, charId));
                     sessionStorage.removeItem(getProofFbJumpStorageKey(u, mode, charId));
                 }
-                const step1 = safeParseLocalJson('palette_proof_step1_img', null);
-                if (step1 && step1.scoped === getProofScopedKey(u, mode, charId)) {
-                    localStorage.removeItem('palette_proof_step1_img');
-                }
             } catch (_) {}
+        }
+
+        function clearOnlyConfessDraftKeepStep1(accKey, mode, charId) {
+            if (!charId) return;
+            const u = accKey || getCurrentUserKey();
+            try {
+                const key = getProofDraftStorageKey(u, mode, charId);
+                const cur = safeParseLocalJson(key, {});
+                const keepJumped = Boolean(cur.jumpedFb || hasProofFbJumped(mode, charId));
+                localStorage.setItem(key, JSON.stringify({
+                    rawText: '',
+                    code: '',
+                    fullText: '',
+                    copied: false,
+                    jumpedFb: keepJumped,
+                    updatedAt: Date.now()
+                }));
+            } catch (_) {}
+        }
+
+        function setLastOpenProofSession(mode, charId) {
+            if (!currentUser || !charId) return;
+            try {
+                localStorage.setItem('palette_last_open_proof', JSON.stringify({
+                    accKey: getCurrentUserKey(),
+                    mode,
+                    charId,
+                    ts: Date.now()
+                }));
+            } catch (_) {}
+        }
+
+        function clearLastOpenProofSession() {
+            try { localStorage.removeItem('palette_last_open_proof'); } catch (_) {}
+        }
+
+        function tryAutoReopenProofAfterReload() {
+            if (hasCheckedAutoReopenProof || activeBgProofJobId || !currentUser || !characters.length) return;
+            if (pendingFastLinkCharId || activeSoloFastCharId) return;
+            if (!document.getElementById('authModal')?.classList.contains('hidden')) return;
+            if (window.maintenanceMode && !checkIsOwnerAccount()) return;
+            const raw = safeParseLocalJson('palette_last_open_proof', null);
+            if (!raw || !raw.charId || !raw.accKey) return;
+            if (raw.accKey !== getCurrentUserKey()) return;
+            hasCheckedAutoReopenProof = true;
+            if (Date.now() - (Number(raw.ts) || 0) > 20 * 60 * 1000) {
+                clearLastOpenProofSession();
+                return;
+            }
+            const target = characters.find(c => c.id === raw.charId);
+            if (!target || target.status === 'closed' || window.hasCurrentUserUnlockedChar(target.id)) {
+                clearLastOpenProofSession();
+                return;
+            }
+            if (raw.mode === 'fast' && isFastCharActive(target)) {
+                openFastProofModal(target.id);
+            } else if (raw.mode === 'normal' && !isFastCharActive(target)) {
+                openNormalProofModal(target.id);
+            }
+        }
+
+        function bindProofInputAutosave(mode) {
+            const isFast = (mode === 'fast');
+            const inp = document.getElementById(isFast ? 'fastLoveConfessInput' : 'normalLoveConfessInput');
+            if (!inp || inp.dataset.draftBound === '1') return;
+            inp.dataset.draftBound = '1';
+            inp.addEventListener('input', () => {
+                const cId = isFast ? (fastTargetChar || activeChar)?.id : activeChar?.id;
+                if (cId && currentUser) {
+                    saveProofDraftState(mode, cId, { rawText: inp.value });
+                }
+            });
         }
 
         function restoreProofDraftForChar(mode, charId) {
             if (!charId || !currentUser) return;
+            bindProofInputAutosave(mode);
             const accKey = getCurrentUserKey();
             const isFast = (mode === 'fast');
             const draft = safeParseLocalJson(getProofDraftStorageKey(accKey, mode, charId), null);
@@ -16274,10 +16364,13 @@
                         if (copyBtn) copyBtn.innerHTML = "<span>✓ Đã Copy (Bấm nút xanh bên dưới nhé)</span>";
                     }
                 }
+            } else if (draft && draft.rawText) {
+                const inp = document.getElementById(isFast ? 'fastLoveConfessInput' : 'normalLoveConfessInput');
+                if (inp) inp.value = draft.rawText;
             }
 
-            const step1 = safeParseLocalJson('palette_proof_step1_img', null);
-            if (step1 && step1.scoped === getProofScopedKey(accKey, mode, charId) && step1.dataUrl) {
+            const step1 = safeParseLocalJson(getProofStep1StorageKey(accKey, mode, charId), null);
+            if (step1 && step1.dataUrl) {
                 if (isFast) {
                     cachedFastFbDataUrl = step1.dataUrl;
                     const fbSpan = document.getElementById('fastProofFbImgName');
@@ -16520,14 +16613,16 @@
             const copyBtn = document.getElementById('normalCopyConfessBtn');
             if (copyBtn) copyBtn.innerHTML = "<span>📋 Copy câu tỏ tình</span>";
             const input = document.getElementById('normalLoveConfessInput');
+            const cleanOld = confirmedNormalLoveConfessText.replace(/\s*\[P-\d{4,5}\]$/i, '');
             if (input) {
-                input.value = confirmedNormalLoveConfessText.replace(/\s*\[P-\d{4,5}\]$/i, '');
+                input.value = cleanOld;
                 input.focus();
             }
             normalConfessVerifyCode = "";
             confirmedNormalLoveConfessText = "";
             if (activeChar?.id) {
-                clearProofDraftState(getCurrentUserKey(), 'normal', activeChar.id, false);
+                clearOnlyConfessDraftKeepStep1(getCurrentUserKey(), 'normal', activeChar.id);
+                if (cleanOld) saveProofDraftState('normal', activeChar.id, { rawText: cleanOld });
                 hasClickedNormalFbJump = hasProofFbJumped('normal', activeChar.id);
             }
             playCheerfulClickSound();
@@ -19549,15 +19644,17 @@
             if (copyBtn) copyBtn.innerHTML = "<span>📋 Copy câu tỏ tình</span>";
 
             const input = document.getElementById('fastLoveConfessInput');
+            const cleanOld = confirmedLoveConfessText.replace(/\s*\[P-\d{4,5}\]$/i, '');
             if (input) {
-                input.value = confirmedLoveConfessText.replace(/\s*\[P-\d{4,5}\]$/i, '');
+                input.value = cleanOld;
                 input.focus();
             }
             fastConfessVerifyCode = "";
             confirmedLoveConfessText = "";
             const fId = (fastTargetChar || activeChar)?.id;
             if (fId) {
-                clearProofDraftState(getCurrentUserKey(), 'fast', fId, false);
+                clearOnlyConfessDraftKeepStep1(getCurrentUserKey(), 'fast', fId);
+                if (cleanOld) saveProofDraftState('fast', fId, { rawText: cleanOld });
                 hasClickedFastFbJump = hasProofFbJumped('fast', fId);
             }
             playCheerfulClickSound();
@@ -19640,6 +19737,7 @@
             }
 
             hasClickedFastFbJump = false;
+            setLastOpenProofSession('fast', target.id);
             restoreProofDraftForChar('fast', target.id);
             renderProofSampleBoxes();
             updateDirectSosButtonUI('fast', target.id);
@@ -19650,6 +19748,7 @@
         }
 
         function closeFastProofModal() {
+            clearLastOpenProofSession();
             if (activeBgProofJobId) {
                 document.getElementById('fastProofPopup')?.classList.add('hidden');
                 return;
