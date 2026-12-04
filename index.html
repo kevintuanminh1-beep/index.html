@@ -5591,6 +5591,9 @@
             pendingFbFilePromise = processImageForFastOCR(file).then(res => {
                 if (seq !== normalFbPickSeq) return cachedFbDataUrl;
                 cachedFbDataUrl = res || "";
+                if (cachedFbDataUrl && activeChar?.id) {
+                    saveProofStep1TempImage('normal', activeChar.id, cachedFbDataUrl);
+                }
                 if (span) {
                     if (cachedFbDataUrl) {
                         span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
@@ -16148,6 +16151,151 @@
         let hasClickedNormalFbJump = false;
         let activeBgProofJobId = null;
 
+        function getProofScopedKey(accKey, mode, charId) {
+            const u = String(accKey || getCurrentUserKey() || 'guest').trim().toLowerCase();
+            return `${u}__${mode}__${charId}`;
+        }
+
+        function getProofDraftStorageKey(accKey, mode, charId) {
+            return `palette_proof_draft_${getProofScopedKey(accKey, mode, charId)}`;
+        }
+
+        function getProofFbJumpStorageKey(accKey, mode, charId) {
+            return `palette_fb_jumped_${getProofScopedKey(accKey, mode, charId)}`;
+        }
+
+        function saveProofDraftState(mode, charId, patch = {}) {
+            if (!charId || !currentUser) return;
+            const accKey = getCurrentUserKey();
+            const key = getProofDraftStorageKey(accKey, mode, charId);
+            const cur = safeParseLocalJson(key, {});
+            const next = { ...cur, ...patch, updatedAt: Date.now() };
+            try { localStorage.setItem(key, JSON.stringify(next)); } catch (_) {}
+        }
+
+        function markProofFbJumped(mode, charId) {
+            if (!charId || !currentUser) return;
+            const accKey = getCurrentUserKey();
+            try {
+                localStorage.setItem(getProofFbJumpStorageKey(accKey, mode, charId), String(Date.now()));
+                sessionStorage.setItem(getProofFbJumpStorageKey(accKey, mode, charId), '1');
+            } catch (_) {}
+            saveProofDraftState(mode, charId, { jumpedFb: true });
+        }
+
+        function hasProofFbJumped(mode, charId) {
+            if (!charId || !currentUser) return false;
+            const accKey = getCurrentUserKey();
+            try {
+                if (sessionStorage.getItem(getProofFbJumpStorageKey(accKey, mode, charId)) === '1') return true;
+                if (localStorage.getItem(getProofFbJumpStorageKey(accKey, mode, charId))) return true;
+                const draft = safeParseLocalJson(getProofDraftStorageKey(accKey, mode, charId), null);
+                if (draft && draft.jumpedFb) return true;
+            } catch (_) {}
+            return false;
+        }
+
+        function saveProofStep1TempImage(mode, charId, dataUrl) {
+            if (!charId || !currentUser || !dataUrl) return;
+            const scoped = getProofScopedKey(getCurrentUserKey(), mode, charId);
+            try {
+                localStorage.setItem('palette_proof_step1_img', JSON.stringify({ scoped, dataUrl, savedAt: Date.now() }));
+            } catch (_) {}
+        }
+
+        function clearProofDraftState(accKey, mode, charId, clearJump = true) {
+            if (!charId) return;
+            const u = accKey || getCurrentUserKey();
+            try {
+                localStorage.removeItem(getProofDraftStorageKey(u, mode, charId));
+                if (clearJump) {
+                    localStorage.removeItem(getProofFbJumpStorageKey(u, mode, charId));
+                    sessionStorage.removeItem(getProofFbJumpStorageKey(u, mode, charId));
+                }
+                const step1 = safeParseLocalJson('palette_proof_step1_img', null);
+                if (step1 && step1.scoped === getProofScopedKey(u, mode, charId)) {
+                    localStorage.removeItem('palette_proof_step1_img');
+                }
+            } catch (_) {}
+        }
+
+        function restoreProofDraftForChar(mode, charId) {
+            if (!charId || !currentUser) return;
+            const accKey = getCurrentUserKey();
+            const isFast = (mode === 'fast');
+            const draft = safeParseLocalJson(getProofDraftStorageKey(accKey, mode, charId), null);
+            const usedCodes = safeParseLocalJson('palette_used_verify_codes', {});
+            const alreadyJumped = hasProofFbJumped(mode, charId);
+
+            if (draft && draft.code && usedCodes[draft.code]) {
+                clearProofDraftState(accKey, mode, charId, true);
+                return;
+            }
+
+            if (isFast) {
+                hasClickedFastFbJump = alreadyJumped;
+            } else {
+                hasClickedNormalFbJump = alreadyJumped;
+            }
+
+            if (draft && draft.code && draft.fullText) {
+                if (isFast) {
+                    fastConfessVerifyCode = draft.code;
+                    confirmedLoveConfessText = draft.fullText;
+                    const inp = document.getElementById('fastLoveConfessInput');
+                    if (inp) inp.value = draft.rawText || '';
+                    document.getElementById('fastConfessInputWrap')?.classList.add('hidden');
+                    document.getElementById('fastConfessDisplayWrap')?.classList.remove('hidden');
+                    const disp = document.getElementById('fastDisplayedConfessText');
+                    if (disp) disp.innerText = `"${draft.fullText}"`;
+                    document.getElementById('fastEditConfessBtn')?.classList.remove('hidden');
+                    if (draft.copied || alreadyJumped) {
+                        document.getElementById('fastNeedCopyHint')?.classList.add('hidden');
+                        document.getElementById('fastJumpToFbBtn')?.classList.remove('hidden');
+                        document.getElementById('fastCopySuccessMsg')?.classList.remove('hidden');
+                        const copyBtn = document.getElementById('fastCopyConfessBtn');
+                        if (copyBtn) copyBtn.innerHTML = "<span>✓ Đã Copy (Bấm nút xanh bên dưới nhé)</span>";
+                    }
+                } else {
+                    normalConfessVerifyCode = draft.code;
+                    confirmedNormalLoveConfessText = draft.fullText;
+                    const inp = document.getElementById('normalLoveConfessInput');
+                    if (inp) inp.value = draft.rawText || '';
+                    document.getElementById('normalConfessInputWrap')?.classList.add('hidden');
+                    document.getElementById('normalConfessDisplayWrap')?.classList.remove('hidden');
+                    const disp = document.getElementById('normalDisplayedConfessText');
+                    if (disp) disp.innerText = `"${draft.fullText}"`;
+                    document.getElementById('normalEditConfessBtn')?.classList.remove('hidden');
+                    if (draft.copied || alreadyJumped) {
+                        document.getElementById('normalNeedCopyHint')?.classList.add('hidden');
+                        document.getElementById('normalJumpToFbBtn')?.classList.remove('hidden');
+                        document.getElementById('normalCopySuccessMsg')?.classList.remove('hidden');
+                        const copyBtn = document.getElementById('normalCopyConfessBtn');
+                        if (copyBtn) copyBtn.innerHTML = "<span>✓ Đã Copy (Bấm nút xanh bên dưới nhé)</span>";
+                    }
+                }
+            }
+
+            const step1 = safeParseLocalJson('palette_proof_step1_img', null);
+            if (step1 && step1.scoped === getProofScopedKey(accKey, mode, charId) && step1.dataUrl) {
+                if (isFast) {
+                    cachedFastFbDataUrl = step1.dataUrl;
+                    const fbSpan = document.getElementById('fastProofFbImgName');
+                    if (fbSpan) {
+                        fbSpan.innerText = "✓ Đã giữ lại ảnh tim FB vừa chọn";
+                        fbSpan.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                    }
+                } else {
+                    cachedFbDataUrl = step1.dataUrl;
+                    const fbSpan = document.getElementById('proofFbImgName');
+                    if (fbSpan) {
+                        fbSpan.innerText = "✓ Đã giữ lại ảnh tim FB vừa chọn";
+                        fbSpan.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                    }
+                }
+            }
+        }
+
         function isOwnWebScreenshotText(rawText) {
             const norm = normalizeFuzzyOcr(rawText);
             if (!norm) return false;
@@ -16346,6 +16494,14 @@
             }
             normalConfessVerifyCode = String(Math.floor(10000 + Math.random() * 90000));
             confirmedNormalLoveConfessText = `${txt} [P-${normalConfessVerifyCode}]`;
+            if (activeChar?.id) {
+                saveProofDraftState('normal', activeChar.id, {
+                    rawText: txt,
+                    code: normalConfessVerifyCode,
+                    fullText: confirmedNormalLoveConfessText,
+                    copied: false
+                });
+            }
             document.getElementById('normalConfessInputWrap')?.classList.add('hidden');
             document.getElementById('normalConfessDisplayWrap')?.classList.remove('hidden');
             const dispText = document.getElementById('normalDisplayedConfessText');
@@ -16370,12 +16526,9 @@
             }
             normalConfessVerifyCode = "";
             confirmedNormalLoveConfessText = "";
-            hasClickedNormalFbJump = false;
             if (activeChar?.id) {
-                try {
-                    sessionStorage.removeItem('palette_fb_jumped_normal_' + activeChar.id);
-                    localStorage.removeItem('palette_fb_jumped_normal_' + activeChar.id);
-                } catch (_) {}
+                clearProofDraftState(getCurrentUserKey(), 'normal', activeChar.id, false);
+                hasClickedNormalFbJump = hasProofFbJumped('normal', activeChar.id);
             }
             playCheerfulClickSound();
         }
@@ -16387,6 +16540,9 @@
                 return;
             }
             await copyTextToClipboard(txt);
+            if (activeChar?.id) {
+                saveProofDraftState('normal', activeChar.id, { copied: true });
+            }
             document.getElementById('normalNeedCopyHint')?.classList.add('hidden');
             document.getElementById('normalJumpToFbBtn')?.classList.remove('hidden');
             document.getElementById('normalCopySuccessMsg')?.classList.remove('hidden');
@@ -16398,10 +16554,7 @@
         function openNormalCharFbPost() {
             hasClickedNormalFbJump = true;
             if (activeChar?.id) {
-                try {
-                    sessionStorage.setItem('palette_fb_jumped_normal_' + activeChar.id, '1');
-                    localStorage.setItem('palette_fb_jumped_normal_' + activeChar.id, String(Date.now()));
-                } catch (_) {}
+                markProofFbJumped('normal', activeChar.id);
             }
             const url = activeChar?.fbLink;
             if (!url) {
@@ -16677,6 +16830,7 @@
                     if (codeSnap && codeSnap.exists) {
                         localUsedCodes[job.verifyCode] = true;
                         try { localStorage.setItem('palette_used_verify_codes', JSON.stringify(localUsedCodes)); } catch (_) {}
+                        clearProofDraftState(job.accountKey, job.mode, job.charId, false);
                         throw new Error(`Mã xác thực [P-${job.verifyCode}] này đã được người khác hoặc bạn dùng duyệt trước đó rồi! Vui lòng không dùng lại mã cũ.`);
                     }
                 }
@@ -16804,6 +16958,12 @@
                     localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
                     sessionStorage.removeItem(`palette_fb_jumped_${job.mode}_${job.charId}`);
                     localStorage.removeItem(`palette_fb_jumped_${job.mode}_${job.charId}`);
+                    if (job.verifyCode) {
+                        const localUsedCodesNow = safeParseLocalJson('palette_used_verify_codes', {});
+                        localUsedCodesNow[job.verifyCode] = true;
+                        localStorage.setItem('palette_used_verify_codes', JSON.stringify(localUsedCodesNow));
+                    }
+                    clearProofDraftState(accKey, job.mode, job.charId, true);
                 } catch (_) {}
 
                 recordUserUnlockTimestamp(uName, job.charId);
@@ -16986,10 +17146,7 @@
                 return;
             }
 
-            const lsJumpNormalTs = activeChar?.id ? (Number(localStorage.getItem('palette_fb_jumped_normal_' + activeChar.id)) || 0) : 0;
-            const hasJumpedNormal = hasClickedNormalFbJump
-                || Boolean(activeChar?.id && sessionStorage.getItem('palette_fb_jumped_normal_' + activeChar.id) === '1')
-                || (Date.now() - lsJumpNormalTs < 15 * 60 * 1000);
+            const hasJumpedNormal = hasClickedNormalFbJump || hasProofFbJumped('normal', activeChar?.id);
             if (!hasJumpedNormal) {
                 const jumpErrMsg = "Bạn vẫn chưa cmt thông qua nút nhảy qua Facebook! Vui lòng bấm nút xanh 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để vào đúng bài và bình luận nhé.";
                 if (feedbackBox) {
@@ -17103,10 +17260,7 @@
             }
 
             const fastTargetIdCheck = (fastTargetChar || characters.find(c => isFastCharActive(c)) || activeChar)?.id || '';
-            const lsJumpFastTs = fastTargetIdCheck ? (Number(localStorage.getItem('palette_fb_jumped_fast_' + fastTargetIdCheck)) || 0) : 0;
-            const hasJumpedFast = hasClickedFastFbJump
-                || Boolean(fastTargetIdCheck && sessionStorage.getItem('palette_fb_jumped_fast_' + fastTargetIdCheck) === '1')
-                || (Date.now() - lsJumpFastTs < 15 * 60 * 1000);
+            const hasJumpedFast = hasClickedFastFbJump || hasProofFbJumped('fast', fastTargetIdCheck);
             if (!hasJumpedFast) {
                 const jumpErrMsg = "Bạn vẫn chưa cmt thông qua nút nhảy qua Facebook! Vui lòng bấm nút xanh 'Nhảy sang cmt bài viết Facebook' ở Bước 2 để vào đúng bài và bình luận nhé.";
                 if (feedbackBox) {
@@ -18959,6 +19113,7 @@
             }
 
             hasClickedNormalFbJump = false;
+            restoreProofDraftForChar('normal', target.id);
             updateDirectSosButtonUI('normal', target.id);
             document.getElementById('proofPopup')?.classList.remove('hidden');
             // Tải sẵn bộ đọc AI ngầm từ lúc vừa mở bảng để bấm duyệt là chạy ngay 0 giây chờ
@@ -19304,6 +19459,10 @@
             }
             pendingFastFbPromise = processImageForFastOCR(file).then(res => {
                 cachedFastFbDataUrl = res || "";
+                const fCharId = (fastTargetChar || activeChar)?.id;
+                if (cachedFastFbDataUrl && fCharId) {
+                    saveProofStep1TempImage('fast', fCharId, cachedFastFbDataUrl);
+                }
                 if (!cachedFastFbDataUrl && span) {
                     span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh khác nhé";
                     span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
@@ -19350,6 +19509,15 @@
 
             fastConfessVerifyCode = String(Math.floor(10000 + Math.random() * 90000));
             confirmedLoveConfessText = `${txt} [P-${fastConfessVerifyCode}]`;
+            const fTarget = fastTargetChar || activeChar;
+            if (fTarget?.id) {
+                saveProofDraftState('fast', fTarget.id, {
+                    rawText: txt,
+                    code: fastConfessVerifyCode,
+                    fullText: confirmedLoveConfessText,
+                    copied: false
+                });
+            }
             const inputWrap = document.getElementById('fastConfessInputWrap');
             const displayWrap = document.getElementById('fastConfessDisplayWrap');
             const dispText = document.getElementById('fastDisplayedConfessText');
@@ -19387,13 +19555,10 @@
             }
             fastConfessVerifyCode = "";
             confirmedLoveConfessText = "";
-            hasClickedFastFbJump = false;
             const fId = (fastTargetChar || activeChar)?.id;
             if (fId) {
-                try {
-                    sessionStorage.removeItem('palette_fb_jumped_fast_' + fId);
-                    localStorage.removeItem('palette_fb_jumped_fast_' + fId);
-                } catch (_) {}
+                clearProofDraftState(getCurrentUserKey(), 'fast', fId, false);
+                hasClickedFastFbJump = hasProofFbJumped('fast', fId);
             }
             playCheerfulClickSound();
         }
@@ -19407,6 +19572,10 @@
             }
 
             await copyTextToClipboard(txt);
+            const fTarget = fastTargetChar || activeChar;
+            if (fTarget?.id) {
+                saveProofDraftState('fast', fTarget.id, { copied: true });
+            }
             const jumpBtn = document.getElementById('fastJumpToFbBtn');
             const copyBtn = document.getElementById('fastCopyConfessBtn');
             const msgEl = document.getElementById('fastCopySuccessMsg');
@@ -19424,10 +19593,7 @@
             hasClickedFastFbJump = true;
             const targetChar = fastTargetChar || activeChar;
             if (targetChar?.id) {
-                try {
-                    sessionStorage.setItem('palette_fb_jumped_fast_' + targetChar.id, '1');
-                    localStorage.setItem('palette_fb_jumped_fast_' + targetChar.id, String(Date.now()));
-                } catch (_) {}
+                markProofFbJumped('fast', targetChar.id);
             }
             const fbPostUrl = targetChar?.fbLink;
             if (!fbPostUrl) {
@@ -19474,6 +19640,7 @@
             }
 
             hasClickedFastFbJump = false;
+            restoreProofDraftForChar('fast', target.id);
             renderProofSampleBoxes();
             updateDirectSosButtonUI('fast', target.id);
             const modal = document.getElementById('fastProofPopup');
