@@ -3734,9 +3734,6 @@
                         document.getElementById('ownerLinkReviewSection')?.classList.remove('hidden');
                         const oBtn = document.getElementById('ownerOnlyUsersBtn');
                         if (oBtn) { oBtn.classList.remove('hidden'); oBtn.classList.add('flex'); }
-                    } else if (localStorage.getItem('palette_maintenance') === 'true') {
-                        const ov = document.getElementById('quotaLimitOverlay');
-                        if (ov) { ov.classList.remove('hidden'); ov.style.display = 'flex'; ov.style.zIndex = '99999'; }
                     }
                 } else {
                     document.getElementById('homeScreen')?.classList.add('hidden');
@@ -7168,21 +7165,18 @@
             if (checkIsOwnerAccount()) {
                 if (!window._ownerQuotaToastShown) {
                     window._ownerQuotaToastShown = true;
-                    showInAppNotifyToast("⚠️ Firestore hết hạn mức hôm nay", "Hệ thống đang hiển thị tạm từ bộ nhớ đệm, trạng thái mới lưu có thể chưa đồng bộ được lên máy chủ.");
+                    showInAppNotifyToast("⚠️ Firestore hết hạn mức hôm nay", "Hệ thống đang hiển thị tạm từ bộ nhớ đệm.");
                 }
-                return;
             }
-            window._quotaBlocked = true;
-            updateMaintenanceUI();
         }
 
-        // ================= CHẾ ĐỘ PHÒNG NGHỈ SẮC MÀU (CHỦ WEB BẬT/TẮT) =================
-        window.maintenanceMode = (localStorage.getItem('palette_maintenance') === 'true');
+        // ================= CHẾ ĐỘ PHÒNG NGHỈ SẮC MÀU (CHỈ CHẶN KHI SERVER BẬT) =================
+        window.maintenanceMode = false;
 
         function updateMaintenanceUI() {
             const isOwner = checkIsOwnerAccount();
             const overlay = document.getElementById('quotaLimitOverlay');
-            const showOverlay = !isOwner && (window.maintenanceMode || window._quotaBlocked);
+            const showOverlay = !isOwner && Boolean(window.maintenanceMode);
 
             if (overlay) {
                 if (showOverlay) {
@@ -7191,7 +7185,6 @@
                     overlay.style.zIndex = '99999';
                     document.body.classList.add('overflow-hidden');
 
-                    // 1. Tự động đóng tất cả các bảng/modal đang mở để không ai bấm lén được
                     const openModals = [
                         'pencilModal', 'miniRedeemCharModal', 'guidePopup', 'proofPopup',
                         'fastProofPopup', 'cmtRewardModal', 'userAccountModal', 'registeredUsersModal',
@@ -7204,7 +7197,6 @@
                         if (mEl) mEl.classList.add('hidden');
                     });
 
-                    // 2. Dừng tất cả âm thanh đang phát
                     const nativeBg = document.getElementById('nativeBgAudio');
                     if (nativeBg && !nativeBg.paused) {
                         try { nativeBg.pause(); } catch (_) {}
@@ -9800,6 +9792,48 @@
             await db.collection("sos_bug_reports").doc(docId).delete().catch(() => {});
         }
 
+        async function ownerRefundPencilsToUser(targetUsername, defaultAmount = 0, sourceDocId = null) {
+            if (!checkIsOwnerAccount() || !targetUsername) return;
+            const curPencils = getUserPencilCount(targetUsername);
+            const promptVal = prompt(
+                `🎁 HOÀN TRẢ BÚT CHÌ MÀU CHO: "${targetUsername}"\n(Hiện tại user đang có: ${curPencils} chì)\n\nNhập số Bút Chì Màu bạn muốn hoàn trả bù cho bạn này:`,
+                defaultAmount > 0 ? String(defaultAmount) : ""
+            );
+            if (!promptVal || !promptVal.trim()) return;
+
+            const refundAmt = parseInt(promptVal.trim(), 10);
+            if (isNaN(refundAmt) || refundAmt <= 0) {
+                alert("Số bút chì hoàn trả phải là số dương lớn hơn 0!");
+                return;
+            }
+
+            const isConfirmed = confirm(`Xác nhận hoàn trả +${refundAmt} Bút Chì Màu cho "${targetUsername}" và gửi thông báo hệ thống tới tài khoản này?`);
+            if (!isConfirmed) return;
+
+            try {
+                const nextBal = await adjustUserPencilsSafely(targetUsername, refundAmt);
+                
+                // Gửi thông báo hệ thống tới hòm thông báo của bạn ấy
+                await triggerNotification(
+                    "🎁 Hệ thống hoàn trả Bút Chì Màu!",
+                    `Palette đã tiếp nhận và xác minh phản hồi lỗi của bạn! Hệ thống đã hoàn trả lại +${refundAmt} Bút Chì Màu vào túi của bạn. Số dư hiện tại: ${nextBal} chì. Chúc bạn trải nghiệm vui vẻ nhé 💖`,
+                    targetUsername
+                );
+
+                logMemberActivity("Hoàn trả Bút Chì Màu 🎁", `Chủ Web đã hoàn trả +${refundAmt} Chì cho ${targetUsername} (Số dư mới: ${nextBal} chì)`, "general");
+
+                if (sourceDocId && confirm("Bạn có muốn đánh dấu đã giải quyết và xóa tin báo lỗi này luôn không?")) {
+                    await deleteSosReportItem(sourceDocId);
+                    renderAdminPendingLinkReviews();
+                }
+
+                playPaletteTingSound();
+                alert(`✓ Đã hoàn trả thành công +${refundAmt} Bút Chì Màu cho "${targetUsername}"!\n(Số dư mới của bạn ấy: ${nextBal} chì. Hệ thống đã gửi thông báo đến tài khoản của bạn ấy).`);
+            } catch (err) {
+                alert("Lỗi khi hoàn trả chì: " + (err?.message || "Vui lòng thử lại"));
+            }
+        }
+
         async function runManualIntegrityAuditToSos() {
             if (!checkIsOwnerAccount()) return;
             try {
@@ -9969,7 +10003,8 @@
                                     <div class="text-[10px] text-sky-200/60">${isAuto ? 'Rà soát tự động' : '🐞 User báo lỗi web'} · ${cmtEsc(rep.timestamp || '')}</div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
+                            <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                                <button type="button" onclick="ownerRefundPencilsToUser('${cmtEsc(rep.username)}', 0, '${rep.id}')" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-400 to-pink-500 text-black font-black text-[10.5px] active:scale-95 transition shadow" title="Bấm để bù chì cho bạn này">🎁 Hoàn trả chì</button>
                                 <button type="button" onclick="deleteSosReportItem('${rep.id}')" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-emerald-200 text-[10px] font-bold">✓ Đã sửa</button>
                                 <button type="button" onclick="deleteSosReportItem('${rep.id}')" class="px-2 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/35 border border-red-400/40 text-red-200 text-[10px] font-bold" title="Xóa lỗi này">🗑️ Xóa</button>
                             </div>
