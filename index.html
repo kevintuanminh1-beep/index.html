@@ -5665,6 +5665,15 @@
                 if (clearBtn) clearBtn.classList.add('hidden');
                 return;
             }
+            if (file.size === 0) {
+                cachedDcDataUrls = [];
+                if (span) {
+                    span.innerText = "⚠️ Ảnh 0 byte (chưa tải từ cloud)";
+                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                }
+                if (clearBtn) clearBtn.classList.remove('hidden');
+                return;
+            }
 
             if (span) {
                 span.innerText = "⏳ Đang nạp ảnh: " + (file.name || "1 ảnh đã chọn");
@@ -5672,22 +5681,30 @@
             }
             if (clearBtn) clearBtn.classList.remove('hidden');
 
-            pendingDcFilePromise = processImageForFastOCR(file).then(base64 => {
+            const readTask = Promise.race([
+                processImageForFastOCR(file),
+                new Promise(resolve => setTimeout(() => resolve(""), 10000))
+            ]).then(async res => {
+                if (res) return res;
+                return await compressUploadedImage(file, 900, 0.7).catch(() => "");
+            }).catch(() => "");
+
+            pendingDcFilePromise = readTask.then(base64 => {
                 if (seq !== normalDcPickSeq) return cachedDcDataUrls;
                 cachedDcDataUrls = base64 ? [base64] : [];
+                if (base64 && activeChar?.id) {
+                    saveProofStep3TempImage('normal', activeChar.id, base64);
+                }
                 if (span) {
                     if (base64) {
                         span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
                         span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
                     } else {
-                        span.innerText = "⚠️ Ảnh lỗi / chưa hỗ trợ";
+                        span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh JPG/PNG khác nhé";
                         span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
                     }
                 }
                 return cachedDcDataUrls;
-            }).catch(() => {
-                if (seq === normalDcPickSeq) cachedDcDataUrls = [];
-                return [];
             });
             await pendingDcFilePromise;
         }
@@ -5849,7 +5866,7 @@
                     if (t) clearTimeout(t);
                     resolve(val || "");
                 };
-                t = setTimeout(() => finish(""), 10000);
+                t = setTimeout(() => finish(""), 4500);
                 const img = new Image();
                 img.onload = async () => {
                     try {
@@ -16768,6 +16785,10 @@
             return `palette_proof_step1_${getProofScopedKey(accKey, mode, charId)}`;
         }
 
+        function getProofStep3StorageKey(accKey, mode, charId) {
+            return `palette_proof_step3_${getProofScopedKey(accKey, mode, charId)}`;
+        }
+
         function saveProofDraftState(mode, charId, patch = {}) {
             if (!charId || !currentUser) return;
             const accKey = getCurrentUserKey();
@@ -16811,7 +16832,27 @@
                     const oldKeys = [];
                     for (let i = 0; i < localStorage.length; i++) {
                         const k = localStorage.key(i);
-                        if (k && k.startsWith('palette_proof_step1_') && k !== stepKey) oldKeys.push(k);
+                        if (k && (k.startsWith('palette_proof_step1_') || k.startsWith('palette_proof_step3_')) && k !== stepKey) oldKeys.push(k);
+                    }
+                    oldKeys.forEach(k => localStorage.removeItem(k));
+                    localStorage.setItem(stepKey, payload);
+                } catch (__) {}
+            }
+        }
+
+        function saveProofStep3TempImage(mode, charId, dataUrl) {
+            if (!charId || !currentUser || !dataUrl) return;
+            const accKey = getCurrentUserKey();
+            const stepKey = getProofStep3StorageKey(accKey, mode, charId);
+            const payload = JSON.stringify({ dataUrl, savedAt: Date.now() });
+            try {
+                localStorage.setItem(stepKey, payload);
+            } catch (_) {
+                try {
+                    const oldKeys = [];
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith('palette_proof_step3_') && k !== stepKey) oldKeys.push(k);
                     }
                     oldKeys.forEach(k => localStorage.removeItem(k));
                     localStorage.setItem(stepKey, payload);
@@ -16825,6 +16866,7 @@
             try {
                 localStorage.removeItem(getProofDraftStorageKey(u, mode, charId));
                 localStorage.removeItem(getProofStep1StorageKey(u, mode, charId));
+                localStorage.removeItem(getProofStep3StorageKey(u, mode, charId));
                 if (clearJump) {
                     localStorage.removeItem(getProofFbJumpStorageKey(u, mode, charId));
                     sessionStorage.removeItem(getProofFbJumpStorageKey(u, mode, charId));
@@ -16980,6 +17022,25 @@
                     if (fbSpan) {
                         fbSpan.innerText = "✓ Đã giữ lại ảnh tim FB vừa chọn";
                         fbSpan.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                    }
+                }
+            }
+
+            const step3 = safeParseLocalJson(getProofStep3StorageKey(accKey, mode, charId), null);
+            if (step3 && step3.dataUrl) {
+                if (isFast) {
+                    cachedFastCmtDataUrl = step3.dataUrl;
+                    const cmtSpan = document.getElementById('fastProofCmtImgName');
+                    if (cmtSpan) {
+                        cmtSpan.innerText = "✓ Đã giữ lại ảnh cmt FB vừa chọn";
+                        cmtSpan.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                    }
+                } else {
+                    cachedDcDataUrls = [step3.dataUrl];
+                    const cmtSpan = document.getElementById('proofDcImgName');
+                    if (cmtSpan) {
+                        cmtSpan.innerText = "✓ Đã giữ lại ảnh cmt FB vừa chọn";
+                        cmtSpan.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
                     }
                 }
             }
@@ -17896,7 +17957,13 @@
                 if (!fbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
 
                 let cmtDataUrl = cachedDcDataUrls[0];
-                if (!cmtDataUrl && cmtFileInput?.files?.[0]) cmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
+                if (!cmtDataUrl && cmtFileInput?.files?.[0]) {
+                    cmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
+                    if (!cmtDataUrl) cmtDataUrl = await compressUploadedImage(cmtFileInput.files[0], 900, 0.7).catch(() => "");
+                }
+                if (!cmtDataUrl && activeChar?.id) {
+                    cmtDataUrl = safeParseLocalJson(getProofStep3StorageKey(normalCheckKeyTmp, 'normal', activeChar.id), null)?.dataUrl || "";
+                }
                 if (!cmtDataUrl) throw new Error("Không đọc được ảnh bình luận ở bước 3!");
 
                 const normalCheckKey = getCurrentUserKey() || currentUser.username.toLowerCase();
@@ -18017,7 +18084,13 @@
                 if (!fastFbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
 
                 let fastCmtDataUrl = cachedFastCmtDataUrl;
-                if (!fastCmtDataUrl && cmtFileInput?.files?.[0]) fastCmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
+                if (!fastCmtDataUrl && cmtFileInput?.files?.[0]) {
+                    fastCmtDataUrl = await processImageForFastOCR(cmtFileInput.files[0]);
+                    if (!fastCmtDataUrl) fastCmtDataUrl = await compressUploadedImage(cmtFileInput.files[0], 900, 0.7).catch(() => "");
+                }
+                if (!fastCmtDataUrl && fastTargetChar?.id) {
+                    fastCmtDataUrl = safeParseLocalJson(getProofStep3StorageKey(fastCheckKeyTmp, 'fast', fastTargetChar.id), null)?.dataUrl || "";
+                }
                 if (!fastCmtDataUrl) throw new Error("Không đọc được ảnh bình luận ở bước 3!");
 
                 const fastCheckKey = getCurrentUserKey() || currentUser.username.toLowerCase();
@@ -20260,20 +20333,59 @@
             await pendingFastFbPromise;
         }
 
+        let fastCmtPickSeq = 0;
+
         async function handleFastCmtFileSelected(input) {
-            handleFileSelected(input, 'fastProofCmtImgName');
+            const seq = ++fastCmtPickSeq;
+            const span = document.getElementById('fastProofCmtImgName');
             const file = input?.files?.[0];
             if (!file) {
                 cachedFastCmtDataUrl = "";
                 pendingFastCmtPromise = null;
+                if (span) {
+                    span.innerText = "Chưa chọn ảnh";
+                    span.className = "text-[11px] text-sky-200/70 truncate flex-1";
+                }
                 return;
             }
-            pendingFastCmtPromise = processImageForFastOCR(file).then(res => {
-                cachedFastCmtDataUrl = res || "";
-                return cachedFastCmtDataUrl;
-            }).catch(() => {
+            if (file.size === 0) {
                 cachedFastCmtDataUrl = "";
-                return "";
+                if (span) {
+                    span.innerText = "⚠️ Ảnh 0 byte (chưa tải từ cloud)";
+                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                }
+                return;
+            }
+            if (span) {
+                span.innerText = "⏳ Đang nạp ảnh: " + (file.name || "1 ảnh");
+                span.className = "text-[11px] text-amber-200 font-bold truncate flex-1";
+            }
+
+            const readTask = Promise.race([
+                processImageForFastOCR(file),
+                new Promise(resolve => setTimeout(() => resolve(""), 10000))
+            ]).then(async res => {
+                if (res) return res;
+                return await compressUploadedImage(file, 900, 0.7).catch(() => "");
+            }).catch(() => "");
+
+            pendingFastCmtPromise = readTask.then(res => {
+                if (seq !== fastCmtPickSeq) return cachedFastCmtDataUrl;
+                cachedFastCmtDataUrl = res || "";
+                const fCharId = (fastTargetChar || activeChar)?.id;
+                if (cachedFastCmtDataUrl && fCharId) {
+                    saveProofStep3TempImage('fast', fCharId, cachedFastCmtDataUrl);
+                }
+                if (span) {
+                    if (cachedFastCmtDataUrl) {
+                        span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
+                        span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                    } else {
+                        span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh JPG/PNG khác nhé";
+                        span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                    }
+                }
+                return cachedFastCmtDataUrl;
             });
             await pendingFastCmtPromise;
         }
