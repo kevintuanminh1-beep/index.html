@@ -1977,7 +1977,7 @@
                 <div class="space-y-2 text-[11.5px] text-sky-100/95 leading-relaxed text-left">
                     <div class="bg-black/35 border border-pink-300/25 rounded-2xl p-3 space-y-1">
                         <div class="font-extrabold text-pink-300">1. Ảnh chụp thả tim bài viết Facebook:</div>
-                        <p class="text-[11px] text-sky-100/80">Thả tim (❤️) bài viết của nhân vật trên Facebook và chụp lại màn hình.</p>
+                        <p class="text-[11px] text-sky-100/80">Thả tim (❤️) bài viết của nhân vật trên Facebook và chụp lại màn hình. Hãy chắc chắn bạn không dùng font chữ kiểu để AI có thể duyệt nhé!</p>
                     </div>
 
                     <div class="bg-black/35 border border-purple-300/25 rounded-2xl p-3 space-y-1">
@@ -2027,11 +2027,11 @@
                         <button type="button" onclick="openFbSampleGateModal('normal')" class="bg-pink-500/30 hover:bg-pink-500/50 border border-pink-300/50 text-pink-200 font-bold px-3 py-1.5 rounded-xl text-xs active:scale-95 transition cursor-pointer shrink-0 inline-flex items-center gap-1">
                             📁 Chọn ảnh tim FB
                         </button>
-                        <input id="proofFbImg" type="file" accept="image/*" class="sr-only" onchange="handleFbFileSelected(this)">
+                        <input id="proofFbImg" type="file" accept="image/*" style="position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;" onchange="handleFbFileSelected(this)">
                         <span id="proofFbImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
                     </div>
                     <p class="text-[10px] text-sky-200/60 mt-1.5 italic">
-                        * Phải chụp đầy đủ màn hình Facebook thấy rõ <b>Tag của nhân vật</b> và đã thả cảm xúc (Tim / Like). Đừng cắt ảnh nhé!
+                        * Phải chụp đầy đủ màn hình Facebook thấy rõ <b>Tag của nhân vật</b> và đã thả cảm xúc (Tim / Like). Đừng cắt ảnh và hãy <b>chắc chắn bạn không dùng font chữ kiểu để AI có thể duyệt</b> nhé!
                     </p>
                     <div id="normalFbSampleContainer" class="hidden"></div>
                 </div>
@@ -2083,7 +2083,7 @@
                     <div class="flex items-center gap-2">
                         <label class="bg-purple-500/30 hover:bg-purple-500/50 border border-purple-300/50 text-purple-200 font-bold px-3 py-1.5 rounded-xl text-xs active:scale-95 transition cursor-pointer shrink-0 inline-flex items-center gap-1">
                             📁 Chọn ảnh cmt FB
-                            <input id="proofDcImg" type="file" accept="image/*" class="sr-only" onchange="handleDcFileChange(this)">
+                            <input id="proofDcImg" type="file" accept="image/*" style="position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;" onchange="handleDcFileChange(this)">
                         </label>
                         <span id="proofDcImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
                         <button type="button" id="clearDcBtn" onclick="clearDcProofSelection()" class="hidden text-xs text-red-300 hover:text-red-200 underline">Xóa</button>
@@ -2170,11 +2170,11 @@
                         <button type="button" onclick="openFbSampleGateModal('fast')" class="bg-fuchsia-500/30 hover:bg-fuchsia-500/50 border border-fuchsia-300/50 text-fuchsia-200 font-bold px-3 py-1.5 rounded-xl text-xs active:scale-95 transition cursor-pointer shrink-0 inline-flex items-center gap-1">
                             📁 Chọn ảnh tim FB
                         </button>
-                        <input id="fastProofFbImg" type="file" accept="image/*" class="sr-only" onchange="handleFastFbFileSelected(this)">
+                        <input id="fastProofFbImg" type="file" accept="image/*" style="position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;" onchange="handleFastFbFileSelected(this)">
                         <span id="fastProofFbImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
                     </div>
                     <p class="text-[10px] text-sky-200/60 mt-1.5 italic">
-                        * Phải chụp đầy đủ màn hình Facebook thấy rõ <b>Tag của nhân vật</b> và đã thả cảm xúc (Tim / Like). Đừng cắt ảnh nhé!
+                        * Phải chụp đầy đủ màn hình Facebook thấy rõ <b>Tag của nhân vật</b> và đã thả cảm xúc (Tim / Like). Đừng cắt ảnh và hãy <b>chắc chắn bạn không dùng font chữ kiểu để AI có thể duyệt</b> nhé!
                     </p>
                     <div id="fastFbSampleContainer" class="hidden"></div>
                 </div>
@@ -2226,7 +2226,7 @@
                     <div class="flex items-center gap-2">
                         <label class="bg-purple-500/30 hover:bg-purple-500/50 border border-purple-300/50 text-purple-200 font-bold px-3 py-1.5 rounded-xl text-xs active:scale-95 transition cursor-pointer shrink-0 inline-flex items-center gap-1">
                             📁 Chọn ảnh cmt FB
-                            <input id="fastProofCmtImg" type="file" accept="image/*" class="sr-only" onchange="handleFastCmtFileSelected(this)">
+                            <input id="fastProofCmtImg" type="file" accept="image/*" style="position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;" onchange="handleFastCmtFileSelected(this)">
                         </label>
                         <span id="fastProofCmtImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
                     </div>
@@ -2253,10 +2253,11 @@
                 <button type="button" onclick="closeFbSampleGateModal()" class="text-sky-200 hover:text-white text-lg p-1 font-bold">✕</button>
             </div>
             <div class="bg-amber-500/15 border border-amber-300/40 rounded-2xl p-2.5 text-[11px] text-amber-100 leading-relaxed">
-                <b>⚠️ Lưu ý bắt buộc:</b> Bạn <b>ĐỪNG cắt ảnh</b> nhé! Hãy chụp đầy đủ màn hình bài viết trên Facebook thấy rõ:
+                <b>⚠️ Lưu ý bắt buộc:</b> Bạn <b>ĐỪNG cắt ảnh</b> và hãy <b>chắc chắn bạn không dùng font chữ kiểu để AI có thể duyệt</b> nhé! Hãy chụp đầy đủ màn hình bài viết trên Facebook thấy rõ:
                 <br>• Tên Page / giao diện bài viết Facebook
                 <br>• Dòng <b>Tag</b> của nhân vật
                 <br>• Đã thả cảm xúc (Tim / Like)
+                <br>• Dùng font chữ mặc định rõ ràng (không dùng font chữ kiểu)
             </div>
             <div id="fbSampleGateImages" class="flex flex-wrap gap-2.5 justify-center bg-black/35 p-3 rounded-2xl border border-white/10"></div>
             <div class="flex items-center gap-2 pt-1">
@@ -4244,6 +4245,8 @@
             } catch (err) {
                 console.error("Lỗi tải avatar:", err);
                 alert("Lỗi khi đọc file từ thiết bị của bạn!");
+            } finally {
+                input.value = '';
             }
         }
 
@@ -4443,7 +4446,7 @@
 
         async function saveCurrentUserAvatar(src) {
             if (!currentUser || !src) return;
-            const userKey = currentUser.username.toLowerCase();
+            const userKey = getCurrentUserKey() || currentUser.username.toLowerCase();
             const account = { ...(registeredUsers[userKey] || {}), username: currentUser.username, avatar: src };
             registeredUsers[userKey] = account;
             currentUser.avatar = src;
@@ -4582,8 +4585,9 @@
             el.onended = function() {
                 playNextTrack();
             };
-            if (!el.src || el.src === window.location.href) {
-                el.src = currentMusicSource || DEFAULT_MUSIC_URL;
+            const targetAudioSrc = currentMusicSource || DEFAULT_MUSIC_URL;
+            if (targetAudioSrc && (!el.src || el.src === window.location.href)) {
+                el.src = targetAudioSrc;
             }
             return el;
         }
@@ -5165,24 +5169,27 @@
         // Bấm vào bất kỳ đâu trên web: Tự động chọn bài NGẪU NHIÊN và phát nhạc ngay
         const autoplayUnlockEvents = ['click', 'touchend', 'pointerdown'];
         function tryAutoplayOnce() {
-            if (isUserMusicEnabled && activePlaylist && activePlaylist.length > 0) {
-                // Nếu chưa chọn bài hoặc đang ở đầu, bốc ngay 1 bài ngẫu nhiên trong danh sách
-                if (currentTrackIndex === 0 || !currentMusicSource) {
-                    const randomIdx = Math.floor(Math.random() * activePlaylist.length);
-                    playTrackAtIndex(randomIdx, true);
-                } else {
-                    const na = document.getElementById('nativeBgAudio');
-                    if (currentMusicType === "audio" && na) {
-                        if (!na.src || na.src === window.location.href) {
-                            na.src = currentMusicSource;
-                        }
-                        if (na.paused) na.play().catch(() => {});
-                    } else if (currentMusicType === "youtube" && ytPlayer && ytPlayer.playVideo) {
-                        ytPlayer.playVideo();
-                    }
-                }
-                updateMusicUI();
+            if (!isUserMusicEnabled) {
+                autoplayUnlockEvents.forEach(evt => document.removeEventListener(evt, tryAutoplayOnce));
+                return;
             }
+            if (!activePlaylist || activePlaylist.length === 0) return;
+
+            if (currentTrackIndex === 0 || !currentMusicSource) {
+                const randomIdx = Math.floor(Math.random() * activePlaylist.length);
+                playTrackAtIndex(randomIdx, true);
+            } else {
+                const na = document.getElementById('nativeBgAudio');
+                if (currentMusicType === "audio" && na) {
+                    if (!na.src || na.src === window.location.href) {
+                        na.src = currentMusicSource;
+                    }
+                    if (na.paused) na.play().catch(() => {});
+                } else if (currentMusicType === "youtube" && ytPlayer && ytPlayer.playVideo) {
+                    ytPlayer.playVideo();
+                }
+            }
+            updateMusicUI();
             autoplayUnlockEvents.forEach(evt => document.removeEventListener(evt, tryAutoplayOnce));
         }
         autoplayUnlockEvents.forEach(evt => document.addEventListener(evt, tryAutoplayOnce, { passive: true }));
@@ -5563,21 +5570,23 @@
                 }
                 return;
             }
-            if (file.size === 0) {
-                cachedFbDataUrl = "";
-                if (span) {
-                    span.innerText = "⚠️ Ảnh 0 byte (chưa tải từ cloud)";
-                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
-                }
-                return;
-            }
             if (span) {
-                span.innerText = "⏳ Đang nạp ảnh: " + (file.name || "1 ảnh đã chọn");
+                span.innerText = "⏳ Đang nạp ảnh: " + (file.name || "1 ảnh");
                 span.className = "text-[11px] text-amber-200 font-bold truncate flex-1";
             }
             cachedFbOcrText = "";
             cachedFbOcrData = null;
-            pendingFbFilePromise = processImageForFastOCR(file).then(res => {
+
+            // Chống đơ: Tối đa 5s phải xong, nếu HEIC lỗi thì fallback sang FileReader thường
+            const readTask = Promise.race([
+                processImageForFastOCR(file),
+                new Promise(resolve => setTimeout(() => resolve(""), 5000))
+            ]).then(async res => {
+                if (res) return res;
+                return await compressUploadedImage(file, 900, 0.7).catch(() => "");
+            }).catch(() => "");
+
+            pendingFbFilePromise = readTask.then(res => {
                 if (seq !== normalFbPickSeq) return cachedFbDataUrl;
                 cachedFbDataUrl = res || "";
                 if (cachedFbDataUrl && activeChar?.id) {
@@ -5588,14 +5597,11 @@
                         span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
                         span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
                     } else {
-                        span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh khác nhé";
-                        span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                        span.innerText = "✓ " + (file.name || "Đã nhận tệp ảnh");
+                        span.className = "text-[11px] text-emerald-300 font-bold truncate flex-1";
                     }
                 }
                 return cachedFbDataUrl;
-            }).catch(() => {
-                if (seq === normalFbPickSeq) cachedFbDataUrl = "";
-                return "";
             });
             await pendingFbFilePromise;
         }
@@ -6089,34 +6095,30 @@
                 return 10;
             }
 
-            // TÍNH TOÁN VÀ CẬP NHẬT NGAY TỨC THÌ TRONG 0MS
+            // Lấy số chì thực tế cao nhất hiện tại giữa RAM và Storage để tránh bị trừ lùi vào số cũ
             const cur = Math.max(0, Number(userPencilsData[uKey]?.count) || Number(localStorage.getItem(hardPencilKey)) || 0);
             const nextCount = Math.max(0, cur + delta);
 
             userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: nextCount };
             try { localStorage.setItem(hardPencilKey, String(nextCount)); } catch (_) {}
-            updatePencilUI(); // Giao diện và túi chì cập nhật ngay lập tức
+            updatePencilUI();
 
-            // ĐỒNG BỘ LÊN CLOUD AN TOÀN BẰNG ATOMIC/TRANSACTION (KHÔNG BAO GIỜ GHI ĐÈ MẤT CHÌ CŨ)
             const pencilRef = db.collection("pencils").doc(uKey);
-            if (delta > 0) {
-                pencilRef.set({ count: firebase.firestore.FieldValue.increment(delta) }, { merge: true }).catch(() => {});
-            } else {
-                db.runTransaction(async (tx) => {
+            try {
+                await db.runTransaction(async (tx) => {
                     const snap = await tx.get(pencilRef);
                     const srvCount = snap.exists ? (Number(snap.data()?.count) || 0) : cur;
-                    const safeNext = Math.max(0, srvCount + delta);
+                    const baseTrue = Math.max(cur, srvCount);
+                    const safeNext = Math.max(0, baseTrue + delta);
                     tx.set(pencilRef, { count: safeNext }, { merge: true });
                     return safeNext;
                 }).then((safeNext) => {
                     userPencilsData[uKey] = { ...(userPencilsData[uKey] || {}), count: safeNext };
                     try { localStorage.setItem(hardPencilKey, String(safeNext)); } catch (_) {}
                     updatePencilUI();
-                }).catch(() => {
-                    if (window.hasPencilsServerSynced || cur > 0) {
-                        pencilRef.set({ count: nextCount }, { merge: true }).catch(() => {});
-                    }
                 });
+            } catch (_) {
+                pencilRef.set({ count: nextCount }, { merge: true }).catch(() => {});
             }
 
             return nextCount;
@@ -6414,6 +6416,7 @@
             if (authPreview) {
                 authPreview.src = src;
                 authPreview.classList.remove('hidden');
+                authPreview.style.display = 'block';
             }
             if (authPlaceholder) {
                 authPlaceholder.classList.add('hidden');
@@ -6900,7 +6903,7 @@
                         <button type="button" onclick="jumpToPingComment('${req.charId}', '${req.commentId}')" class="flex-1 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-300/40 text-sky-200 font-bold py-1.5 rounded-xl text-xs active:scale-95 transition">
                             Xem Feedback
                         </button>
-                        <button type="button" onclick="approvePencilRequest('${req.id}', '${req.author}')" class="flex-1 bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 text-white font-black py-1.5 rounded-xl text-xs active:scale-95 transition shadow">
+                        <button type="button" onclick="approvePencilRequest('${req.id}', '${cmtEsc(req.author)}')" class="flex-1 bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 text-white font-black py-1.5 rounded-xl text-xs active:scale-95 transition shadow">
                             Tặng 5 Chì
                         </button>
                         <button type="button" onclick="rejectPencilRequest('${req.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-400/30 font-bold text-xs active:scale-95 transition" title="Bỏ qua">
@@ -7637,34 +7640,23 @@
                     return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + d.toLocaleDateString('vi-VN');
                 };
 
-                const cutoff1Am = getTodaySixHourCutoffMs();
                 const toAdd = [];
                 actsList.forEach(act => {
                     if (!act || !act.id) return;
+                    if (String(act.details || '').includes('(Hồi từ lịch sử)')) return;
                     const cat = getActivityCategory(act);
                     const u = act.username || '';
                     if (isOwnerUsername(u)) return;
                     if (haveActs.has(act.id) || dismissed.has(`act:${act.id}`)) return;
 
                     const ts = Number(act.createdAt) || Date.now();
-                    if (ts < cutoff1Am) return; // Cấm đồng bộ lại tin cũ trước 1h sáng hôm nay
+                    const liveFloor = Number(window.ownerLiveFromV2Ts) || 0;
+                    if (liveFloor > 0 && ts < liveFloor) return;
 
-                    const uLow = u.toLowerCase();
-                    const cNameLow = (act.charName || '').toLowerCase();
-                    const actDetLow = (act.details || '').toLowerCase();
                     const alreadyHasNotif = [...currentLogs, ...toAdd].some(x => {
                         if (x.activityId && x.activityId === act.id) return true;
                         if (x.id === `act-live-${act.id}` || x.id === `act-fail-${act.id}` || x.id === `restored-6h-${act.id}` || x.id === `restored-fail-${act.id}`) return true;
-                        const xTs = Number(x.createdAt) || 0;
-                        if (Math.abs(xTs - ts) >= 15000) return false;
-                        const xTitleLow = (x.title || '').toLowerCase();
-                        const xBodyLow = (x.body || '').toLowerCase();
-                        const xText = `${xTitleLow} ${xBodyLow}`;
-                        if (!uLow || !xText.includes(uLow)) return false;
-                        if (cat === 'fail') return Boolean(x.isFail) && (!cNameLow || xText.includes(cNameLow));
-                        if (cat === 'link') return (xTitleLow.includes('mở khóa') || xTitleLow.includes('mở link') || xTitleLow.includes('duyệt mở')) && (!cNameLow || xText.includes(cNameLow));
-                        if (cat === 'comment') return (xTitleLow.includes('bình luận') || xTitleLow.includes('trả lời') || xTitleLow.includes('ping')) && (!cNameLow || xText.includes(cNameLow)) && (!actDetLow || xBodyLow.includes(actDetLow.slice(0, 25)));
-                        return xTitleLow.includes((act.title || '').toLowerCase()) && (!actDetLow || xBodyLow.includes(actDetLow));
+                        return false;
                     });
                     if (alreadyHasNotif) return;
 
@@ -7830,9 +7822,6 @@
                 }
             }, () => {});
 
-            if (isOwnerUsername(username)) {
-                return;
-            }
             isFirstNotificationSnapshot = true;
             window.knownUserNotificationKeys = new Set();
             window.userDismissedNotifyKeys = window.userDismissedNotifyKeys || {};
@@ -7843,7 +7832,9 @@
                 window.userDismissedNotifyKeys[uKey] = Array.isArray(docData.dismissedKeys) ? docData.dismissedKeys : [];
                 const latest = newLogs[0];
                 const latestKey = latest ? `${latest.title}|${latest.body || ''}|${latest.time}` : "";
-                const lastSeenTs = Number(localStorage.getItem(seenNotifTsKey)) || 0;
+                const rawLastSeen = Number(localStorage.getItem(seenNotifTsKey)) || 0;
+                const lastSeenTs = rawLastSeen > Date.now() + 60000 ? Date.now() : rawLastSeen;
+                if (rawLastSeen > Date.now() + 60000) localStorage.setItem(seenNotifTsKey, String(lastSeenTs));
 
                 if (isFirstNotificationSnapshot) {
                     newLogs.forEach(item => window.knownUserNotificationKeys.add(getNotifUniqueKey(item)));
@@ -7881,7 +7872,9 @@
                     }
                 }
 
-                const maxCreatedAt = newLogs.reduce((mx, item) => Math.max(mx, Number(item.createdAt) || 0), lastSeenTs);
+                const nowNotifClamp = Date.now();
+                const safeLastSeen = lastSeenTs > nowNotifClamp + 60000 ? nowNotifClamp : lastSeenTs;
+                const maxCreatedAt = newLogs.reduce((mx, item) => Math.max(mx, Math.min(getExactItemTimestampMs(item), nowNotifClamp)), safeLastSeen);
                 if (maxCreatedAt > 0) localStorage.setItem(seenNotifTsKey, String(maxCreatedAt));
 
                 isFirstNotificationSnapshot = false;
@@ -7900,25 +7893,36 @@
         }
 
         let ownerUnreadActivitiesCount = 0;
-        let ownerAckActTs = Number(localStorage.getItem('palette_owner_ack_act_ts')) || 0;
-        let ownerAckNotifTs = Number(localStorage.getItem('palette_owner_ack_notif_ts')) || 0;
+        let ownerAckActTs = Math.min(Number(localStorage.getItem('palette_owner_ack_act_ts')) || 0, Date.now());
+        let ownerAckNotifTs = Math.min(Number(localStorage.getItem('palette_owner_ack_notif_ts')) || 0, Date.now());
+        if (Number(localStorage.getItem('palette_owner_ack_act_ts')) > Date.now() + 60000) {
+            localStorage.setItem('palette_owner_ack_act_ts', String(ownerAckActTs));
+        }
+        if (Number(localStorage.getItem('palette_owner_ack_notif_ts')) > Date.now() + 60000) {
+            localStorage.setItem('palette_owner_ack_notif_ts', String(ownerAckNotifTs));
+        }
 
         function markOwnerNotificationsAsRead() {
             if (!checkIsOwnerAccount()) return;
-            const ownerLogs = userNotificationLogs[OWNER_USER.toLowerCase()] || [];
-            const newestLogTs = ownerLogs.reduce((mx, item) => Math.max(mx, Number(item.createdAt) || 0), ownerAckNotifTs);
-            const nextAck = Math.max(Date.now(), newestLogTs);
+            const nextAck = Date.now();
             ownerAckNotifTs = nextAck;
             localStorage.setItem('palette_owner_ack_notif_ts', String(nextAck));
+            db.collection("settings").doc("owner_notify_state").set({
+                lastAckNotifTs: nextAck
+            }, { merge: true }).catch(() => {});
             updateOwnerUnreadActivityBadge();
         }
 
         function updateOwnerUnreadActivityBadge() {
             const isOwner = checkIsOwnerAccount();
+            if (ownerAckNotifTs > Date.now() + 60000) {
+                ownerAckNotifTs = Date.now();
+                localStorage.setItem('palette_owner_ack_notif_ts', String(ownerAckNotifTs));
+            }
             const actBadge = document.getElementById('ownerUnreadActivityBadge');
             const navBadge = document.getElementById('navUnreadNotifyBadge');
             const ownerLogs = userNotificationLogs[OWNER_USER.toLowerCase()] || [];
-            const unreadLogsCount = isOwner ? ownerLogs.filter(item => (Number(item.createdAt) || 0) > ownerAckNotifTs).length : 0;
+            const unreadLogsCount = isOwner ? ownerLogs.filter(item => getExactItemTimestampMs(item) > ownerAckNotifTs).length : 0;
 
             if (actBadge) {
                 if (isOwner && ownerUnreadActivitiesCount > 0) {
@@ -7940,8 +7944,7 @@
 
         function markOwnerActivitiesAsRead() {
             if (!checkIsOwnerAccount()) return;
-            const newestTs = memberActivities.reduce((mx, a) => Math.max(mx, Number(a.createdAt) || 0), ownerAckActTs);
-            const nextAck = Math.max(Date.now(), newestTs);
+            const nextAck = Date.now();
             ownerAckActTs = nextAck;
             ownerUnreadActivitiesCount = 0;
             localStorage.setItem('palette_owner_ack_act_ts', String(nextAck));
@@ -7976,6 +7979,17 @@
             db.collection("settings").doc("owner_notify_state").onSnapshot((doc) => {
                 if (!doc.exists) return;
                 const d = doc.data() || {};
+                const remoteLiveV2 = Number(d.liveFromV2Ts) || 0;
+                if (remoteLiveV2 > (window.ownerLiveFromV2Ts || 0) && window._ownerLiveV2Ready) {
+                    window.ownerLiveFromV2Ts = remoteLiveV2;
+                    try { localStorage.setItem('palette_owner_live_v2_ts', String(remoteLiveV2)); } catch (_) {}
+                    memberActivities = memberActivities.filter(a => getExactItemTimestampMs(a) >= remoteLiveV2);
+                    if (typeof window.startOwnerLiveActivitiesStream === 'function') {
+                        window.startOwnerLiveActivitiesStream(remoteLiveV2);
+                    }
+                    updateActivitiesBadgeUI();
+                    renderUsersModalContent();
+                }
                 if (d.clearedCatCutoffs && typeof d.clearedCatCutoffs === 'object') {
                     Object.keys(d.clearedCatCutoffs).forEach(k => {
                         const v = Number(d.clearedCatCutoffs[k]) || 0;
@@ -7989,9 +8003,14 @@
                 }
                 const remoteAck = Number(d.lastAckActTs) || 0;
                 const remoteSeen = Number(d.lastSeenActTs) || 0;
+                const remoteNotifAck = Number(d.lastAckNotifTs) || 0;
                 if (remoteAck > ownerAckActTs) {
                     ownerAckActTs = remoteAck;
                     localStorage.setItem('palette_owner_ack_act_ts', String(remoteAck));
+                }
+                if (remoteNotifAck > ownerAckNotifTs) {
+                    ownerAckNotifTs = remoteNotifAck;
+                    localStorage.setItem('palette_owner_ack_notif_ts', String(remoteNotifAck));
                 }
                 const localSeen = Number(localStorage.getItem(ownerSeenActTsKey)) || 0;
                 if (remoteSeen > localSeen) {
@@ -8057,33 +8076,26 @@
 
             const handleActivitiesSnapshot = (snapshot) => {
                 const prevIds = knownOwnerActivityIds;
+                const liveFloorTs = Number(window.ownerLiveFromV2Ts) || 0;
                 const fresh = [];
-                const seenKeys = new Set();
                 snapshot.forEach(doc => {
-                    const act = { id: doc.id, ...doc.data() };
-                    fresh.push(act);
-                    seenKeys.add(doc.id);
-                    if (act.sourceReqId) seenKeys.add(`req:${act.sourceReqId}`);
-                    if (act.commentId) seenKeys.add(`cmt:${act.commentId}`);
-                });
-                (memberActivities || []).forEach(oldAct => {
-                    if (!oldAct || !String(oldAct.id || '').startsWith('rec-')) return;
-                    if (seenKeys.has(oldAct.id)) return;
-                    if (oldAct.sourceReqId && seenKeys.has(`req:${oldAct.sourceReqId}`)) return;
-                    if (oldAct.commentId && seenKeys.has(`cmt:${oldAct.commentId}`)) return;
-                    fresh.push(oldAct);
-                    seenKeys.add(oldAct.id);
+                    const data = doc.data() || {};
+                    if (String(data.details || '').includes('(Hồi từ lịch sử)')) return;
+                    const item = { id: doc.id, ...data };
+                    if (liveFloorTs > 0 && getExactItemTimestampMs(item) < liveFloorTs) return;
+                    fresh.push(item);
                 });
                 fresh.sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
-                memberActivities = fresh;
+                memberActivities = fresh.slice(0, 2000);
                 const currIds = new Set(memberActivities.map(a => a.id));
-                const savedSeenTs = Number(localStorage.getItem(ownerSeenActTsKey)) || 0;
-                const savedSeenIds = loadSeenIds();
+                const rawSavedSeenTs = Number(localStorage.getItem(ownerSeenActTsKey)) || 0;
+                const savedSeenTs = rawSavedSeenTs > Date.now() + 60000 ? Date.now() : rawSavedSeenTs;
+                if (rawSavedSeenTs > Date.now() + 60000) {
+                    localStorage.setItem(ownerSeenActTsKey, String(savedSeenTs));
+                }
 
-                if (!ownerAckActTs) {
-                    const startOfToday = new Date();
-                    startOfToday.setHours(0, 0, 0, 0);
-                    ownerAckActTs = savedSeenTs > 0 ? savedSeenTs : startOfToday.getTime();
+                if (!ownerAckActTs || (liveFloorTs > 0 && ownerAckActTs < liveFloorTs)) {
+                    ownerAckActTs = Math.max(savedSeenTs, liveFloorTs);
                     localStorage.setItem('palette_owner_ack_act_ts', String(ownerAckActTs));
                 }
 
@@ -8091,9 +8103,7 @@
                     const missedActs = memberActivities.filter(a => {
                         if (notifiedOwnerActivityIds.has(a.id)) return false;
                         const ts = Number(a.createdAt) || 0;
-                        if (savedSeenTs > 0 && ts > savedSeenTs) return true;
-                        if (savedSeenIds.size > 0 && !savedSeenIds.has(a.id) && ts > (savedSeenTs - 3600000)) return true;
-                        return false;
+                        return ts >= liveFloorTs && savedSeenTs > 0 && ts > savedSeenTs;
                     });
                     missedActs.forEach(a => notifiedOwnerActivityIds.add(a.id));
                     if (missedActs.length === 1) {
@@ -8126,14 +8136,9 @@
                     }
                 }
 
-                if (!snapshot.metadata.fromCache && !window._syncedInitialServerActs && currentUser?.isOwner) {
-                    window._syncedInitialServerActs = true;
-                    syncNewActivitiesToOwnerNotifications(memberActivities);
-                }
-
                 if (!snapshot.metadata.fromCache) {
                     const nowClamp = Date.now();
-                    const newestTs = memberActivities.reduce((mx, a) => Math.max(mx, Math.min(Number(a.createdAt) || 0, nowClamp)), savedSeenTs);
+                    const newestTs = memberActivities.reduce((mx, a) => Math.max(mx, Math.min(getExactItemTimestampMs(a), nowClamp)), Math.min(savedSeenTs, nowClamp));
                     if (newestTs > 0) {
                         localStorage.setItem(ownerSeenActTsKey, String(newestTs));
                         db.collection("settings").doc("owner_notify_state").set({ lastSeenActTs: newestTs }, { merge: true }).catch(() => {});
@@ -8149,7 +8154,11 @@
                 if (isViewingActivitiesModal || isViewingAccountActivities) {
                     markOwnerActivitiesAsRead();
                 } else {
-                    ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                    if (ownerAckActTs > Date.now() + 60000) {
+                        ownerAckActTs = Date.now();
+                        localStorage.setItem('palette_owner_ack_act_ts', String(ownerAckActTs));
+                    }
+                    ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => getExactItemTimestampMs(a) > ownerAckActTs).length;
                     updateOwnerUnreadActivityBadge();
                 }
 
@@ -8170,17 +8179,97 @@
                 window.startCharactersRealtimeForOwner();
             }
 
-            // LẮNG NGHE CHUẨN XÁC HOẠT ĐỘNG HÔM NAY (KHÔNG BỊ KẸT CỨNG CON SỐ 300)
-            const cutoffTodayForAct = getTodaySixHourCutoffMs();
-            db.collection("activities")
-                .where("createdAt", ">=", cutoffTodayForAct)
-                .orderBy("createdAt", "desc")
-                .onSnapshot({ includeMetadataChanges: false }, (snapshot) => {
-                    handleActivitiesSnapshot(snapshot);
-                }, (err) => {
-                    // Fallback an toàn nếu cần index
-                    db.collection("activities").orderBy("createdAt", "desc").limit(100).onSnapshot(handleActivitiesSnapshot, () => {});
-                });
+            window._ownerActivitiesDiag = { state: 'connecting', msg: 'Đang kết nối Firestore...' };
+
+            window.testOwnerLiveActivityPing = async () => {
+                if (!checkIsOwnerAccount()) return;
+                try {
+                    const nowMs = Date.now();
+                    await db.collection("activities").add({
+                        username: currentUser.username,
+                        avatar: getUserAvatarOrDefault(currentUser.username),
+                        title: "🧪 Test thông báo realtime",
+                        details: "Kiểm tra Firebase hoạt động bình thường (bạn có thể bấm ✕ xóa dòng này)",
+                        actType: "general",
+                        createdAt: nowMs,
+                        serverCreatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    playPaletteTingSound();
+                } catch (e) {
+                    const code = e?.code || 'unknown';
+                    window._ownerActivitiesDiag = { state: 'error', msg: `${code}: ${e?.message || 'Không ghi được'}` };
+                    renderUsersModalContent();
+                    alert(`❌ KHÔNG GHI ĐƯỢC LÊN FIREBASE!\nMã lỗi: ${code}\nChi tiết: ${e?.message || e}\n\n👉 Nếu là "resource-exhausted" tức là gói miễn phí Firebase hôm nay đã cạn sạch hạn mức, phải đợi Google reset lại vào ngày mới!`);
+                }
+            };
+
+            window.setOwnerLiveSinceStartOfToday = async () => {
+                if (!checkIsOwnerAccount()) return;
+                const d = new Date();
+                const startToday = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
+                window.ownerLiveFromV2Ts = startToday;
+                try { localStorage.setItem('palette_owner_live_v2_ts', String(startToday)); } catch (_) {}
+                await db.collection("settings").doc("owner_notify_state").set({
+                    liveFromV2Ts: startToday
+                }, { merge: true }).catch(() => {});
+                window.startOwnerLiveActivitiesStream(startToday);
+                renderUsersModalContent();
+            };
+
+            window.startOwnerLiveActivitiesStream = (sinceTs) => {
+                if (window._ownerActivitiesUnsub) {
+                    window._ownerActivitiesUnsub();
+                    window._ownerActivitiesUnsub = null;
+                }
+                knownOwnerActivityIds = null;
+                window._ownerActivitiesDiag = { state: 'connecting', msg: `Đang nghe từ ${new Date(sinceTs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ${new Date(sinceTs).toLocaleDateString('vi-VN')}` };
+                window._ownerActivitiesUnsub = db.collection("activities")
+                    .where("createdAt", ">=", sinceTs)
+                    .orderBy("createdAt", "desc")
+                    .limit(2005)
+                    .onSnapshot((snapshot) => {
+                        window._ownerActivitiesDiag = {
+                            state: snapshot.metadata.fromCache ? 'cache' : 'ok',
+                            msg: snapshot.metadata.fromCache
+                                ? `Đang xem cache (chờ server...)`
+                                : `🟢 Realtime từ ${new Date(sinceTs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · ${new Date(sinceTs).toLocaleDateString('vi-VN')}`
+                        };
+                        handleActivitiesSnapshot(snapshot);
+                    }, (err) => {
+                        console.error("Lỗi đọc activities:", err);
+                        window._ownerActivitiesDiag = { state: 'error', msg: `🔴 Lỗi Firebase: ${err?.code || ''} ${err?.message || ''}` };
+                        renderUsersModalContent();
+                        if (err && err.code === 'resource-exhausted') handleQuotaExceededError();
+                        else showInAppNotifyToast("⚠️ Lỗi tải hoạt động", err?.message || "Kiểm tra kết nối mạng / Firestore.");
+                    });
+            };
+
+            (async () => {
+                let sinceTs = Number(localStorage.getItem('palette_owner_live_v2_ts')) || 0;
+                try {
+                    const stateSnap = await Promise.race([
+                        db.collection("settings").doc("owner_notify_state").get({ source: 'server' }).catch(() => db.collection("settings").doc("owner_notify_state").get()),
+                        new Promise(res => setTimeout(() => res(null), 2000))
+                    ]);
+                    const srvSince = (stateSnap && stateSnap.exists) ? (Number(stateSnap.data()?.liveFromV2Ts) || 0) : 0;
+                    if (srvSince > 0) {
+                        sinceTs = Math.max(sinceTs, srvSince);
+                    } else if (!sinceTs) {
+                        sinceTs = Date.now() - 60000;
+                        db.collection("settings").doc("owner_notify_state").set({
+                            liveFromV2Ts: sinceTs,
+                            lastAckActTs: sinceTs,
+                            lastSeenActTs: sinceTs
+                        }, { merge: true }).catch(() => {});
+                    }
+                } catch (_) {
+                    if (!sinceTs) sinceTs = Date.now() - 60000;
+                }
+                window.ownerLiveFromV2Ts = sinceTs;
+                window._ownerLiveV2Ready = true;
+                try { localStorage.setItem('palette_owner_live_v2_ts', String(sinceTs)); } catch (_) {}
+                window.startOwnerLiveActivitiesStream(sinceTs);
+            })();
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
 
@@ -8571,6 +8660,7 @@
             if (checkIsOwnerAccount()) {
                 markOwnerNotificationsAsRead();
             }
+            renderUserNotifications();
             document.getElementById('userAccountModal').classList.remove('hidden');
         }
 
@@ -8583,11 +8673,19 @@
             const ownerKey = OWNER_USER.toLowerCase();
             const curLogs = userNotificationLogs[ownerKey] || [];
             const nextLogs = curLogs.filter(item => item.id !== logId && (!actId || item.activityId !== actId));
+            
+            const dismissKeys = new Set(window.userDismissedNotifyKeys?.[ownerKey] || []);
+            if (logId) dismissKeys.add(logId);
+            if (actId) dismissKeys.add(`act:${actId}`);
+            const nextDismissed = Array.from(dismissKeys).slice(-400);
+
             userNotificationLogs[ownerKey] = nextLogs;
+            if (!window.userDismissedNotifyKeys) window.userDismissedNotifyKeys = {};
+            window.userDismissedNotifyKeys[ownerKey] = nextDismissed;
             renderUserNotifications();
 
             try {
-                await db.collection("notifications").doc(ownerKey).set({ logs: nextLogs }, { merge: true });
+                await db.collection("notifications").doc(ownerKey).set({ logs: nextLogs, dismissedKeys: nextDismissed }, { merge: true });
                 if (actId) {
                     await db.collection("activities").doc(actId).delete().catch(() => {});
                     memberActivities = memberActivities.filter(a => a.id !== actId);
@@ -8604,14 +8702,33 @@
             const curLogs = userNotificationLogs[ownerKey] || [];
             const isWebBugLog = (item) => Boolean(item.isWebBug || (item.title || '').toLowerCase().includes('báo lỗi web'));
             const isLinkFailLog = (item) => !isWebBugLog(item) && Boolean(item.isFail || (item.title || '').toLowerCase().includes('thất bại'));
-            const nextLogs = curLogs.filter(item => !isWebBugLog(item) && !isLinkFailLog(item));
+            const isFail = (item) => isWebBugLog(item) || isLinkFailLog(item);
 
-            if (!confirm(`Xóa toàn bộ các thông báo lỗi hiện tại?`)) return;
+            const failItems = curLogs.filter(isFail);
+            if (failItems.length === 0) {
+                alert("Không có thông báo lỗi nào để xóa!");
+                return;
+            }
+
+            if (!confirm(`Xóa toàn bộ ${failItems.length} thông báo lỗi hiện tại?`)) return;
+
+            const nextLogs = curLogs.filter(item => !isFail(item));
+            const dismissKeys = new Set(window.userDismissedNotifyKeys?.[ownerKey] || []);
+            failItems.forEach(item => {
+                const k = getNotifUniqueKey(item);
+                if (k) dismissKeys.add(k);
+                if (item.id) dismissKeys.add(item.id);
+                if (item.activityId) dismissKeys.add(`act:${item.activityId}`);
+                if (item.sourceReqId) dismissKeys.add(`req:${item.sourceReqId}`);
+            });
+            const nextDismissed = Array.from(dismissKeys).slice(-400);
 
             userNotificationLogs[ownerKey] = nextLogs;
+            if (!window.userDismissedNotifyKeys) window.userDismissedNotifyKeys = {};
+            window.userDismissedNotifyKeys[ownerKey] = nextDismissed;
             renderUserNotifications();
             try {
-                await db.collection("notifications").doc(ownerKey).set({ logs: nextLogs }, { merge: true });
+                await db.collection("notifications").doc(ownerKey).set({ logs: nextLogs, dismissedKeys: nextDismissed }, { merge: true });
                 playPaletteTingSound();
             } catch (err) {
                 alert("Lỗi khi xóa: " + (err?.message || ""));
@@ -8635,11 +8752,37 @@
             listContainer.innerHTML = '';
 
             const logs = userNotificationLogs[getCurrentUserKey()] || [];
-            countEl.innerText = logs.length;
 
             const isWebBugLog = (item) => Boolean(item.isWebBug || (item.title || '').toLowerCase().includes('báo lỗi web'));
             const isLinkFailLog = (item) => !isWebBugLog(item) && Boolean(item.isFail || (item.title || '').toLowerCase().includes('thất bại'));
             const isFailLog = (item) => isWebBugLog(item) || isLinkFailLog(item);
+
+            // Cập nhật số đếm và hành động nút Xóa tất cả theo tab đang lọc
+            const clearBtn = listContainer.parentElement?.querySelector('button[onclick*="clearUserNotifications"], button[onclick*="clearNotificationsOrActivities"]');
+            if (currentUser.isOwner) {
+                if (ownerNotifyFilter === 'activities') {
+                    countEl.innerText = memberActivities.length;
+                    if (clearBtn) {
+                        clearBtn.setAttribute('onclick', 'clearAllActivitiesLog()');
+                        clearBtn.innerText = 'Xóa tất cả HĐ';
+                    }
+                } else if (ownerNotifyFilter === 'fail') {
+                    const fCount = logs.filter(isFailLog).length;
+                    countEl.innerText = fCount;
+                    if (clearBtn) {
+                        clearBtn.setAttribute('onclick', 'markAllFailNotificationsRead()');
+                        clearBtn.innerText = 'Xóa tất cả lỗi';
+                    }
+                } else {
+                    countEl.innerText = logs.length;
+                    if (clearBtn) {
+                        clearBtn.setAttribute('onclick', 'clearUserNotifications()');
+                        clearBtn.innerText = 'Xóa tất cả';
+                    }
+                }
+            } else {
+                countEl.innerText = logs.length;
+            }
 
             if (filterBar) {
                 if (currentUser.isOwner) {
@@ -9360,7 +9503,7 @@
 
         function hasUserUsedHelpForChar(username, charId) {
             if (!username || !charId) return false;
-            const uKey = username.toLowerCase();
+            const uKey = getUserStorageKey(username) || username.toLowerCase();
             const safeCharKey = getHelpCharKey(charId);
             if (userPencilsData[uKey]?.helpUsedChars?.[safeCharKey] === true) return true;
             try {
@@ -9372,7 +9515,7 @@
 
         async function markUserHelpUsedForChar(username, charId) {
             if (!username || !charId) return;
-            const uKey = username.toLowerCase();
+            const uKey = getUserStorageKey(username) || username.toLowerCase();
             const safeCharKey = getHelpCharKey(charId);
 
             try {
@@ -9493,18 +9636,43 @@
                 }
 
                 let imagesList = [];
-                if (lastFailedProofContext && lastFailedProofContext.charId === targetChar.id && Array.isArray(lastFailedProofContext.images) && lastFailedProofContext.images.length > 0) {
-                    imagesList = [...lastFailedProofContext.images];
-                } else {
-                    const fbThumb = sosRawFb
-                        ? await shrinkDataUrlForFirestore(sosRawFb, 600, 0.52)
-                        : await readFileAsSmallThumb(sosFbFile);
-                    const cmtThumb = sosRawCmt
-                        ? await shrinkDataUrlForFirestore(sosRawCmt, 600, 0.52)
-                        : await readFileAsSmallThumb(sosCmtFile);
-                    if (fbThumb) imagesList.push({ label: "Ảnh tim Facebook", src: fbThumb });
-                    if (cmtThumb) imagesList.push({ label: "Ảnh cmt Facebook", src: cmtThumb });
+                let fbThumb = "";
+                let cmtThumb = "";
+
+                // 1. Lấy từ phiên duyệt thất bại gần nhất
+                if (lastFailedProofContext && lastFailedProofContext.charId === targetChar.id && Array.isArray(lastFailedProofContext.images)) {
+                    const f = lastFailedProofContext.images.find(img => img.label && img.label.includes("tim"));
+                    const c = lastFailedProofContext.images.find(img => img.label && img.label.includes("cmt"));
+                    if (f && f.src) fbThumb = f.src;
+                    if (c && c.src) cmtThumb = c.src;
                 }
+
+                // 2. Nếu thiếu, đọc trực tiếp từ bộ nhớ đệm hoặc file đang chọn trong khung
+                if (!fbThumb) {
+                    fbThumb = sosRawFb
+                        ? await shrinkDataUrlForFirestore(sosRawFb, 650, 0.55)
+                        : await readFileAsSmallThumb(sosFbFile);
+                }
+                if (!cmtThumb) {
+                    cmtThumb = sosRawCmt
+                        ? await shrinkDataUrlForFirestore(sosRawCmt, 650, 0.55)
+                        : await readFileAsSmallThumb(sosCmtFile);
+                }
+
+                // 3. BẮT BUỘC ĐỦ CẢ 2 ẢNH ĐỂ CHỦ WEB DUYỆT TAY
+                if (!fbThumb || !cmtThumb) {
+                    alert("⚠️ Để gửi SOS cho Palette duyệt tay, bạn cần chọn đủ cả 2 ảnh:\n\n1. Ảnh thả tim bài viết Facebook (Bước 1)\n2. Ảnh bình luận Facebook có câu tỏ tình kèm mã (Bước 3)\n\nVui lòng kiểm tra lại 2 ảnh ở Bước 1 và Bước 3 rồi bấm lại nút SOS nhé!");
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerText = "🆘 Bị treo / Duyệt lỗi? Gửi SOS nhờ Palette duyệt tay";
+                    }
+                    return;
+                }
+
+                imagesList = [
+                    { label: "Ảnh tim Facebook", src: fbThumb },
+                    { label: "Ảnh cmt Facebook", src: cmtThumb }
+                ];
 
                 if (sosHashes.length > 0) {
                     await saveUsedProofImageHashes(sosUserKey, targetChar, sosHashes);
@@ -9609,7 +9777,7 @@
             }
 
             try {
-                const uKey = currentUser.username.toLowerCase();
+                const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
                 const safeCharKey = getHelpCharKey(ctx.charId);
 
                 // Kiểm tra thêm trên Firebase phòng trường hợp user đổi trình duyệt / máy khác
@@ -10392,6 +10560,31 @@
                     charName: charName
                 });
 
+                // Tự động dọn thông báo lỗi cũ của user đối với nhân vật này trong hòm thư Chủ Web
+                try {
+                    const ownerKey = OWNER_USER.toLowerCase();
+                    const curOwnerLogs = userNotificationLogs[ownerKey] || [];
+                    const remLogs = curOwnerLogs.filter(x => !(
+                        Boolean(x.isFail) &&
+                        (x.charId === charId || (x.charName && x.charName === charName)) &&
+                        (x.targetUsername || '').toLowerCase() === targetUsername.toLowerCase()
+                    ));
+                    if (remLogs.length !== curOwnerLogs.length) {
+                        userNotificationLogs[ownerKey] = remLogs;
+                        db.collection("notifications").doc(ownerKey).set({ logs: remLogs }, { merge: true }).catch(() => {});
+                    }
+                    const matchedFailAct = memberActivities.find(a =>
+                        getActivityCategory(a) === 'fail' &&
+                        (a.charId === charId || a.charName === charName) &&
+                        (a.username || '').toLowerCase() === targetUsername.toLowerCase()
+                    );
+                    if (matchedFailAct) {
+                        db.collection("activities").doc(matchedFailAct.id).delete().catch(() => {});
+                        memberActivities = memberActivities.filter(a => a.id !== matchedFailAct.id);
+                        updateActivitiesBadgeUI();
+                    }
+                } catch (_) {}
+
                 if (currentUser && currentUser.username.toLowerCase() === uKey) {
                     if (!userUnlockedState[currentUser.username]) userUnlockedState[currentUser.username] = {};
                     userUnlockedState[currentUser.username][charId] = true;
@@ -10461,8 +10654,8 @@
 
         function trimLogsOnlyAtFirestoreByteCap(logs) {
             const arr = sortLogsNewestFirst(Array.isArray(logs) ? logs : []);
-            // GIỮ TOÀN BỘ THÔNG BÁO CHO ĐẾN KHI CHỦ WEB TỰ TAY BẤM XÓA
-            while (arr.length > 300 && getUtf8ByteLength(JSON.stringify(arr)) > 900000) {
+            // Chỉ tự xóa bớt khi vượt quá 2000 thông báo (hoặc sát trần 1MB vật lý của 1 document Firestore)
+            while (arr.length > 2000 || (arr.length > 50 && getUtf8ByteLength(JSON.stringify(arr)) > 880000)) {
                 arr.pop();
             }
             return arr;
@@ -10829,6 +11022,7 @@
         }
 
         (function runOneTime12hRecoveryOnce() {
+            return; // Đã tắt hoàn toàn để không cắt mất lịch sử thông báo cũ
             const flagKey = 'palette_owner_auto_recover_once_v11';
             if (localStorage.getItem(flagKey) === 'done') return;
             let tries = 0;
@@ -11155,7 +11349,8 @@
                     details: detailText,
                     actType: actType,
                     ...(extraData && typeof extraData === 'object' ? extraData : {}),
-                    createdAt: now
+                    createdAt: now,
+                    serverCreatedAt: firebase.firestore.FieldValue.serverTimestamp()
                 });
                 return docRef.id;
             } catch (e) {
@@ -11189,12 +11384,17 @@
                 const found = characters.find(c => c.name.toLowerCase() === name);
                 if (found) return found;
             }
-            const nvMatch = details.match(/Nhân vật:\s*([^\(\n]+)/i);
+            const nvMatch = details.match(/Nhân vật:\s*([^·:\(\n]+)/i);
             if (nvMatch && nvMatch[1]) {
                 const name = nvMatch[1].trim().toLowerCase();
-                const found = characters.find(c => c.name.toLowerCase() === name);
+                const found = characters.find(c => c.name.trim().toLowerCase() === name || c.name.toLowerCase().includes(name));
                 if (found) return found;
             }
+            const stripVn = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+            const cleanDet = stripVn(details);
+            const byStrip = characters.find(c => cleanDet.includes(stripVn(c.name)));
+            if (byStrip) return byStrip;
+
             return null;
         }
 
@@ -11311,18 +11511,26 @@
        function getTrackedActivitiesSinceBaseline() {
             const seenIds = new Set();
             const result = [];
+            const liveFloor = Number(window.ownerLiveFromV2Ts) || 0;
 
-            // GIỮ NGUYÊN VẸN TOÀN BỘ THÔNG BÁO CHO TỚI KHI BẠN BẤM "XÓA LỊCH SỬ HOẠT ĐỘNG"
-            const sorted = [...memberActivities].sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
+            const sorted = [...memberActivities].sort((a, b) => {
+                const tA = Number(a.createdAt) || getExactItemTimestampMs(a);
+                const tB = Number(b.createdAt) || getExactItemTimestampMs(b);
+                return tB - tA;
+            });
 
             sorted.forEach(act => {
-                const uid = act.id || `${act.username}_${act.title}_${getExactItemTimestampMs(act)}`;
+                if (String(act.details || '').includes('(Hồi từ lịch sử)')) return;
+                const ts = Number(act.createdAt) || getExactItemTimestampMs(act);
+                if (liveFloor > 0 && ts < liveFloor) return;
+                if (ts <= getClearedCategoryCutoff(getActivityCategory(act))) return;
+                const uid = act.id || `${act.username}_${act.title}_${ts}`;
                 if (seenIds.has(uid)) return;
                 seenIds.add(uid);
                 result.push(act);
             });
 
-            return result;
+            return result.slice(0, 2000);
         }
 
         function updateActivitiesBadgeUI() {
@@ -11482,13 +11690,13 @@
                     card.className = "bg-white/5 border border-white/10 hover:border-pink-300/40 rounded-2xl p-2.5 transition";
 
                     card.innerHTML = `
-                        <div onclick="toggleMemberCardExpansion('${u.username}')" class="flex items-center justify-between cursor-pointer select-none">
+                        <div onclick="toggleMemberCardExpansion('${cmtEsc(u.username)}')" class="flex items-center justify-between cursor-pointer select-none">
                             <div class="flex items-center gap-2 truncate flex-1 mr-1">
                                 ${rankBadgeHtml}
                                 <img src="${avt}" alt="" referrerpolicy="no-referrer" onerror="this.src='${PALETTE_DEFAULT_AVATARS[0]}'" class="w-8 h-8 rounded-full object-cover border border-pink-300/40 shrink-0">
                                 <div class="truncate flex-1">
                                     <div class="font-extrabold text-white text-xs truncate flex items-center gap-1.5">
-                                        <span>${u.username}</span>
+                                        <span>${cmtEsc(u.username)}</span>
                                         ${isOwnerAcc ? '<span class="text-[9px] bg-amber-400/30 text-amber-300 px-1 rounded font-bold">Chủ Web</span>' : ''}
                                     </div>
                                     <div class="mt-1 flex items-center gap-2 flex-wrap text-[10.5px] font-bold leading-tight">
@@ -11594,19 +11802,29 @@
                     return getActivityCategory(act) === activeActivitySubFilter;
                 });
 
+                const diag = window._ownerActivitiesDiag || { state: 'connecting', msg: 'Đang kết nối...' };
+                const diagCls = diag.state === 'error'
+                    ? 'bg-red-500/20 border-red-400/60 text-red-200'
+                    : (diag.state === 'ok' ? 'bg-emerald-500/15 border-emerald-300/40 text-emerald-200' : 'bg-amber-500/15 border-amber-300/40 text-amber-200');
                 const summary6hBox = document.createElement('div');
                 summary6hBox.className = "bg-gradient-to-br from-pink-500/15 via-purple-500/15 to-sky-500/15 border border-pink-300/45 rounded-2xl p-3 mb-2.5 space-y-2 shrink-0";
                 summary6hBox.innerHTML = `
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <span class="text-xs font-black pastel-fast-wave">📊 Tổng thông báo (Mới nhất ➔ Cũ)</span>
-                        <div class="flex items-center gap-1.5">
-                            <button type="button" onclick="setActivitySubFilter('all')" class="text-[10px] px-2 py-0.5 rounded-lg font-extrabold active:scale-95 transition border ${activeActivitySubFilter === 'all' ? 'bg-pink-500/35 border-pink-300 text-white' : 'bg-white/10 hover:bg-white/20 border-white/20 text-sky-100'}">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button type="button" onclick="setOwnerLiveSinceStartOfToday()" class="text-[10px] px-2 py-1 rounded-lg font-bold bg-sky-500/20 hover:bg-sky-500/35 border border-sky-300/45 text-sky-100 active:scale-95 transition">
+                                📅 Từ 00:00 hôm nay
+                            </button>
+                            <button type="button" onclick="testOwnerLiveActivityPing()" class="text-[10px] px-2 py-1 rounded-lg font-bold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/45 text-amber-200 active:scale-95 transition">
+                                🧪 Test tin mới
+                            </button>
+                            <button type="button" onclick="setActivitySubFilter('all')" class="text-[10px] px-2.5 py-1 rounded-lg font-extrabold active:scale-95 transition border ${activeActivitySubFilter === 'all' ? 'bg-pink-500/35 border-pink-300 text-white shadow' : 'bg-white/10 hover:bg-white/20 border-white/20 text-sky-100'}">
                                 📋 Tất cả (${allTrackedWithBugs.length})
                             </button>
-                            <button type="button" onclick="syncRecentSixHourActivities(false)" class="text-[10px] bg-white/10 hover:bg-white/20 border border-white/20 text-sky-100 font-bold px-2 py-0.5 rounded-lg active:scale-95 transition">
-                                🔄 Quét lại tin sót
-                            </button>
                         </div>
+                    </div>
+                    <div class="text-[10.5px] font-bold px-2.5 py-1.5 rounded-xl border ${diagCls} break-words">
+                        ${cmtEsc(diag.msg)}
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10.5px] font-bold">
                         <div onclick="setActivitySubFilter('link')" class="flex items-center justify-between gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 border ${activeActivitySubFilter === 'link' ? 'border-emerald-200 ring-2 ring-emerald-300/60 bg-emerald-500/30' : 'border-emerald-300/35'} text-emerald-200 px-2 py-1.5 rounded-xl text-left transition cursor-pointer active:scale-95">
@@ -11824,7 +12042,7 @@
             let actBtnsHtml = '';
             if (targetChar) {
                 actBtnsHtml += `
-                    <button type="button" onclick="closeActivityDetailModal(); jumpToActivityTarget('${cmtEsc(act.id)}'); if (!'${cmtEsc(act.commentId || '')}') { closeUsersListModal(); openCharDetailById('${cmtEsc(targetChar.id)}'); }" class="jelly-btn w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 text-white font-black py-2.5 rounded-xl text-xs shadow active:scale-95 transition">
+                    <button type="button" onclick="closeActivityDetailModal(); jumpToActivityTarget('${cmtEsc(act.id)}');" class="jelly-btn w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 text-white font-black py-2.5 rounded-xl text-xs shadow active:scale-95 transition">
                         👉 Nhảy tới ${cmtEsc(targetChar.name)}${cat === 'comment' ? ' (Xem bình luận)' : ''} ➔
                     </button>
                 `;
@@ -11873,13 +12091,13 @@
 
         async function clearAllActivitiesLog() {
             if (!checkIsOwnerAccount()) return;
-            if (!confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử thông báo hoạt động không?\n\n(Chỉ xóa thông báo hiển thị của Chủ Web, hoàn toàn KHÔNG ảnh hưởng dữ liệu bên tài khoản user!)")) return;
+            if (!confirm("Bạn có chắc chắn muốn dọn sạch danh sách hoạt động hiện tại và chỉ nhận tin mới kể từ bây giờ không?\n\n(Hoàn toàn KHÔNG ảnh hưởng dữ liệu bên tài khoản user!)")) return;
             try {
-                const snapshot = await db.collection("activities").get();
-                const docs = snapshot.docs;
-                for (let i = 0; i < docs.length; i += 400) {
+                const newCutoff = Date.now();
+                const idsToDelete = memberActivities.map(a => a.id).filter(id => id && !String(id).startsWith('rec-'));
+                for (let i = 0; i < idsToDelete.length; i += 400) {
                     const batch = db.batch();
-                    docs.slice(i, i + 400).forEach(doc => batch.delete(doc.ref));
+                    idsToDelete.slice(i, i + 400).forEach(id => batch.delete(db.collection("activities").doc(id)));
                     await batch.commit();
                 }
                 if (pendingSosReports.length > 0) {
@@ -11893,14 +12111,25 @@
                     pendingSosReports = [];
                     updateAdminLinkReviewBadge();
                 }
-                markClearedCategoryCutoff('all', Date.now());
+                window.ownerLiveFromV2Ts = newCutoff;
+                try { localStorage.setItem('palette_owner_live_v2_ts', String(newCutoff)); } catch (_) {}
+                await db.collection("settings").doc("owner_notify_state").set({
+                    liveFromV2Ts: newCutoff,
+                    lastAckActTs: newCutoff,
+                    lastSeenActTs: newCutoff
+                }, { merge: true }).catch(() => {});
+
+                markClearedCategoryCutoff('all', newCutoff);
                 memberActivities = [];
                 ownerUnreadActivitiesCount = 0;
                 activeActivitySubFilter = 'all';
+                if (typeof window.startOwnerLiveActivitiesStream === 'function') {
+                    window.startOwnerLiveActivitiesStream(newCutoff);
+                }
                 updateOwnerUnreadActivityBadge();
                 updateActivitiesBadgeUI();
                 renderUsersModalContent();
-                alert("Đã xóa sạch lịch sử thông báo hoạt động (dữ liệu acc user giữ nguyên 100%)!");
+                alert("Đã dọn sạch! Từ giờ bảng chỉ cập nhật các hoạt động mới phát sinh nhé.");
             } catch (err) {
                 console.error("Lỗi xóa hoạt động:", err);
                 alert("Chưa thể xóa hoạt động lúc này.");
@@ -11916,6 +12145,12 @@
                     pendingSosReports = pendingSosReports.filter(r => r.id !== bugId);
                     updateAdminLinkReviewBadge();
                 } else if (!String(actId).startsWith('rec-')) {
+                    const targetAct = memberActivities.find(a => a.id === actId);
+                    if (targetAct?.sourceReqId) {
+                        db.collection("sos_bug_reports").doc(targetAct.sourceReqId).delete().catch(() => {});
+                        pendingSosReports = pendingSosReports.filter(r => r.id !== targetAct.sourceReqId);
+                        updateAdminLinkReviewBadge();
+                    }
                     await db.collection("activities").doc(actId).delete().catch(() => {});
                 }
                 memberActivities = memberActivities.filter(a => a.id !== actId);
@@ -12704,7 +12939,7 @@
                 if (box) {
                     const safeSrc = getSafeMenuIconUrl(rawUrl);
                     const imgIdAttr = item.imgId ? `id="${item.imgId}"` : '';
-                    box.innerHTML = `<img ${imgIdAttr} src="${safeSrc}" referrerpolicy="no-referrer" onerror="handleCatboxImgError(this, '${cmtEsc(rawUrl)}')" class="w-full h-full object-contain">`;
+                    box.innerHTML = `<img ${imgIdAttr} src="${safeSrc}" referrerpolicy="no-referrer" ${getCatboxOnErrorAttr(rawUrl)} class="w-full h-full object-contain">`;
                 }
             });
         }
@@ -14583,6 +14818,15 @@
                 if (!userPencilsData[uKey]) userPencilsData[uKey] = {};
                 if (!userPencilsData[uKey].heartedChars) userPencilsData[uKey].heartedChars = {};
                 delete userPencilsData[uKey].heartedChars[charId];
+                try {
+                    const hKey = `palette_hard_lock_hearts_${uKey}`;
+                    const hMap = window.getCachedHardLockHearts ? window.getCachedHardLockHearts(uKey) : safeParseLocalJson(hKey, {});
+                    if (hMap[charId]) {
+                        delete hMap[charId];
+                        if (window._hardLockHeartsMem) window._hardLockHeartsMem[uKey] = hMap;
+                        localStorage.setItem(hKey, JSON.stringify(hMap));
+                    }
+                } catch (_) {}
                 updateHeartUI();
                 updateRegisteredUsersCountUI();
 
@@ -14616,7 +14860,7 @@
         function recordUserUnlockTimestamp(username, charId) {
             if (!username || !charId || isOwnerUsername(username)) return;
             const nowTs = Date.now();
-            const uKey = username.toLowerCase();
+            const uKey = getUserStorageKey(username) || username.toLowerCase();
             if (!userUnlockTimestamps[username]) userUnlockTimestamps[username] = {};
             userUnlockTimestamps[username][charId] = nowTs;
             try { localStorage.setItem('palette_user_unlock_timestamps', JSON.stringify(userUnlockTimestamps)); } catch (_) {}
@@ -16782,23 +17026,31 @@
         }
 
         function resumePendingAiProofJobIfAny() {
-            if (!currentUser || activeBgProofJobId) return;
-            const uKey = getCurrentUserKey() || currentUser.username.toLowerCase();
+            const uKey = getCurrentUserKey() || (currentUser ? currentUser.username.toLowerCase() : "");
+            if (!uKey) return;
             const raw = localStorage.getItem(`palette_pending_ai_job_${uKey}`);
             if (!raw) return;
             try {
                 const job = JSON.parse(raw);
-                if (!job || !job.charId || (Date.now() - (job.createdAt || 0) > 30 * 60 * 1000)) {
+                // Nếu job đã quá 90 giây mà chưa xong -> giải phóng ngay tránh làm đơ nút nộp ảnh
+                if (!job || !job.charId || (Date.now() - (job.createdAt || 0) > 90 * 1000)) {
                     clearPendingAiJobFromStorage(uKey);
+                    activeBgProofJobId = null;
+                    const b1 = document.getElementById('submitProofBtn');
+                    const b2 = document.getElementById('fastSubmitBtn');
+                    if (b1) b1.disabled = false;
+                    if (b2) b2.disabled = false;
                     return;
                 }
-                if (userUnlockedState[currentUser.username]?.[job.charId] === true) {
+                if (currentUser && userUnlockedState[currentUser.username]?.[job.charId] === true) {
                     clearPendingAiJobFromStorage(uKey);
+                    activeBgProofJobId = null;
                     return;
                 }
                 executeBackgroundProofJob(job, true);
             } catch (_) {
                 clearPendingAiJobFromStorage(uKey);
+                activeBgProofJobId = null;
             }
         }
 
@@ -16999,8 +17251,6 @@
                     if (window._hardLockUnlockedMem) window._hardLockUnlockedMem[accKey] = lPermMap;
                     localStorage.setItem(lPermKey, JSON.stringify(lPermMap));
                     localStorage.setItem('palette_user_unlock_timers', JSON.stringify(userUnlockTimers));
-                    sessionStorage.removeItem(`palette_fb_jumped_${job.mode}_${job.charId}`);
-                    localStorage.removeItem(`palette_fb_jumped_${job.mode}_${job.charId}`);
                     if (job.verifyCode) {
                         const localUsedCodesNow = safeParseLocalJson('palette_used_verify_codes', {});
                         localUsedCodesNow[job.verifyCode] = true;
@@ -17068,11 +17318,14 @@
 
                 activeBgProofJobId = null;
                 setTimeout(() => {
+                    if (activeBgProofJobId) return;
                     if (isFast) {
-                        closeFastProofModal();
-                        const tChar = characters.find(c => c.id === job.charId);
-                        if (tChar && !activeSoloFastCharId) openCharDetail(tChar);
-                    } else {
+                        if (fastTargetChar?.id === job.charId) {
+                            closeFastProofModal();
+                            const tChar = characters.find(c => c.id === job.charId);
+                            if (tChar && !activeSoloFastCharId) openCharDetail(tChar);
+                        }
+                    } else if (activeChar?.id === job.charId) {
                         closeProofModal();
                     }
                 }, 1800);
@@ -17550,12 +17803,31 @@
 
         function isFacebookCommentScreenshot(rawText, ocrLines = null, confessText = '', verifyCode = '') {
             if (!rawText || hasForbiddenProofAppText(rawText)) return false;
-            const uiLines = extractNonConfessUiLines(rawText, ocrLines, confessText, verifyCode);
-            if (uiLines.length === 0) return false;
+            const norm = normalizeFuzzyOcr(rawText);
+            const compact = norm.replace(/\s+/g, '');
 
+            // 1. Kiểm tra khớp cụm từ khung nhập bình luận Facebook chuẩn
+            const uiLines = extractNonConfessUiLines(rawText, ocrLines, confessText, verifyCode);
             const uiText = uiLines.join('\n');
-            // Bắt buộc nhận diện được khung nhập bình luận đặc trưng của Facebook (Việt/Anh)
-            return hasFacebookCommentBoxPhrase(uiLines, uiText);
+            if (hasFacebookCommentBoxPhrase(uiLines, uiText)) return true;
+
+            // 2. Nhận diện mềm khung nhập bình luận khi font/dấu bị OCR đọc lệch (như "Bình luận dưới tên...")
+            const hasCommentBarFuzzy = (compact.includes('binhluan') && (compact.includes('duoiten') || compact.includes('tucach') || compact.includes('duoi') || compact.includes('viet') || compact.includes('nhap') || compact.includes('them')))
+                || (compact.includes('comment') && (compact.includes('as') || compact.includes('write') || compact.includes('public') || compact.includes('leave')));
+            if (hasCommentBarFuzzy) return true;
+
+            // 3. Nhận diện các thành phần đặc trưng của luồng bình luận Facebook (Huy hiệu tác giả, Nút trả lời, Palette Số Hóa, Xem câu trả lời)
+            const hasFbCommentElements = (compact.includes('tacgia') || compact.includes('traloi') || compact.includes('reply') || compact.includes('cautraloi') || compact.includes('xemthem'))
+                && (compact.includes('binhluan') || compact.includes('comment') || compact.includes('palettesohoa') || compact.includes('phut') || compact.includes('gio') || compact.includes('nguoitheodoi'));
+            if (hasFbCommentElements) return true;
+
+            // 4. Nếu đã có mã xác thực [P-xxxxx] và xuất hiện giao diện tương tác Facebook (Palette, Thích, Trả lời, Bình luận, Chia sẻ)
+            if (verifyCode && matchVerificationCode(rawText, verifyCode)) {
+                const hasFbContext = compact.includes('palettesohoa') || compact.includes('facebook') || compact.includes('traloi') || compact.includes('tacgia') || compact.includes('thich') || compact.includes('chiase') || compact.includes('share') || compact.includes('binhluan') || compact.includes('comment');
+                if (hasFbContext) return true;
+            }
+
+            return false;
         }
 
         // ================= ADMIN: FORM & QUẢN TRỊ =================
@@ -18458,7 +18730,14 @@
             target.likes = reactions.heart;
             target.reactions = reactions;
 
-            db.collection("comments").doc(activeChar.id).set({ list: comments });
+            if (!isReply && target._isSingleDoc) {
+                db.collection("comments").doc(target.id).set({ likes: reactions.heart, reactions }, { merge: true });
+            } else if (isReply && comments.find(c => c.id === parentId)?._isSingleDoc) {
+                const parentDoc = comments.find(c => c.id === parentId);
+                db.collection("comments").doc(parentDoc.id).set({ replies: parentDoc.replies }, { merge: true });
+            } else {
+                db.collection("comments").doc(activeChar.id).set({ list: comments.filter(c => !c._isSingleDoc) });
+            }
             playCheerfulClickSound();
             renderComments();
         }
@@ -18662,9 +18941,13 @@
                         `Trả lời ${parent.author}: ${text ? text.slice(0, 100) : "Đã gửi kèm ảnh 📸"}`,
                         3
                     );
-                    await db.collection("comments").doc(activeChar.id).set({
-                        list: charComments[activeChar.id]
-                    });
+                    if (parent._isSingleDoc) {
+                        await db.collection("comments").doc(parent.id).set({ replies: parent.replies }, { merge: true });
+                    } else {
+                        await db.collection("comments").doc(activeChar.id).set({
+                            list: charComments[activeChar.id].filter(c => !c._isSingleDoc)
+                        });
+                    }
                     input.value = '';
                     removeCommentPreview(`replyImgFile-${parentId}`, `replyImgPreview-${parentId}`);
                     visibleRepliesCount[parentId] = Math.max(visibleRepliesCount[parentId] || 0, parent.replies.length);
@@ -19152,6 +19435,12 @@
             }
 
             hasClickedNormalFbJump = false;
+            activeBgProofJobId = null; // Luôn giải phóng khóa ngầm
+            const normalSubBtn = document.getElementById('submitProofBtn');
+            const normalSubTxt = document.getElementById('submitProofBtnText');
+            if (normalSubBtn) normalSubBtn.disabled = false;
+            if (normalSubTxt) normalSubTxt.innerText = "Kiểm Tra AI & Mở Khóa Link";
+
             restoreProofDraftForChar('normal', target.id);
             updateDirectSosButtonUI('normal', target.id);
             document.getElementById('proofPopup')?.classList.remove('hidden');
@@ -19369,9 +19658,7 @@
         }
 
         function confirmFbSampleGate() {
-            setTimeout(() => {
-                closeFbSampleGateModal();
-            }, 80);
+            closeFbSampleGateModal();
         }
 
         function renderProofSampleBoxes() {
@@ -19480,36 +19767,41 @@
         let pendingFastCmtPromise = null;
 
         async function handleFastFbFileSelected(input) {
-            handleFileSelected(input, 'fastProofFbImgName');
             const file = input?.files?.[0];
             const span = document.getElementById('fastProofFbImgName');
             if (!file) {
                 cachedFastFbDataUrl = "";
                 pendingFastFbPromise = null;
-                return;
-            }
-            if (file.size === 0) {
-                cachedFastFbDataUrl = "";
                 if (span) {
-                    span.innerText = "⚠️ Ảnh 0 byte (chưa tải từ cloud)";
-                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                    span.innerText = "Chưa chọn ảnh";
+                    span.className = "text-[11px] text-sky-200/70 truncate flex-1";
                 }
                 return;
             }
-            pendingFastFbPromise = processImageForFastOCR(file).then(res => {
+            if (span) {
+                span.innerText = "⏳ Đang nạp ảnh: " + (file.name || "1 ảnh");
+                span.className = "text-[11px] text-amber-200 font-bold truncate flex-1";
+            }
+
+            const readTask = Promise.race([
+                processImageForFastOCR(file),
+                new Promise(resolve => setTimeout(() => resolve(""), 5000))
+            ]).then(async res => {
+                if (res) return res;
+                return await compressUploadedImage(file, 900, 0.7).catch(() => "");
+            }).catch(() => "");
+
+            pendingFastFbPromise = readTask.then(res => {
                 cachedFastFbDataUrl = res || "";
                 const fCharId = (fastTargetChar || activeChar)?.id;
                 if (cachedFastFbDataUrl && fCharId) {
                     saveProofStep1TempImage('fast', fCharId, cachedFastFbDataUrl);
                 }
-                if (!cachedFastFbDataUrl && span) {
-                    span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh khác nhé";
-                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                if (span) {
+                    span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
+                    span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
                 }
                 return cachedFastFbDataUrl;
-            }).catch(() => {
-                cachedFastFbDataUrl = "";
-                return "";
             });
             await pendingFastFbPromise;
         }
@@ -19681,6 +19973,12 @@
             }
 
             hasClickedFastFbJump = false;
+            activeBgProofJobId = null; // Luôn giải phóng khóa ngầm
+            const fastSubBtn = document.getElementById('fastSubmitBtn');
+            const fastSubTxt = document.getElementById('fastSubmitBtnText');
+            if (fastSubBtn) fastSubBtn.disabled = false;
+            if (fastSubTxt) fastSubTxt.innerText = "Kiểm Tra AI & Mở Khóa Link";
+
             setLastOpenProofSession('fast', target.id);
             restoreProofDraftForChar('fast', target.id);
             renderProofSampleBoxes();
@@ -20233,7 +20531,7 @@
 
         // Khối hiển thị ngay dưới nút thủ tục lấy link ở thẻ Sắc Màu Nhanh Nhẹn
         function getCmtRewardSectionHtml(c) {
-            const uKey = currentUser ? currentUser.username.toLowerCase() : "";
+            const uKey = currentUser ? (getCurrentUserKey() || currentUser.username.toLowerCase()) : "";
             const rewardedAmt = (!currentUser?.isOwner && uKey) ? getRewardedPencilInfoForChar(uKey, c.id) : 0;
 
             if (rewardedAmt > 0) {
@@ -20406,7 +20704,7 @@
             renderCmtRewardPreview();
             const note = document.getElementById('cmtRewardNote');
             if (note) note.value = '';
-            const uKeyModal = currentUser.username.toLowerCase();
+            const uKeyModal = getCurrentUserKey() || currentUser.username.toLowerCase();
             const rewardedAmtModal = (!currentUser.isOwner) ? getRewardedPencilInfoForChar(uKeyModal, target.id) : 0;
 
             if (rewardedAmtModal > 0) {
@@ -21404,273 +21702,178 @@
             return winMoves;
         }
 
-        // Cho bàn 5 ô thắng: Phát hiện nước 4 thoáng 2 đầu (.OOOO.) HOẶC 3 thoáng 2 đầu (.OOO..)
-        function hasOpenThreePattern(board, sym) {
+        // BỘ NHẬN DIỆN MẪU THẾ CỜ GOMOKU / CARO CAO CẤP (CHỐNG MỌI CÔNG THỨC LÁCH)
+        function analyzeDirectionalPattern(board, r, c, dr, dc, sym) {
+            const opp = (sym === 'O') ? 'X' : 'O';
+            let forwardCount = 0;
+            let backwardCount = 0;
+            let forwardSpace = false;
+            let backwardSpace = false;
+            let forwardAfterSpace = 0;
+            let backwardAfterSpace = 0;
+
+            // Quét tiến
+            let step = 1;
+            while (true) {
+                const nr = r + step * dr;
+                const nc = c + step * dc;
+                if (nr < 0 || nr >= XO_SIZE || nc < 0 || nc >= XO_SIZE) break;
+                const v = board[nr * XO_SIZE + nc];
+                if (v === sym) {
+                    if (!forwardSpace) forwardCount++;
+                    else forwardAfterSpace++;
+                } else if (v === '') {
+                    if (!forwardSpace && step <= 4) {
+                        forwardSpace = true;
+                    } else break;
+                } else break;
+                step++;
+                if (step > 5) break;
+            }
+
+            // Quét lùi
+            step = 1;
+            while (true) {
+                const nr = r - step * dr;
+                const nc = c - step * dc;
+                if (nr < 0 || nr >= XO_SIZE || nc < 0 || nc >= XO_SIZE) break;
+                const v = board[nr * XO_SIZE + nc];
+                if (v === sym) {
+                    if (!backwardSpace) backwardCount++;
+                    else backwardAfterSpace++;
+                } else if (v === '') {
+                    if (!backwardSpace && step <= 4) {
+                        backwardSpace = true;
+                    } else break;
+                } else break;
+                step++;
+                if (step > 5) break;
+            }
+
+            const continuous = 1 + forwardCount + backwardCount;
+            // Dạng liền 5
+            if (continuous >= 5) return 'WIN5';
+
+            // Dạng thẳng 4 mở 2 đầu (.XXXX.)
+            if (continuous === 4 && forwardSpace && backwardSpace) return 'OPEN4';
+
+            // Dạng 4 bị chặn 1 đầu hoặc 4 có lỗ hổng (XXXX. hoặc XX.XX)
+            if (continuous === 4 && (forwardSpace || backwardSpace)) return 'BLOCKED4';
+            if (continuous + forwardAfterSpace >= 4 && forwardSpace) return 'BLOCKED4';
+            if (continuous + backwardAfterSpace >= 4 && backwardSpace) return 'BLOCKED4';
+
+            // Dạng 3 mở 2 đầu (.XXX.) hoặc 3 có lỗ trống mở 2 đầu (.XX.X.)
+            if (continuous === 3 && forwardSpace && backwardSpace) return 'OPEN3';
+            if (continuous + forwardAfterSpace === 3 && forwardSpace && backwardSpace) return 'OPEN3';
+            if (continuous + backwardAfterSpace === 3 && forwardSpace && backwardSpace) return 'OPEN3';
+
+            // Dạng 3 bị chặn 1 đầu
+            if (continuous === 3 && (forwardSpace || backwardSpace)) return 'BLOCKED3';
+
+            // Dạng 2 mở 2 đầu
+            if (continuous === 2 && forwardSpace && backwardSpace) return 'OPEN2';
+
+            return 'OTHER';
+        }
+
+        // Chấm điểm chiến thuật toàn diện cho từng ô (Tấn công O & Phòng thủ chặn X)
+        function scoreCellGomokuExpert(board, idx) {
+            const r = Math.floor(idx / XO_SIZE);
+            const c = idx % XO_SIZE;
             const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
-            for (let r = 0; r < XO_SIZE; r++) {
-                for (let c = 0; c < XO_SIZE; c++) {
-                    for (const [dr, dc] of dirs) {
-                        // 1. Dạng 4 quân liền thoáng 2 đầu: .OOOO. (Chắc chắn thắng!)
-                        const rEnd6 = r + 5 * dr;
-                        const cEnd6 = c + 5 * dc;
-                        if (rEnd6 >= 0 && rEnd6 < XO_SIZE && cEnd6 >= 0 && cEnd6 < XO_SIZE) {
-                            const i0 = r * XO_SIZE + c;
-                            const i5 = rEnd6 * XO_SIZE + cEnd6;
-                            if (board[i0] === '' && board[i5] === '') {
-                                let sCnt = 0, emp = 0;
-                                for (let k = 1; k <= 4; k++) {
-                                    const v = board[(r + k * dr) * XO_SIZE + (c + k * dc)];
-                                    if (v === sym) sCnt++;
-                                    else if (v === '') emp++;
-                                }
-                                if (sCnt === 4 && emp === 0) return true;
-                                // Hoặc 3 quân thoáng cực nguy hiểm trong khung 6 ô có 2 đầu trống: .OOO.. / ..OOO. / .O.OO. / .OO.O.
-                                if (sCnt === 3 && emp === 1) return true;
-                            }
-                        }
-
-                        // 2. Dạng 3 quân liền thoáng 2 đầu (5 ô: .OOO.)
-                        const rEnd5 = r + 4 * dr;
-                        const cEnd5 = c + 4 * dc;
-                        if (rEnd5 >= 0 && rEnd5 < XO_SIZE && cEnd5 >= 0 && cEnd5 < XO_SIZE) {
-                            const j0 = r * XO_SIZE + c;
-                            const j4 = rEnd5 * XO_SIZE + cEnd5;
-                            if (board[j0] === '' && board[j4] === '') {
-                                const j1 = (r + dr) * XO_SIZE + (c + dc);
-                                const j2 = (r + 2 * dr) * XO_SIZE + (c + 2 * dc);
-                                const j3 = (r + 3 * dr) * XO_SIZE + (c + 3 * dc);
-                                if (board[j1] === sym && board[j2] === sym && board[j3] === sym) {
-                                    // Đảm bảo vẫn còn ô nối dài thành 5
-                                    const rBefore = r - dr, cBefore = c - dc;
-                                    const rAfter = rEnd5 + dr, cAfter = cEnd5 + dc;
-                                    const okBefore = (rBefore >= 0 && rBefore < XO_SIZE && cBefore >= 0 && cBefore < XO_SIZE && board[rBefore * XO_SIZE + cBefore] !== (sym === 'O' ? 'X' : 'O'));
-                                    const okAfter = (rAfter >= 0 && rAfter < XO_SIZE && cAfter >= 0 && cAfter < XO_SIZE && board[rAfter * XO_SIZE + cAfter] !== (sym === 'O' ? 'X' : 'O'));
-                                    if (okBefore || okAfter) return true;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            return false;
-        }
-
-        let xoTransTable = new Map();
-
-        function evaluateXoBoard(board) {
-            let score = 0;
-            let oThrees = 0, xThrees = 0;
-            for (const combo of XO_WIN_COMBOS) {
-                let oCnt = 0, xCnt = 0;
-                for (let k = 0; k < XO_WIN_LEN; k++) {
-                    const v = board[combo[k]];
-                    if (v === 'O') oCnt++;
-                    else if (v === 'X') xCnt++;
-                }
-                if (oCnt > 0 && xCnt > 0) continue;
-                if (oCnt === 5) return 10000000;
-                if (xCnt === 5) return -10000000;
-
-                if (oCnt === 4) score += 22000;
-                else if (oCnt === 3) { score += 2600; oThrees++; }
-                else if (oCnt === 2) score += 240;
-                else if (oCnt === 1) score += 20;
-
-                if (xCnt === 4) score -= 45000;
-                else if (xCnt === 3) { score -= 5400; xThrees++; }
-                else if (xCnt === 2) score -= 420;
-                else if (xCnt === 1) score -= 28;
-            }
-
-            if (oThrees >= 3) score += 3200;
-            if (xThrees >= 3) score -= 6000;
-
-            const oWinThreats = countWinningMovesFor(board, 'O');
-            const xWinThreats = countWinningMovesFor(board, 'X');
-            if (oWinThreats >= 2) score += 550000;
-            if (xWinThreats >= 2) score -= 850000;
-
-            if (hasOpenThreePattern(board, 'O')) score += 140000;
-            if (hasOpenThreePattern(board, 'X')) score -= 280000;
-
             const half = Math.floor(XO_SIZE / 2);
-            for (let r = 0; r < XO_SIZE; r++) {
-                for (let c = 0; c < XO_SIZE; c++) {
-                    const v = board[r * XO_SIZE + c];
-                    if (!v) continue;
-                    const centerVal = (XO_SIZE - 1) - (Math.abs(r - half) + Math.abs(c - half));
-                    score += (v === 'O' ? centerVal * 4 : -centerVal * 4);
-                }
+
+            let attackScore = 0;
+            let defenseScore = 0;
+            let oOpen3Count = 0;
+            let oBlocked4Count = 0;
+            let xOpen3Count = 0;
+            let xBlocked4Count = 0;
+
+            for (const [dr, dc] of dirs) {
+                // Giả định O đánh vào
+                const oPat = analyzeDirectionalPattern(board, r, c, dr, dc, 'O');
+                if (oPat === 'WIN5') return 20000000;
+                if (oPat === 'OPEN4') attackScore += 2500000;
+                else if (oPat === 'BLOCKED4') { attackScore += 180000; oBlocked4Count++; }
+                else if (oPat === 'OPEN3') { attackScore += 150000; oOpen3Count++; }
+                else if (oPat === 'BLOCKED3') attackScore += 3500;
+                else if (oPat === 'OPEN2') attackScore += 1800;
+
+                // Giả định X đánh vào (để phòng thủ)
+                const xPat = analyzeDirectionalPattern(board, r, c, dr, dc, 'X');
+                if (xPat === 'WIN5') defenseScore += 12000000;
+                else if (xPat === 'OPEN4') defenseScore += 3500000;
+                else if (xPat === 'BLOCKED4') { defenseScore += 220000; xBlocked4Count++; }
+                else if (xPat === 'OPEN3') { defenseScore += 180000; xOpen3Count++; }
+                else if (xPat === 'BLOCKED3') defenseScore += 4500;
+                else if (xPat === 'OPEN2') defenseScore += 2200;
             }
-            return score;
+
+            // Nhận diện đòn đôi sát thủ của Bot (Double Threat / Fork)
+            if (oBlocked4Count >= 2 || (oBlocked4Count >= 1 && oOpen3Count >= 1)) attackScore += 1200000;
+            if (oOpen3Count >= 2) attackScore += 900000; // Thế 3-3 thắng chắc
+
+            // Nhận diện và chặn đòn đôi sát thủ của Người chơi (Chống L-shape, Fork 3-3, 4-3)
+            if (xBlocked4Count >= 2 || (xBlocked4Count >= 1 && xOpen3Count >= 1)) defenseScore += 1600000;
+            if (xOpen3Count >= 2) defenseScore += 1400000;
+
+            // Ưu tiên ô gần trung tâm bàn cờ
+            const centerDist = Math.abs(r - half) + Math.abs(c - half);
+            const centerBonus = (XO_SIZE * 2 - centerDist) * 8;
+
+            return attackScore * 1.15 + defenseScore + centerBonus;
         }
 
-        function getSmartXoCandidates(board, limit = 8, includeHeavyPatterns = false) {
-            const nearSet = new Set();
-            let pieceCount = 0;
+        // Chọn nước đi đỉnh cao nhất cho Bot Caro
+        function pickBotXoMove(board) {
+            // Lọc ra các ô trống nằm trong bán kính 2 ô quanh các quân cờ đã đánh
+            const candidateSet = new Set();
+            let totalPieces = 0;
+
             for (let idx = 0; idx < XO_TOTAL_CELLS; idx++) {
                 if (!board[idx]) continue;
-                pieceCount++;
+                totalPieces++;
                 const r = Math.floor(idx / XO_SIZE);
                 const c = idx % XO_SIZE;
-                for (let dr = -1; dr <= 1; dr++) {
-                    for (let dc = -1; dc <= 1; dc++) {
-                        if (dr === 0 && dc === 0) continue;
-                        const nr = r + dr, nc = c + dc;
+                for (let dr = -2; dr <= 2; dr++) {
+                    for (let dc = -2; dc <= 2; dc++) {
+                        const nr = r + dr;
+                        const nc = c + dc;
                         if (nr >= 0 && nr < XO_SIZE && nc >= 0 && nc < XO_SIZE) {
                             const nIdx = nr * XO_SIZE + nc;
-                            if (!board[nIdx]) nearSet.add(nIdx);
+                            if (!board[nIdx]) candidateSet.add(nIdx);
                         }
                     }
                 }
             }
+
             const half = Math.floor(XO_SIZE / 2);
-            if (pieceCount === 0) return [half * XO_SIZE + half];
+            if (totalPieces === 0) return (half * XO_SIZE + half);
 
-            const scored = [];
-            for (const idx of nearSet) {
-                const r = Math.floor(idx / XO_SIZE);
-                const c = idx % XO_SIZE;
-                let quick = (XO_SIZE - 1) - (Math.abs(r - half) + Math.abs(c - half));
-
-                if (checkXoMoveWinsFast(board, idx, 'O')) quick += 4000000;
-                if (checkXoMoveWinsFast(board, idx, 'X')) quick += 3200000;
-
-                if (includeHeavyPatterns) {
-                    board[idx] = 'O';
-                    if (hasOpenThreePattern(board, 'O')) quick += 240000;
-                    else if (countWinningMovesFor(board, 'O') >= 2) quick += 180000;
-                    board[idx] = 'X';
-                    if (hasOpenThreePattern(board, 'X')) quick += 290000;
-                    else if (countWinningMovesFor(board, 'X') >= 2) quick += 220000;
-                    board[idx] = '';
-                }
-
-                // Chấm điểm nhanh dựa trên các đường đi qua ô này (chuẩn 5 ô)
-                const lines = XO_CELL_COMBOS[idx];
-                let oFork = 0, xFork = 0;
-                for (let i = 0; i < lines.length; i++) {
-                    const combo = lines[i];
-                    let oC = 0, xC = 0;
-                    for (let k = 0; k < XO_WIN_LEN; k++) {
-                        const v = board[combo[k]];
-                        if (v === 'O') oC++;
-                        else if (v === 'X') xC++;
-                    }
-                    if (xC === 0 && oC > 0) {
-                        quick += oC === 3 ? 2800 : (oC === 2 ? 420 : (oC === 1 ? 45 : 0));
-                        if (oC >= 2) oFork++;
-                    } else if (oC === 0 && xC > 0) {
-                        quick += xC === 3 ? 3500 : (xC === 2 ? 520 : (xC === 1 ? 55 : 0));
-                        if (xC >= 2) xFork++;
-                    }
-                }
-                if (oFork >= 2) quick += 9000;
-                if (xFork >= 2) quick += 13000;
-
-                scored.push({ idx, quick });
-            }
-            scored.sort((a, b) => b.quick - a.quick);
-            return scored.slice(0, limit).map(item => item.idx);
-        }
-
-        function alphabetaXo(board, depth, alpha, beta, isMaximizing, deadlineMs = 0) {
-            if (deadlineMs && Date.now() > deadlineMs) return { score: evaluateXoBoard(board), timedOut: true };
-            const win = checkXoWinner(board);
-            if (win) {
-                if (win.winner === 'O') return { score: 10000000 + depth * 1000, timedOut: false };
-                if (win.winner === 'X') return { score: -10000000 - depth * 1000, timedOut: false };
-                return { score: 0, timedOut: false };
-            }
-            if (depth <= 0) return { score: evaluateXoBoard(board), timedOut: false };
-
-            const ttKey = board.join('') + '|' + depth + '|' + (isMaximizing ? '1' : '0');
-            const cached = xoTransTable.get(ttKey);
-            if (cached !== undefined) return { score: cached, timedOut: false };
-
-            const branchLimit = depth >= 3 ? 8 : 6;
-            const candidates = getSmartXoCandidates(board, branchLimit, false);
-            if (candidates.length === 0) return { score: 0, timedOut: false };
-
-            let timedOut = false;
-            let best = isMaximizing ? -Infinity : Infinity;
-
-            for (let i = 0; i < candidates.length; i++) {
-                const idx = candidates[i];
-                board[idx] = isMaximizing ? 'O' : 'X';
-                const res = alphabetaXo(board, depth - 1, alpha, beta, !isMaximizing, deadlineMs);
-                board[idx] = '';
-
-                if (res.timedOut) {
-                    timedOut = true;
-                    break;
-                }
-                if (isMaximizing) {
-                    if (res.score > best) best = res.score;
-                    if (best > alpha) alpha = best;
-                } else {
-                    if (res.score < best) best = res.score;
-                    if (best < beta) beta = res.score;
-                }
-                if (beta <= alpha) break;
-            }
-
-            if (!timedOut && xoTransTable.size < 8000) {
-                xoTransTable.set(ttKey, best);
-            }
-            return { score: best, timedOut };
-        }
-
-        function pickBotXoMove(board) {
-            const candidates = getSmartXoCandidates(board, 12, true);
-            if (candidates.length === 0) return -1;
-
-            // 1. Thắng ngay lập tức nếu O đủ 4 ô (100%)
-            for (const idx of candidates) {
+            // 1. Thắng ngay lập tức nếu O có nước tạo 5 (100%)
+            for (const idx of candidateSet) {
                 if (checkXoMoveWinsFast(board, idx, 'O')) return idx;
             }
 
-            // 2. Chặn bắt buộc nếu X sắp thắng ngay ở lượt sau (100%)
-            for (const idx of candidates) {
+            // 2. Bắt buộc chặn nếu X có nước tạo 5 ngay lượt kế (100%)
+            for (const idx of candidateSet) {
                 if (checkXoMoveWinsFast(board, idx, 'X')) return idx;
             }
 
-            // 3. Tạo thế thắng chắc chắn không thể đỡ (hàng 3 thoáng 2 đầu hoặc bẫy đôi)
-            const xImmediate = countWinningMovesFor(board, 'X');
-            if (xImmediate === 0) {
-                for (const idx of candidates) {
-                    board[idx] = 'O';
-                    const unstoppable = hasOpenThreePattern(board, 'O') || countWinningMovesFor(board, 'O') >= 2;
-                    board[idx] = '';
-                    if (unstoppable) return idx;
+            // 3. Quét sâu mọi ô trống theo trọng số Gomoku Master
+            let bestIdx = -1;
+            let maxScore = -Infinity;
+
+            for (const idx of candidateSet) {
+                const score = scoreCellGomokuExpert(board, idx);
+                if (score > maxScore) {
+                    maxScore = score;
+                    bestIdx = idx;
                 }
             }
 
-            // 4. Chặn ngay mọi nước X có thể tạo hàng 3 thoáng 2 đầu hoặc bẫy đôi ở lượt kế tiếp
-            for (const idx of candidates) {
-                board[idx] = 'X';
-                const xDanger = hasOpenThreePattern(board, 'X') || countWinningMovesFor(board, 'X') >= 2;
-                board[idx] = '';
-                if (xDanger) return idx;
-            }
-
-            // 5. Tìm nước đi thông minh trong Top Candidates có điểm cao nhất (giới hạn thời gian 60ms để không đứng máy)
-            xoTransTable.clear();
-            let bestMove = candidates[0];
-            const searchPool = candidates.slice(0, 6);
-            const deadlineMs = Date.now() + 60;
-
-            for (const idx of searchPool) {
-                if (Date.now() > deadlineMs) break;
-                board[idx] = 'O';
-                const res = alphabetaXo(board, 2, -Infinity, Infinity, false, deadlineMs);
-                board[idx] = '';
-                if (res.score > -1000) {
-                    bestMove = idx;
-                    break;
-                }
-            }
-            return bestMove;
+            return bestIdx !== -1 ? bestIdx : (half * XO_SIZE + half);
         }
 
         function handleXoCellClick(idx) {
@@ -23079,6 +23282,8 @@
 
             if (currentGameRoomId) {
                 if (xdBotRevealTimer) { clearTimeout(xdBotRevealTimer); xdBotRevealTimer = null; }
+                xdIsResolving = false;
+                xdIsAnimatingCard = false;
                 setXdBotThought("");
                 updateXiDachUI(false);
             } else if (xdGameActive && (xdPlayerHand.length > 0 || xdBotHand.length > 0)) {
@@ -23316,7 +23521,7 @@
                             xdIsResolving = true;
                             updateXiDachUI(false);
                             setXiDachBanner("Xuất hiện Xì Bàng / Xì Dách! Chuẩn bị so bài...", "text-amber-200", "bg-amber-500/15 border-amber-300/45", XD_SVG.sparkle);
-                            setTimeout(revealAndSettleXiDach, 700);
+                            xdBotRevealTimer = setTimeout(revealAndSettleXiDach, 700);
                             return;
                         }
 
@@ -23332,7 +23537,7 @@
                 setXiDachBanner(`Quắc (${pEval.score} điểm)! Tới lượt Bot cute kawaii quyết định...`, "text-rose-200", "bg-rose-500/15 border-rose-300/45", XD_SVG.bust);
                 xdPlayerHasStood = true;
                 xdIsResolving = true;
-                setTimeout(handleNextBotTurnStep, 700);
+                xdBotRevealTimer = setTimeout(handleNextBotTurnStep, 700);
                 return;
             }
 
@@ -23341,14 +23546,14 @@
                 setXiDachBanner(`Ngũ Linh (${pEval.score} điểm)! Bạn dừng tại đây, tới lượt Bot cute kawaii...`, "text-emerald-200", "bg-emerald-500/15 border-emerald-300/45", XD_SVG.sparkle);
                 xdPlayerHasStood = true;
                 xdIsResolving = true;
-                setTimeout(handleNextBotTurnStep, 700);
+                xdBotRevealTimer = setTimeout(handleNextBotTurnStep, 700);
                 return;
             }
 
             // Bạn vừa bốc 1 lá xong ➔ Tạo nhịp dừng êm rồi mới chuyển sang Bot suy nghĩ
             setXiDachBanner(`Bạn có ${pEval.label}. Chuyển lượt sang Bot cute kawaii...`, "text-sky-200", "bg-black/35 border-sky-300/30", XD_SVG.clock);
             xdIsResolving = true;
-            setTimeout(handleNextBotTurnStep, 650);
+            xdBotRevealTimer = setTimeout(handleNextBotTurnStep, 650);
         }
 
         async function xiDachStand() {
@@ -23604,13 +23809,13 @@
 
                         // Kiểm tra kết thúc ván
                         if (xdPlayerHasStood && xdBotHasStood) {
-                            setTimeout(revealAndSettleXiDach, 600);
+                            xdBotRevealTimer = setTimeout(revealAndSettleXiDach, 600);
                             return;
                         }
 
                         if (xdPlayerHasStood) {
                             // Bạn đã dằn, Bot nghỉ 700ms rồi tiếp tục lượt tiếp theo của Bot
-                            setTimeout(handleNextBotTurnStep, 700);
+                            xdBotRevealTimer = setTimeout(handleNextBotTurnStep, 700);
                         } else {
                             // Chuyển lượt lại cho bạn bốc lá tiếp theo một cách từ tốn
                             const pEv = evaluateXiDachHand(xdPlayerHand);
@@ -23627,7 +23832,7 @@
                     xdBotRevealTimer = setTimeout(() => {
                         xdIsResolving = false;
                         if (xdPlayerHasStood) {
-                            setTimeout(revealAndSettleXiDach, 600);
+                            xdBotRevealTimer = setTimeout(revealAndSettleXiDach, 600);
                         } else {
                             const pEv = evaluateXiDachHand(xdPlayerHand);
                             setXiDachBanner(`Bot cute kawaii chọn Dằn. Tới lượt bạn (${pEv.label}): bốc tiếp hay Dằn luôn?`, "text-pink-100", "bg-black/35 border-pink-200/25", XD_SVG.sparkle);
@@ -25573,13 +25778,12 @@
                     deltaClass = "text-xs font-bold text-sky-200/80";
                     logMemberActivity("Thẻ Màu May Mắn", `Lật trúng Thẻ rỗng (0 chì)`, "wheel");
                 } else {
-                    // Penalty (Trừ chì - Thẻ Meme, dừng ở mức tối thiểu 0)
+                    // Penalty (Trừ chì - Thẻ Meme, tính số dư trực tiếp từ túi thực tế)
                     const penAmt = Math.max(1, numAmt || 1);
-                    const actualDeduct = isOwnerAccCard ? 0 : Math.min(penAmt, curPencils);
-                    const remain = isOwnerAccCard ? 10 : Math.max(0, curPencils - actualDeduct);
-                    if (!isOwnerAccCard && actualDeduct > 0) {
-                        await adjustUserPencilsSafely(username, -actualDeduct);
-                    }
+                    const livePencils = getUserPencilCount(username);
+                    const actualDeduct = isOwnerAccCard ? 0 : Math.min(penAmt, livePencils);
+                    const remain = isOwnerAccCard ? 10 : await adjustUserPencilsSafely(username, -actualDeduct);
+
                     playSadDeflateSound();
                     statusText = "Bạn đã bốc trúng thẻ meme, xin chia buồn.";
                     statusClass = "text-xs sm:text-sm font-black light-green-pastel-wave leading-relaxed";
