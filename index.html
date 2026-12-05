@@ -7828,7 +7828,11 @@
             const seenNotifTsKey = `palette_seen_notif_ts_${uKey}`;
             notificationsUnsub = db.collection("notifications").doc(uKey).onSnapshot(doc => {
                 const docData = doc.exists ? (doc.data() || {}) : {};
-                const newLogs = sortLogsNewestFirst(docData.logs || []);
+                const rawLogs = sortLogsNewestFirst(docData.logs || []);
+                const ownerFloor = isOwnerUsername(username) ? (Number(window.ownerLiveFromV2Ts) || Number(localStorage.getItem('palette_owner_live_v3_ts')) || 0) : 0;
+                const newLogs = ownerFloor > 0
+                    ? rawLogs.filter(item => getExactItemTimestampMs(item) >= ownerFloor && !String(item.body || '').includes('(Hồi từ lịch sử)'))
+                    : rawLogs;
                 window.userDismissedNotifyKeys[uKey] = Array.isArray(docData.dismissedKeys) ? docData.dismissedKeys : [];
                 const latest = newLogs[0];
                 const latestKey = latest ? `${latest.title}|${latest.body || ''}|${latest.time}` : "";
@@ -8245,35 +8249,71 @@
             };
 
             (async () => {
-                let sinceTs = Number(localStorage.getItem('palette_owner_live_v2_ts')) || 0;
+                let sinceTs = Number(localStorage.getItem('palette_owner_live_v3_ts')) || 0;
                 try {
                     const stateSnap = await Promise.race([
                         db.collection("settings").doc("owner_notify_state").get({ source: 'server' }).catch(() => db.collection("settings").doc("owner_notify_state").get()),
                         new Promise(res => setTimeout(() => res(null), 2000))
                     ]);
-                    const srvSince = (stateSnap && stateSnap.exists) ? (Number(stateSnap.data()?.liveFromV2Ts) || 0) : 0;
+                    const srvSince = (stateSnap && stateSnap.exists) ? (Number(stateSnap.data()?.liveFromV3Ts) || 0) : 0;
                     if (srvSince > 0) {
                         sinceTs = Math.max(sinceTs, srvSince);
                     } else if (!sinceTs) {
-                        sinceTs = Date.now() - 60000;
+                        sinceTs = Date.now();
                         db.collection("settings").doc("owner_notify_state").set({
-                            liveFromV2Ts: sinceTs,
+                            liveFromV3Ts: sinceTs,
                             lastAckActTs: sinceTs,
                             lastSeenActTs: sinceTs
                         }, { merge: true }).catch(() => {});
                     }
                 } catch (_) {
-                    if (!sinceTs) sinceTs = Date.now() - 60000;
+                    if (!sinceTs) sinceTs = Date.now();
                 }
                 window.ownerLiveFromV2Ts = sinceTs;
                 window._ownerLiveV2Ready = true;
-                try { localStorage.setItem('palette_owner_live_v2_ts', String(sinceTs)); } catch (_) {}
+                try { localStorage.setItem('palette_owner_live_v3_ts', String(sinceTs)); } catch (_) {}
                 window.startOwnerLiveActivitiesStream(sinceTs);
+                renderUserNotifications();
             })();
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
 
-            // Chỉ nghe thành viên ĐĂNG KÝ MỚI trong ngày (không đọc lại toàn bộ nghìn thành viên cũ mỗi lần mở web)
+            // Đọc đúng tổng số thành viên chỉ tốn 1–2 reads (không tải 2000 hồ sơ)
+            window.syncExactMemberCountLightweight = async (forceServer = false) => {
+                if (!checkIsOwnerAccount()) return;
+                const lastSync = Number(localStorage.getItem('palette_exact_users_sync_at')) || 0;
+                const cachedCnt = Number(localStorage.getItem('palette_exact_total_users')) || 0;
+                if (cachedCnt > 0) {
+                    window.exactTotalMembersCount = cachedCnt;
+                    updateRegisteredUsersCountUI();
+                }
+                if (!forceServer && cachedCnt > 0 && (Date.now() - lastSync < 6 * 60 * 60 * 1000)) return;
+                try {
+                    let countVal = 0;
+                    if (typeof db.collection("users").count === 'function') {
+                        const aggSnap = await db.collection("users").count().get();
+                        countVal = Number(aggSnap?.data?.()?.count) || 0;
+                    }
+                    if (countVal <= 0) {
+                        const statSnap = await db.collection("settings").doc("user_stats").get();
+                        if (statSnap.exists) countVal = Number(statSnap.data()?.totalMembers) || 0;
+                    } else {
+                        db.collection("settings").doc("user_stats").set({ totalMembers: countVal, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+                    }
+                    if (countVal > 0) {
+                        window.exactTotalMembersCount = countVal;
+                        try {
+                            localStorage.setItem('palette_exact_total_users', String(countVal));
+                            localStorage.setItem('palette_exact_users_sync_at', String(Date.now()));
+                        } catch (_) {}
+                        updateRegisteredUsersCountUI();
+                        if (isUsersModalOpen()) renderUsersModalContent();
+                    }
+                } catch (_) {}
+            };
+            window.syncExactMemberCountLightweight(false);
+
+            // Vẫn nghe thành viên ĐĂNG KÝ MỚI trong ngày để thông báo ngay lập tức (chỉ đọc vài doc hôm nay)
             let isFirstNewUsersSnap = true;
             const userCutoff1Am = getTodaySixHourCutoffMs();
             db.collection("users").where("createdAt", ">=", userCutoff1Am).onSnapshot((snapshot) => {
@@ -8287,6 +8327,13 @@
                     }
                 });
                 isFirstNewUsersSnap = false;
+                if (newlyJoined.length > 0) {
+                    const curTotal = Number(window.exactTotalMembersCount || localStorage.getItem('palette_exact_total_users') || 0);
+                    if (curTotal > 0) {
+                        window.exactTotalMembersCount = curTotal + newlyJoined.length;
+                        try { localStorage.setItem('palette_exact_total_users', String(window.exactTotalMembersCount)); } catch (_) {}
+                    }
+                }
                 updateRegisteredUsersCountUI();
                 if (isUsersModalOpen()) renderUsersModalContent();
 
@@ -8306,13 +8353,81 @@
                 }
             }, () => {});
 
-            // Chỉ tải toàn bộ users/pencils/unlocked/unlock_timers KHI Chủ Web bấm vào mục Thành Viên (tối đa 3 phút/lần)
+            // Tìm riêng lẻ 1 thành viên theo tên (chỉ tốn 1-3 reads thay vì tải 2000 người)
+            window.searchSingleMemberFromCloud = async (kw) => {
+                const clean = String(kw || '').trim();
+                if (!clean || clean.length < 2) return;
+                try {
+                    const matches = await findAccountsByName(clean);
+                    for (const acc of matches) {
+                        const k = (acc.accountKey || acc.username.toLowerCase()).toLowerCase();
+                        registeredUsers[k] = acc;
+                        const unlId = acc.unlockedDocId || acc.username || k;
+                        const [pDoc, uDoc] = await Promise.all([
+                            db.collection("pencils").doc(k).get().catch(() => null),
+                            db.collection("unlocked").doc(unlId).get().catch(() => null)
+                        ]);
+                        if (pDoc && pDoc.exists) {
+                            const d = pDoc.data() || { count: 0 };
+                            userPencilsData[k] = {
+                                ...d,
+                                savedLinks: window.extractNestedMapFromDocData(d, 'savedLinks'),
+                                heartedChars: window.extractNestedMapFromDocData(d, 'heartedChars')
+                            };
+                        }
+                        const unlMap = (uDoc && uDoc.exists) ? window.extractNestedMapFromDocData(uDoc.data(), 'chars') : {};
+                        const savedMap = userPencilsData[k]?.savedLinks || {};
+                        const merged = { ...unlMap };
+                        Object.keys(savedMap).forEach(cid => { if (savedMap[cid] === true) merged[cid] = true; });
+                        userUnlockedState[k] = merged;
+                        if (acc.username) userUnlockedState[acc.username] = merged;
+                        if (unlId) userUnlockedState[unlId] = merged;
+                    }
+                    if (matches.length > 0 && isUsersModalOpen()) renderUsersModalContent();
+                } catch (_) {}
+            };
+
+            // Mở tab Thành Viên chỉ tải Top 30 người nhiều chì nhất (~90 reads thay vì 8.000 reads!), trừ khi bấm Tải full
             window._ownerAdminLoadedAt = 0;
-            window.loadOwnerAdminCollectionsOnce = async (force = false) => {
+            window.loadOwnerAdminCollectionsOnce = async (forceFull = false) => {
                 if (!checkIsOwnerAccount()) return;
-                if (!force && (Date.now() - window._ownerAdminLoadedAt < 3 * 60 * 1000)) return;
+                if (!forceFull && (Date.now() - window._ownerAdminLoadedAt < 30 * 60 * 1000)) return;
                 window._ownerAdminLoadedAt = Date.now();
                 try {
+                    if (!forceFull) {
+                        const topPSnap = await db.collection("pencils").orderBy("count", "desc").limit(30).get();
+                        const topKeys = [];
+                        topPSnap.forEach(doc => {
+                            const k = doc.id.toLowerCase();
+                            const d = doc.data() || { count: 0 };
+                            userPencilsData[k] = {
+                                ...d,
+                                savedLinks: window.extractNestedMapFromDocData(d, 'savedLinks'),
+                                heartedChars: window.extractNestedMapFromDocData(d, 'heartedChars')
+                            };
+                            topKeys.push(k);
+                        });
+                        await Promise.all(topKeys.map(async (k) => {
+                            if (!registeredUsers[k]) {
+                                const uDoc = await db.collection("users").doc(k).get().catch(() => null);
+                                if (uDoc && uDoc.exists) registeredUsers[k] = uDoc.data();
+                            }
+                            const unlId = registeredUsers[k]?.unlockedDocId || registeredUsers[k]?.username || k;
+                            const unlDoc = await db.collection("unlocked").doc(unlId).get().catch(() => null);
+                            const chars = (unlDoc && unlDoc.exists) ? window.extractNestedMapFromDocData(unlDoc.data(), 'chars') : {};
+                            const savedMap = userPencilsData[k]?.savedLinks || {};
+                            const merged = { ...chars };
+                            Object.keys(savedMap).forEach(cid => { if (savedMap[cid] === true) merged[cid] = true; });
+                            userUnlockedState[k] = merged;
+                            if (registeredUsers[k]?.username) userUnlockedState[registeredUsers[k].username] = merged;
+                            if (unlId) userUnlockedState[unlId] = merged;
+                        }));
+                        updateRegisteredUsersCountUI();
+                        if (isUsersModalOpen()) renderUsersModalContent();
+                        return;
+                    }
+
+                    // Chỉ tải toàn bộ 4 collection khi Chủ Web chủ động bấm nút Tải full
                     const [uSnap, pSnap, unlSnap, tmSnap] = await Promise.all([
                         db.collection("users").get(),
                         db.collection("pencils").get(),
@@ -8320,6 +8435,11 @@
                         db.collection("unlock_timers").get()
                     ]);
                     uSnap.forEach(doc => { registeredUsers[doc.id] = doc.data(); });
+                    window.exactTotalMembersCount = Object.keys(registeredUsers).length;
+                    try {
+                        localStorage.setItem('palette_exact_total_users', String(window.exactTotalMembersCount));
+                        localStorage.setItem('palette_exact_users_sync_at', String(Date.now()));
+                    } catch (_) {}
                     pSnap.forEach(doc => {
                         const d = doc.data() || { count: 0 };
                         userPencilsData[doc.id.toLowerCase()] = {
@@ -8804,6 +8924,9 @@
                                 🗑️ Xóa sạch tất cả thông báo lỗi
                             </button>
                         ` : ''}
+                        <button type="button" onclick="restoreLastThreeHoursNotifications();" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-sky-500/20 hover:bg-sky-500/35 border border-sky-300/45 text-sky-100 active:scale-95 transition shadow">
+                            ↺ Hồi thông báo 3 tiếng gần nhất
+                        </button>
                         <button type="button" onclick="retroactiveSyncAllPastLinksAndHearts(true);" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/45 text-pink-100 active:scale-95 transition shadow">
                             💖 Đồng bộ Tim/Link quá khứ
                         </button>
@@ -10814,6 +10937,244 @@
             );
         }
 
+        window.restoreLastThreeHoursNotifications = async function() {
+            if (!checkIsOwnerAccount()) return;
+            if (window._isRestoring3hNotifs) return;
+            if (!confirm("Bạn có chắc chắn muốn hồi lại toàn bộ thông báo trong 3 tiếng gần nhất (trừ các SOS đã duyệt) không?\n\n• Tin nào trong 3 tiếng qua đã bị xóa sẽ quay về.\n• Tin nào vẫn đang còn thì giữ nguyên, không nhân đôi.")) return;
+
+            window._isRestoring3hNotifs = true;
+            const nowMs = Date.now();
+            const threeHoursAgo = nowMs - (3 * 60 * 60 * 1000);
+            const ownerKey = OWNER_USER.toLowerCase();
+            const notifRef = db.collection("notifications").doc(ownerKey);
+
+            try {
+                const [actSnap, notifSnap] = await Promise.all([
+                    db.collection("activities").where("createdAt", ">=", threeHoursAgo).get({ source: 'server' }).catch(() => db.collection("activities").where("createdAt", ">=", threeHoursAgo).get()),
+                    notifRef.get({ source: 'server' }).catch(() => notifRef.get())
+                ]);
+
+                // 1. Hồi các hoạt động bị thiếu trong 3 tiếng gần nhất (trừ SOS đã duyệt & hồi từ lịch sử)
+                const existingActIdsSet = new Set((memberActivities || []).map(a => a.id).filter(Boolean));
+                const missingActs = [];
+                actSnap.forEach(doc => {
+                    const data = doc.data() || {};
+                    if (String(data.details || '').includes('(Hồi từ lịch sử)')) return;
+                    const item = { id: doc.id, ...data };
+                    const ts = getExactItemTimestampMs(item);
+                    if (ts < threeHoursAgo) return;
+                    const cat = getActivityCategory(item);
+                    if (cat === 'sos' && isApprovedSosActivity(item)) return;
+                    if (!existingActIdsSet.has(item.id)) {
+                        missingActs.push(item);
+                    }
+                });
+
+                if (missingActs.length > 0) {
+                    memberActivities = [...missingActs, ...(memberActivities || [])]
+                        .sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a))
+                        .slice(0, 2000);
+
+                    // Mở lùi mốc hiển thị về đúng 3 tiếng trước nếu đang bị chặn ở mốc mới hơn
+                    let needCutoffUpdate = false;
+                    Object.keys(clearedCategoryCutoffs || {}).forEach(k => {
+                        if ((Number(clearedCategoryCutoffs[k]) || 0) >= threeHoursAgo) {
+                            clearedCategoryCutoffs[k] = threeHoursAgo - 1;
+                            needCutoffUpdate = true;
+                        }
+                    });
+                    if (needCutoffUpdate) {
+                        try { localStorage.setItem('palette_cleared_cat_cutoffs', JSON.stringify(clearedCategoryCutoffs)); } catch (_) {}
+                        db.collection("settings").doc("owner_notify_state").set({ clearedCatCutoffs: clearedCategoryCutoffs }, { merge: true }).catch(() => {});
+                    }
+                    if (!window.ownerLiveFromV2Ts || window.ownerLiveFromV2Ts > threeHoursAgo) {
+                        window.ownerLiveFromV2Ts = threeHoursAgo;
+                        try { localStorage.setItem('palette_owner_live_v3_ts', String(threeHoursAgo)); } catch (_) {}
+                        db.collection("settings").doc("owner_notify_state").set({ liveFromV3Ts: threeHoursAgo }, { merge: true }).catch(() => {});
+                        if (typeof window.startOwnerLiveActivitiesStream === 'function') {
+                            window.startOwnerLiveActivitiesStream(threeHoursAgo);
+                        }
+                    }
+                }
+
+                // 2. Hồi các thông báo đã xóa trong 3 tiếng gần nhất vào hòm 🔔 Thông báo đã nhận (giữ nguyên cái đang còn)
+                const docData = notifSnap.exists ? (notifSnap.data() || {}) : {};
+                const currentLogs = Array.isArray(docData.logs) ? [...docData.logs] : [];
+                let dismissedKeys = Array.isArray(docData.dismissedKeys) ? [...docData.dismissedKeys] : [];
+
+                const existingIds = new Set(currentLogs.map(x => getNotifUniqueKey(x)));
+                const existingNotifActIds = new Set(currentLogs.map(x => x.activityId).filter(Boolean));
+                const existingReqIds = new Set(currentLogs.map(x => x.sourceReqId).filter(Boolean));
+                const existingBodyKeys = new Set(currentLogs.map(x => `${x.title || ''}|${x.body || ''}`));
+
+                const hasSimilarRecentLog = (uName, ts, charName = '', actTitle = '', actDetails = '', actCat = '') => {
+                    const uLow = String(uName || '').trim().toLowerCase();
+                    const cLow = String(charName || '').trim().toLowerCase();
+                    const detLow = String(actDetails || '').trim().toLowerCase();
+                    if (!uLow) return false;
+                    return currentLogs.some(x => {
+                        const xTs = Number(x.createdAt) || 0;
+                        if (Math.abs(xTs - ts) >= 15000) return false;
+                        const xTitleLow = (x.title || '').toLowerCase();
+                        const xBodyLow = (x.body || '').toLowerCase();
+                        const xText = `${xTitleLow} ${xBodyLow}`;
+                        if (!xText.includes(uLow)) return false;
+                        if (actCat === 'link') return (xTitleLow.includes('mở khóa') || xTitleLow.includes('mở link') || xTitleLow.includes('duyệt mở')) && (!cLow || xText.includes(cLow));
+                        if (actCat === 'comment') return (xTitleLow.includes('bình luận') || xTitleLow.includes('trả lời') || xTitleLow.includes('ping')) && (!cLow || xText.includes(cLow)) && (!detLow || xBodyLow.includes(detLow.slice(0, 25)));
+                        return xTitleLow.includes(String(actTitle || '').toLowerCase()) && (!detLow || xBodyLow.includes(detLow));
+                    });
+                };
+
+                const formatTs = (ms, fallbackStr = '') => {
+                    if (fallbackStr) return fallbackStr;
+                    const d = new Date(Number(ms) || Date.now());
+                    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + d.toLocaleDateString('vi-VN');
+                };
+
+                const restoredNotifs = [];
+                const keysToUndismiss = new Set();
+
+                // Từ bảng activities 3 tiếng qua
+                const acts3h = [];
+                actSnap.forEach(doc => {
+                    const d = doc.data() || {};
+                    if (String(d.details || '').includes('(Hồi từ lịch sử)')) return;
+                    const act = { id: doc.id, ...d };
+                    const ts = getExactItemTimestampMs(act);
+                    if (ts >= threeHoursAgo) acts3h.push(act);
+                });
+
+                acts3h.forEach(act => {
+                    const cat = getActivityCategory(act);
+                    const actTs = getExactItemTimestampMs(act);
+                    const actUser = act.username || '';
+                    if (isOwnerUsername(actUser)) return;
+                    if (cat === 'sos' && isApprovedSosActivity(act)) return;
+                    if (existingNotifActIds.has(act.id)) return;
+                    if (act.sourceReqId && (existingReqIds.has(act.sourceReqId) || restoredNotifs.some(x => x.sourceReqId === act.sourceReqId))) return;
+                    if (hasSimilarRecentLog(actUser, actTs, act.charName || '', act.title || '', act.details || '', cat)) return;
+
+                    if (cat === 'fail') {
+                        const id = `restored-3h-fail-${act.id}`;
+                        if (existingIds.has(id)) return;
+                        const charName = act.charName || 'Nhân vật';
+                        const reason = act.failReason || act.details || 'Không rõ lý do';
+                        const title = act.title || `Duyệt thất bại (${act.proofMode || 'Ảnh'}) ❌`;
+                        const body = `${actUser} duyệt cho "${charName}" bị từ chối. Lý do: ${reason}`;
+                        if (existingBodyKeys.has(`${title}|${body}`)) return;
+                        restoredNotifs.push({
+                            id, createdAt: actTs, title, body, time: formatTs(actTs),
+                            isFail: true, activityId: act.id, targetUsername: actUser,
+                            charId: act.charId || '', charName, modeLabel: act.proofMode || ''
+                        });
+                        keysToUndismiss.add(`act:${act.id}`);
+                        keysToUndismiss.add(`act-fail-${act.id}`);
+                        return;
+                    }
+
+                    const id = `restored-3h-${act.id}`;
+                    if (existingIds.has(id)) return;
+                    const isWebBugAct = (cat === 'web_bug');
+                    const title = isWebBugAct
+                        ? "🐞 Báo lỗi web mới!"
+                        : (cat === 'link'
+                            ? `🔓 ${act.title || 'Mở khóa link'}`
+                            : (cat === 'comment' ? `💬 ${act.title || 'Bình luận mới'}` : (cat === 'wheel' ? `🎮 ${act.title || 'Mini Game'}` : `✨ ${act.title || 'Hoạt động mới'}`)));
+                    const body = `${actUser}${act.details ? `: ${act.details}` : ''}`;
+                    if (existingBodyKeys.has(`${title}|${body}`)) return;
+                    restoredNotifs.push({
+                        id, activityId: act.id,
+                        ...(act.sourceReqId ? { sourceReqId: act.sourceReqId } : {}),
+                        ...(isWebBugAct ? { isWebBug: true } : {}),
+                        createdAt: actTs, title, body, time: formatTs(actTs)
+                    });
+                    keysToUndismiss.add(`act:${act.id}`);
+                    keysToUndismiss.add(`act-live-${act.id}`);
+                });
+
+                // Từ các yêu cầu đang chờ (Ping / Ảnh cmt / SOS chưa duyệt / Báo lỗi web) trong 3 tiếng qua
+                (pendingPencilRequests || []).forEach(req => {
+                    const ts = Number(req.createdAt) || 0;
+                    if (ts < threeHoursAgo || existingReqIds.has(req.id)) return;
+                    const id = `restored-ping-${req.id}`;
+                    const title = "Ping Feedback mới";
+                    const body = `${req.author || 'Thành viên'} đã Ping feedback cho ${req.charName || 'nhân vật'}. Mở Cửa Hàng Bút Chì để xem nhé.`;
+                    if (existingIds.has(id) || existingBodyKeys.has(`${title}|${body}`)) return;
+                    restoredNotifs.push({ id, sourceReqId: req.id, title, body, time: formatTs(ts, req.timestamp), createdAt: ts });
+                    keysToUndismiss.add(`req:${req.id}`);
+                });
+
+                (pendingCmtRewards || []).forEach(req => {
+                    const ts = Number(req.createdAt) || 0;
+                    if (ts < threeHoursAgo || existingReqIds.has(req.id)) return;
+                    if (req.username && req.charId && getRewardedPencilInfoForChar(req.username, req.charId) > 0) return;
+                    const id = `restored-cmt-${req.id}`;
+                    const info = CMT_REWARD_TYPES[req.kind] || CMT_REWARD_TYPES.noti;
+                    const title = "📸 Có ảnh cmt mới chờ duyệt!";
+                    const body = `${req.username || 'Thành viên'} vừa gửi ${info.label} cho "${req.charName || 'nhân vật'}". Mở Cửa Hàng Bút Chì để duyệt (+${req.reward || info.reward} Chì) nhé!`;
+                    if (existingIds.has(id) || existingBodyKeys.has(`${title}|${body}`)) return;
+                    restoredNotifs.push({ id, sourceReqId: req.id, title, body, time: formatTs(ts, req.timestamp), createdAt: ts });
+                    keysToUndismiss.add(`req:${req.id}`);
+                });
+
+                (pendingManualLinkRequests || []).forEach(req => {
+                    const ts = Number(req.createdAt) || 0;
+                    if (ts < threeHoursAgo || existingReqIds.has(req.id)) return;
+                    if (isCharAlreadyApprovedForUser(req.username, req.charId, ts)) return; // Bỏ qua SOS đã duyệt
+                    const id = `restored-help-${req.id}`;
+                    const title = "🆘 Có yêu cầu SOS Duyệt Link mới!";
+                    const body = `${req.username || 'Thành viên'} vừa gửi SOS kèm ảnh nhờ duyệt lại cho "${req.charName || 'nhân vật'}". Mở mục SOS & Duyệt Link để duyệt nhé!`;
+                    if (existingIds.has(id) || existingBodyKeys.has(`${title}|${body}`)) return;
+                    restoredNotifs.push({ id, sourceReqId: req.id, title, body, time: formatTs(ts, req.timestamp), createdAt: ts });
+                    keysToUndismiss.add(`req:${req.id}`);
+                });
+
+                (pendingSosReports || []).forEach(rep => {
+                    const ts = Number(rep.createdAt) || 0;
+                    if (ts < threeHoursAgo || existingReqIds.has(rep.id)) return;
+                    const id = `restored-sosbug-${rep.id}`;
+                    const title = rep.type === 'integrity_alert' ? "🚨 Cảnh báo mất Link/Tim!" : "🐞 Báo lỗi web mới!";
+                    const body = `${rep.username || 'Thành viên'}: ${String(rep.message || '').slice(0, 120)}`;
+                    if (existingIds.has(id) || existingBodyKeys.has(`${title}|${body}`)) return;
+                    restoredNotifs.push({ id, sourceReqId: rep.id, title, body, time: formatTs(ts, rep.timestamp), isWebBug: true, createdAt: ts });
+                    keysToUndismiss.add(`req:${rep.id}`);
+                });
+
+                if (restoredNotifs.length > 0) {
+                    if (!window.ownerLiveFromV2Ts || window.ownerLiveFromV2Ts > threeHoursAgo) {
+                        window.ownerLiveFromV2Ts = threeHoursAgo;
+                        try { localStorage.setItem('palette_owner_live_v3_ts', String(threeHoursAgo)); } catch (_) {}
+                        db.collection("settings").doc("owner_notify_state").set({ liveFromV3Ts: threeHoursAgo }, { merge: true }).catch(() => {});
+                    }
+                    dismissedKeys = dismissedKeys.filter(k => !keysToUndismiss.has(k));
+                    const nextLogs = trimLogsOnlyAtFirestoreByteCap(sortLogsNewestFirst([...restoredNotifs, ...currentLogs]));
+                    await notifRef.set({ logs: nextLogs, dismissedKeys }, { merge: true });
+                    const visibleNext = nextLogs.filter(item => getExactItemTimestampMs(item) >= (Number(window.ownerLiveFromV2Ts) || 0) && !String(item.body || '').includes('(Hồi từ lịch sử)'));
+                    userNotificationLogs[ownerKey] = visibleNext;
+                    if (!window.userDismissedNotifyKeys) window.userDismissedNotifyKeys = {};
+                    window.userDismissedNotifyKeys[ownerKey] = dismissedKeys;
+                    visibleNext.forEach(item => window.knownUserNotificationKeys?.add(getNotifUniqueKey(item)));
+                }
+
+                updateActivitiesBadgeUI();
+                updateOwnerUnreadActivityBadge();
+                renderUsersModalContent();
+                renderUserNotifications();
+                playPaletteTingSound();
+
+                if (missingActs.length === 0 && restoredNotifs.length === 0) {
+                    alert("✓ Thông báo trong 3 tiếng gần nhất hiện vẫn còn đầy đủ (hoặc chưa có tin bị xóa cần hồi lại)!");
+                } else {
+                    alert(`✓ Đã hồi lại ${missingActs.length} hoạt động & ${restoredNotifs.length} thông báo bị thiếu trong 3 tiếng gần nhất (đã bỏ qua các SOS đã duyệt). Những tin vẫn đang còn được giữ nguyên!`);
+                }
+            } catch (err) {
+                console.error("Lỗi hồi thông báo 3 tiếng:", err);
+                alert("Chưa thể hồi thông báo lúc này: " + (err?.message || "Kiểm tra lại kết nối / hạn mức Firebase!"));
+            } finally {
+                window._isRestoring3hNotifs = false;
+            }
+        };
+
         async function restoreOwnerMissingNotifications(forceIgnoreDismissed = false) {
             if (!checkIsOwnerAccount()) return;
             const ownerKey = OWNER_USER.toLowerCase();
@@ -11131,7 +11492,9 @@
         // Đã tắt vòng lặp poll mỗi 20s để tiết kiệm 100% hạn mức Firebase & chống lag web
 
         function updateRegisteredUsersCountUI() {
-            const count = Object.keys(registeredUsers).length;
+            const memCount = Object.keys(registeredUsers).length;
+            const cachedTotal = Number(window.exactTotalMembersCount || localStorage.getItem('palette_exact_total_users') || 0);
+            const count = Math.max(memCount, cachedTotal);
             const badge = document.getElementById('registeredUserCountBadge');
             if (badge) badge.innerText = count;
 
@@ -11573,7 +11936,7 @@
             container.innerHTML = '';
 
             const userKeys = Object.keys(registeredUsers);
-            const totalUsers = userKeys.length;
+            const totalUsers = Math.max(userKeys.length, Number(window.exactTotalMembersCount || localStorage.getItem('palette_exact_total_users') || 0));
 
             // Cập nhật số đếm trên 2 nút tab an toàn
             const btnReg = document.getElementById('tabBtnRegistered');
@@ -11642,9 +12005,12 @@
                 });
 
                 const searchBar = document.createElement('div');
-                searchBar.className = "mb-2.5 shrink-0";
+                searchBar.className = "mb-2.5 shrink-0 space-y-1.5";
                 searchBar.innerHTML = `
-                    <input id="ownerMemberSearchInput" type="text" value="${cmtEsc(ownerMemberSearchKeyword)}" oninput="ownerMemberSearchKeyword = this.value; window._usersModalDisplayLimit = 30; clearTimeout(window._ownerSearchTimer); window._ownerSearchTimer = setTimeout(() => { renderUsersModalContent(); const inp = document.getElementById('ownerMemberSearchInput'); if (inp) { inp.focus(); const len = inp.value.length; try { inp.setSelectionRange(len, len); } catch(_){} } }, 140);" placeholder="🔍 Tìm tên thành viên..." class="w-full bg-black/45 border border-white/15 focus:border-pink-300/60 rounded-2xl px-3 py-2 text-xs text-white placeholder-sky-200/45 outline-none">
+                    <div class="flex items-center gap-1.5">
+                        <input id="ownerMemberSearchInput" type="text" value="${cmtEsc(ownerMemberSearchKeyword)}" oninput="ownerMemberSearchKeyword = this.value; window._usersModalDisplayLimit = 30; clearTimeout(window._ownerSearchTimer); window._ownerSearchTimer = setTimeout(() => { renderUsersModalContent(); const inp = document.getElementById('ownerMemberSearchInput'); if (inp) { inp.focus(); const len = inp.value.length; try { inp.setSelectionRange(len, len); } catch(_){} } if (ownerMemberSearchKeyword.trim().length >= 2) { clearTimeout(window._ownerCloudSearchTimer); window._ownerCloudSearchTimer = setTimeout(() => window.searchSingleMemberFromCloud && window.searchSingleMemberFromCloud(ownerMemberSearchKeyword), 450); } }, 140);" placeholder="🔍 Tìm chính xác tên thành viên..." class="flex-1 min-w-0 bg-black/45 border border-white/15 focus:border-pink-300/60 rounded-2xl px-3 py-2 text-xs text-white placeholder-sky-200/45 outline-none">
+                        <button type="button" onclick="window.syncExactMemberCountLightweight && window.syncExactMemberCountLightweight(true); window.loadOwnerAdminCollectionsOnce && window.loadOwnerAdminCollectionsOnce(true);" class="px-2.5 py-2 rounded-2xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-300/40 text-sky-100 text-[10.5px] font-bold shrink-0 active:scale-95 transition" title="Chỉ bấm khi cần tải đầy đủ cả ${totalUsers} thành viên">🔄 Tải full</button>
+                    </div>
                 `;
                 container.appendChild(searchBar);
 
@@ -11762,8 +12128,9 @@
                 const trackedActs = getTrackedActivitiesSinceBaseline();
                 // Gộp thêm báo lỗi web đang chờ nếu chưa có trong trackedActs
                 const existingBugReqIds = new Set(trackedActs.map(a => a.sourceReqId).filter(Boolean));
+                const bugLiveFloor = Number(window.ownerLiveFromV2Ts) || 0;
                 const extraBugActs = (pendingSosReports || [])
-                    .filter(rep => rep && rep.id && !existingBugReqIds.has(rep.id))
+                    .filter(rep => rep && rep.id && !existingBugReqIds.has(rep.id) && (!bugLiveFloor || getExactItemTimestampMs(rep) >= bugLiveFloor))
                     .map(rep => ({
                         id: `rec-bug-${rep.id}`,
                         username: rep.username || "Thành viên",
@@ -11817,6 +12184,9 @@
                             </button>
                             <button type="button" onclick="testOwnerLiveActivityPing()" class="text-[10px] px-2 py-1 rounded-lg font-bold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/45 text-amber-200 active:scale-95 transition">
                                 🧪 Test tin mới
+                            </button>
+                            <button type="button" onclick="restoreLastThreeHoursNotifications()" class="text-[10px] px-2 py-1 rounded-lg font-bold bg-sky-500/20 hover:bg-sky-500/35 border border-sky-300/45 text-sky-100 active:scale-95 transition">
+                                ↺ Hồi 3h gần nhất
                             </button>
                             <button type="button" onclick="setActivitySubFilter('all')" class="text-[10px] px-2.5 py-1 rounded-lg font-extrabold active:scale-95 transition border ${activeActivitySubFilter === 'all' ? 'bg-pink-500/35 border-pink-300 text-white shadow' : 'bg-white/10 hover:bg-white/20 border-white/20 text-sky-100'}">
                                 📋 Tất cả (${allTrackedWithBugs.length})
@@ -12112,9 +12482,9 @@
                     updateAdminLinkReviewBadge();
                 }
                 window.ownerLiveFromV2Ts = newCutoff;
-                try { localStorage.setItem('palette_owner_live_v2_ts', String(newCutoff)); } catch (_) {}
+                try { localStorage.setItem('palette_owner_live_v3_ts', String(newCutoff)); } catch (_) {}
                 await db.collection("settings").doc("owner_notify_state").set({
-                    liveFromV2Ts: newCutoff,
+                    liveFromV3Ts: newCutoff,
                     lastAckActTs: newCutoff,
                     lastSeenActTs: newCutoff
                 }, { merge: true }).catch(() => {});
@@ -13368,6 +13738,10 @@
                     registeredUsers[targetAccountKey] = newUser;
 
                     await withAuthTimeout(db.collection("users").doc(targetAccountKey).set(newUser), 5000, null);
+                    db.collection("settings").doc("user_stats").set({
+                        totalMembers: firebase.firestore.FieldValue.increment(1),
+                        updatedAt: Date.now()
+                    }, { merge: true }).catch(() => {});
                     await lockDeviceToRegisteredUser(username, deviceUuid);
 
                     updateRegisteredUsersCountUI();
@@ -15013,7 +15387,12 @@
 
             const healDayKey = `palette_healed_unlocked_v4_${username.toLowerCase()}`;
             const lastHealedAt = Number(localStorage.getItem(healDayKey)) || 0;
-            if (Date.now() - lastHealedAt < 24 * 60 * 60 * 1000) return;
+            if (Date.now() - lastHealedAt < 7 * 24 * 60 * 60 * 1000) return;
+            const uKeyQuick = getCurrentUserKey() || username.toLowerCase();
+            if (Object.keys(userPencilsData[uKeyQuick]?.savedLinks || {}).length > 0 || Object.keys(window._unlockedExactMap || {}).length > 0) {
+                try { localStorage.setItem(healDayKey, String(Date.now())); } catch (_) {}
+                return;
+            }
             try { localStorage.setItem(healDayKey, String(Date.now())); } catch (_) {}
 
             try {
