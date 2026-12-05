@@ -3679,6 +3679,42 @@
         </div>
     </div>
 
+    <!-- MODAL SOS DUYỆT LINK: CHỈ CẦN GỬI ẢNH TRỰC TIẾP + GHI CHÚ LỖI (KHÔNG CẦN BƯỚC NÀO) -->
+    <div id="directSosProofModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-[85] hidden flex items-center justify-center p-3.5 sm:p-4 overflow-y-auto">
+        <div class="bg-[#121c38] border-2 border-amber-300/70 p-5 rounded-3xl max-w-sm w-full text-left shadow-[0_0_40px_rgba(251,191,36,0.35)] max-h-[88vh] custom-scroll my-auto space-y-3">
+            <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                <div class="min-w-0">
+                    <h3 class="text-sm font-extrabold text-amber-200">🆘 Gửi SOS Nhờ Palette Duyệt</h3>
+                    <p id="directSosCharSubtitle" class="text-[10.5px] text-sky-200/75 truncate">Gửi thẳng ảnh kèm ghi chú lỗi, không cần làm bước nào</p>
+                </div>
+                <button type="button" onclick="closeDirectSosModal()" class="text-sky-200 text-lg p-1 hover:text-white shrink-0">✕</button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div class="bg-black/25 p-3 rounded-2xl border border-white/10 space-y-2">
+                    <label class="block font-bold text-pink-200">1. Chọn ảnh gửi trực tiếp (tối đa 3 ảnh):</label>
+                    <div class="flex items-center gap-2">
+                        <label class="bg-amber-500/25 hover:bg-amber-500/40 border border-amber-300/50 text-amber-200 font-bold px-3 py-1.5 rounded-xl text-xs active:scale-95 transition cursor-pointer shrink-0 inline-flex items-center gap-1">
+                            📁 Chọn ảnh từ máy
+                            <input id="directSosImgInput" type="file" accept="image/*" multiple class="hidden" onchange="handleDirectSosImgSelected(this)">
+                        </label>
+                        <span id="directSosImgName" class="text-[11px] text-sky-200/70 truncate flex-1">Chưa chọn ảnh</span>
+                    </div>
+                    <div id="directSosImgPreview" class="hidden flex flex-wrap gap-2 pt-1"></div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-sky-200 mb-1">2. Ghi chú lỗi cho Palette:</label>
+                    <textarea id="directSosNoteInput" rows="3" placeholder="Ghi chú lỗi bạn gặp (VD: Đã tim và cmt đầy đủ nhưng web báo lỗi không đọc được ảnh...)" class="w-full bg-black/50 border border-white/20 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-amber-300 resize-none"></textarea>
+                </div>
+            </div>
+
+            <button type="button" id="directSosSubmitBtn" onclick="submitDirectSosProof()" class="jelly-btn w-full bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 text-black font-black py-2.5 rounded-xl text-xs shadow-lg active:scale-95 transition">
+                🆘 Gửi SOS Cho Palette Duyệt Tay
+            </button>
+        </div>
+    </div>
+
     <!-- MODAL XEM ẢNH BÌNH LUẬN & ẢNH LỖI PHÓNG TO (LIGHTBOX) -->
     <div id="imageLightboxModal" onclick="closeLightboxImage()" class="fixed inset-0 bg-black/95 backdrop-blur-md z-[100] hidden flex items-center justify-center p-3 sm:p-5 select-none transition-all">
         <button type="button" onclick="event.stopPropagation(); closeLightboxImage()" style="top: max(1rem, env(safe-area-inset-top));" class="fixed right-4 z-[110] text-white text-lg font-black bg-red-500/80 hover:bg-red-500 border border-white/30 rounded-full w-10 h-10 flex items-center justify-center shadow-lg transition active:scale-90" title="Đóng ảnh">
@@ -5570,6 +5606,14 @@
                 }
                 return;
             }
+            if (file.size === 0) {
+                cachedFbDataUrl = "";
+                if (span) {
+                    span.innerText = "⚠️ Ảnh 0 byte (chưa tải từ cloud)";
+                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                }
+                return;
+            }
             if (span) {
                 span.innerText = "⏳ Đang nạp ảnh: " + (file.name || "1 ảnh");
                 span.className = "text-[11px] text-amber-200 font-bold truncate flex-1";
@@ -5577,10 +5621,9 @@
             cachedFbOcrText = "";
             cachedFbOcrData = null;
 
-            // Chống đơ: Tối đa 5s phải xong, nếu HEIC lỗi thì fallback sang FileReader thường
             const readTask = Promise.race([
                 processImageForFastOCR(file),
-                new Promise(resolve => setTimeout(() => resolve(""), 5000))
+                new Promise(resolve => setTimeout(() => resolve(""), 10000))
             ]).then(async res => {
                 if (res) return res;
                 return await compressUploadedImage(file, 900, 0.7).catch(() => "");
@@ -5597,8 +5640,8 @@
                         span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
                         span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
                     } else {
-                        span.innerText = "✓ " + (file.name || "Đã nhận tệp ảnh");
-                        span.className = "text-[11px] text-emerald-300 font-bold truncate flex-1";
+                        span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh JPG/PNG khác nhé";
+                        span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
                     }
                 }
                 return cachedFbDataUrl;
@@ -5764,9 +5807,6 @@
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
 
-                if (!verifyDrawnCanvasHasContent(ctx, canvas.width, canvas.height)) {
-                    return "";
-                }
                 const out = canvas.toDataURL('image/jpeg', quality);
                 return (out && out.length > 400) ? out : "";
             } catch (_) {
@@ -5785,6 +5825,8 @@
                         let res = String(e.target?.result || "");
                         if (res.startsWith('data:application/octet-stream;') || res.startsWith('data:;')) {
                             res = res.replace(/^data:[^;]*;/, `data:${fallbackMime};`);
+                        } else if (res.startsWith('data:base64,')) {
+                            res = res.replace(/^data:base64,/, `data:${fallbackMime};base64,`);
                         }
                         resolve(res);
                     };
@@ -5833,14 +5875,11 @@
         async function decodeBlobNativelyToJpeg(blob, maxDim = 1280, quality = 0.85) {
             if (!blob || blob.size === 0) return "";
             const detectedMime = await detectImageMimeFromBlob(blob);
-            const workingBlob = (blob.type && blob.type.startsWith('image/'))
-                ? blob
-                : blob.slice(0, blob.size, detectedMime);
 
-            // 1. Thử qua ObjectURL trước (siêu nhanh, không bị lỗi MIME hay giới hạn chuỗi base64)
+            // 1. Thử qua ObjectURL trực tiếp trên file gốc trước (tránh blob.slice làm hỏng quyền đọc Android)
             let objUrl = "";
             try {
-                objUrl = URL.createObjectURL(workingBlob);
+                objUrl = URL.createObjectURL(blob);
                 const viaObj = await drawDataUrlOrBlobViaImage(objUrl, maxDim, quality);
                 if (viaObj) return viaObj;
             } catch (_) {
@@ -5848,11 +5887,11 @@
                 if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (_) {} }
             }
 
-            // 2. Thử qua createImageBitmap
+            // 2. Thử qua createImageBitmap trên file gốc
             if (typeof createImageBitmap === 'function') {
                 for (const dim of [maxDim, 900, 720]) {
                     try {
-                        const bitmap = await createImageBitmap(workingBlob);
+                        const bitmap = await createImageBitmap(blob);
                         const jpegUrl = drawBitmapOrImgToJpeg(bitmap, bitmap.width, bitmap.height, dim, quality);
                         if (typeof bitmap.close === 'function') bitmap.close();
                         if (jpegUrl) return jpegUrl;
@@ -5860,11 +5899,11 @@
                 }
             }
 
-            // 3. Đọc DataURL qua FileReader (đã vá MIME) hoặc fallback ArrayBuffer
-            let rawDataUrl = await loadBlobViaFileReaderDataUrl(workingBlob, detectedMime);
+            // 3. Đọc DataURL qua FileReader trực tiếp hoặc fallback ArrayBuffer
+            let rawDataUrl = await loadBlobViaFileReaderDataUrl(blob, detectedMime);
             if (!rawDataUrl) {
                 try {
-                    const ab = await workingBlob.arrayBuffer();
+                    const ab = await blob.arrayBuffer();
                     rawDataUrl = arrayBufferToDataUrl(ab, detectedMime);
                 } catch (_) {}
             }
@@ -5874,7 +5913,7 @@
                 if (viaImg) return viaImg;
                 const viaSmallImg = await drawDataUrlOrBlobViaImage(rawDataUrl, 720, 0.78);
                 if (viaSmallImg) return viaSmallImg;
-                if (/^data:image\/(jpeg|jpg|png|webp|gif);/i.test(rawDataUrl) && rawDataUrl.length < 11000000) {
+                if (/^data:image\/(jpeg|jpg|png|webp|gif|bmp);/i.test(rawDataUrl)) {
                     return rawDataUrl;
                 }
             }
@@ -9818,113 +9857,156 @@
             return await shrinkDataUrlForFirestore(raw, 600, 0.52);
         }
 
-        async function triggerDirectSosHelp(mode, btnId) {
-            return triggerSosWithConfirm(mode, '', btnId);
-        }
+        let directSosMode = 'fast';
+        let directSosTargetChar = null;
+        let directSosSelectedImages = [];
+        let isProcessingDirectSosImg = false;
+        let isSubmittingDirectSos = false;
 
-        // NÚT SOS KHI USER DUYỆT THẤT BẠI HOẶC TREO: GỬI THẲNG VỀ MỤC DUYỆT LINK & THÔNG BÁO CHO CHỦ WEB
-        async function triggerSosWithConfirm(mode, charId, overrideBtnId = '') {
+        function openDirectSosModal(mode = 'fast', charId = '') {
             if (!currentUser) {
                 alert("Vui lòng đăng nhập để gửi SOS nhé!");
                 return;
             }
             const targetChar = (mode === 'fast')
-                ? (fastTargetChar || characters.find(c => isFastCharActive(c)) || activeChar)
+                ? (characters.find(c => c.id === charId) || fastTargetChar || characters.find(c => isFastCharActive(c)) || activeChar)
                 : (characters.find(c => c.id === charId) || activeChar);
 
             if (!targetChar) {
                 alert("Không tìm thấy thông tin nhân vật để gửi SOS!");
                 return;
             }
-
             if (hasUserUsedHelpForChar(currentUser.username, targetChar.id) && !currentUser.isOwner) {
                 alert("Bạn đã gửi SOS nhờ duyệt cho nhân vật này rồi! Vui lòng đợi Palette xét duyệt nhé 💖");
                 return;
             }
 
-            const isConfirmed = confirm(
-                `Bạn có chắc chắn rằng mình đã gửi đúng hình mà vẫn bị từ chối / lỗi không?\n\n` +
-                `Bấm [OK] để gửi toàn bộ ảnh của nhân vật "${targetChar.name}" sang mục "SOS & Duyệt Link" cho Palette duyệt tay nhé!`
-            );
-            if (!isConfirmed) return;
+            directSosMode = mode;
+            directSosTargetChar = targetChar;
+            directSosSelectedImages = [];
 
-            const btnId = overrideBtnId || (mode === 'fast' ? 'fastFailSosBtn' : 'normalFailSosBtn');
-            const btn = document.getElementById(btnId);
+            const subEl = document.getElementById('directSosCharSubtitle');
+            const imgInp = document.getElementById('directSosImgInput');
+            const noteInp = document.getElementById('directSosNoteInput');
+            const btn = document.getElementById('directSosSubmitBtn');
+
+            if (subEl) subEl.innerText = `Nhân vật: ${targetChar.name} — gửi ảnh trực tiếp kèm ghi chú lỗi`;
+            if (imgInp) imgInp.value = '';
+            if (noteInp) noteInp.value = '';
             if (btn) {
-                btn.disabled = true;
-                btn.innerText = "⏳ Đang gửi sang mục Duyệt Link của Palette...";
+                btn.disabled = false;
+                btn.innerText = "🆘 Gửi SOS Cho Palette Duyệt Tay";
+            }
+            renderDirectSosPreview();
+            document.getElementById('directSosProofModal')?.classList.remove('hidden');
+            playPaletteTingSound();
+        }
+
+        function closeDirectSosModal() {
+            if (isSubmittingDirectSos || isProcessingDirectSosImg) return;
+            document.getElementById('directSosProofModal')?.classList.add('hidden');
+        }
+
+        function renderDirectSosPreview() {
+            const span = document.getElementById('directSosImgName');
+            const box = document.getElementById('directSosImgPreview');
+            if (span) {
+                span.innerText = directSosSelectedImages.length
+                    ? `✓ Đã chọn ${directSosSelectedImages.length}/3 ảnh`
+                    : 'Chưa chọn ảnh';
+                span.className = directSosSelectedImages.length
+                    ? 'text-[11px] text-emerald-300 font-bold truncate flex-1'
+                    : 'text-[11px] text-sky-200/70 truncate flex-1';
+            }
+            if (box) {
+                if (directSosSelectedImages.length === 0) {
+                    box.innerHTML = '';
+                    box.classList.add('hidden');
+                } else {
+                    box.classList.remove('hidden');
+                    box.innerHTML = directSosSelectedImages.map((src, idx) => `
+                        <div class="relative w-16 h-16 rounded-xl overflow-hidden border border-amber-300/50 bg-black/40 shrink-0">
+                            <img src="${src}" class="w-full h-full object-cover">
+                            <button type="button" onclick="directSosSelectedImages.splice(${idx}, 1); renderDirectSosPreview();" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/85 text-white text-[10px] font-black flex items-center justify-center">✕</button>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        async function handleDirectSosImgSelected(input) {
+            const files = Array.from(input?.files || []);
+            if (!files.length) return;
+            const emptyFile = files.find(f => f.size === 0);
+            if (emptyFile) {
+                alert("Ảnh bạn vừa chọn đang 0 byte (chưa tải từ cloud). Bạn hãy chụp lại màn hình rồi chọn lại nhé!");
+                if (input) input.value = '';
+                return;
+            }
+            const btn = document.getElementById('directSosSubmitBtn');
+            const span = document.getElementById('directSosImgName');
+            isProcessingDirectSosImg = true;
+            if (btn) { btn.disabled = true; btn.innerText = "⏳ Đang nạp ảnh..."; }
+            if (span) {
+                span.innerText = "⏳ Đang nạp ảnh...";
+                span.className = "text-[11px] text-amber-200 font-bold truncate flex-1";
+            }
+            try {
+                for (const f of files) {
+                    if (directSosSelectedImages.length >= 3) {
+                        alert("Chỉ gửi tối đa 3 ảnh thôi nhé!");
+                        break;
+                    }
+                    const thumb = await readFileAsSmallThumb(f);
+                    if (thumb) {
+                        directSosSelectedImages.push(thumb);
+                    } else {
+                        alert("Không đọc được ảnh này, bạn thử chọn ảnh JPG/PNG khác nhé!");
+                    }
+                }
+            } finally {
+                isProcessingDirectSosImg = false;
+                if (btn) { btn.disabled = false; btn.innerText = "🆘 Gửi SOS Cho Palette Duyệt Tay"; }
+                if (input) input.value = '';
+                renderDirectSosPreview();
+            }
+        }
+
+        async function submitDirectSosProof() {
+            if (isSubmittingDirectSos || isProcessingDirectSosImg || !currentUser) return;
+            const targetChar = directSosTargetChar;
+            if (!targetChar) {
+                alert("Không tìm thấy thông tin nhân vật!");
+                return;
+            }
+            if (hasUserUsedHelpForChar(currentUser.username, targetChar.id) && !currentUser.isOwner) {
+                alert("Bạn đã gửi SOS nhờ duyệt cho nhân vật này rồi! Vui lòng đợi Palette xét duyệt nhé 💖");
+                return;
+            }
+            if (directSosSelectedImages.length === 0) {
+                alert("Vui lòng chọn ít nhất 1 ảnh để gửi cho Palette nhé!");
+                return;
             }
 
+            const note = (document.getElementById('directSosNoteInput')?.value || '').trim();
+            if (!note) {
+                alert("Vui lòng ghi kèm ghi chú lỗi cho Palette nhé!");
+                document.getElementById('directSosNoteInput')?.focus();
+                return;
+            }
+
+            const btn = document.getElementById('directSosSubmitBtn');
+            isSubmittingDirectSos = true;
+            if (btn) { btn.disabled = true; btn.innerText = "⏳ Đang gửi SOS cho Palette..."; }
+
             try {
-                const sosFbFile = document.getElementById(mode === 'fast' ? 'fastProofFbImg' : 'proofFbImg')?.files?.[0];
-                const sosCmtFile = document.getElementById(mode === 'fast' ? 'fastProofCmtImg' : 'proofDcImg')?.files?.[0];
-                const sosRawFb = mode === 'fast' ? cachedFastFbDataUrl : cachedFbDataUrl;
-                const sosRawCmt = mode === 'fast' ? cachedFastCmtDataUrl : cachedDcDataUrls[0];
-                const sosHashes = [
-                    ...(await computeExactProofImageHashes(sosFbFile, sosRawFb)),
-                    ...(await computeExactProofImageHashes(sosCmtFile, sosRawCmt))
-                ];
-                const sosUserKey = getCurrentUserKey() || currentUser.username.toLowerCase();
-
-                if (!currentUser.isOwner && sosHashes.length > 0) {
-                    const sosConflict = await findConflictUsedProofImage(sosUserKey, targetChar.id, sosHashes);
-                    if (sosConflict) {
-                        alert(`❌ Ảnh này bạn đã từng tải lên để duyệt cho "${sosConflict.charName}" rồi!\nKhông thể dùng lại ảnh cũ cho "${targetChar.name}", vui lòng chụp ảnh mới nhé.`);
-                        if (btn) {
-                            btn.disabled = false;
-                            btn.innerText = "🆘 Bị treo / Duyệt lỗi? Gửi SOS nhờ Palette duyệt tay";
-                        }
-                        return;
-                    }
-                }
-
-                let imagesList = [];
-                let fbThumb = "";
-                let cmtThumb = "";
-
-                // 1. Lấy từ phiên duyệt thất bại gần nhất
-                if (lastFailedProofContext && lastFailedProofContext.charId === targetChar.id && Array.isArray(lastFailedProofContext.images)) {
-                    const f = lastFailedProofContext.images.find(img => img.label && img.label.includes("tim"));
-                    const c = lastFailedProofContext.images.find(img => img.label && img.label.includes("cmt"));
-                    if (f && f.src) fbThumb = f.src;
-                    if (c && c.src) cmtThumb = c.src;
-                }
-
-                // 2. Nếu thiếu, đọc trực tiếp từ bộ nhớ đệm hoặc file đang chọn trong khung
-                if (!fbThumb) {
-                    fbThumb = sosRawFb
-                        ? await shrinkDataUrlForFirestore(sosRawFb, 650, 0.55)
-                        : await readFileAsSmallThumb(sosFbFile);
-                }
-                if (!cmtThumb) {
-                    cmtThumb = sosRawCmt
-                        ? await shrinkDataUrlForFirestore(sosRawCmt, 650, 0.55)
-                        : await readFileAsSmallThumb(sosCmtFile);
-                }
-
-                // 3. BẮT BUỘC ĐỦ CẢ 2 ẢNH ĐỂ CHỦ WEB DUYỆT TAY
-                if (!fbThumb || !cmtThumb) {
-                    alert("⚠️ Để gửi SOS cho Palette duyệt tay, bạn cần chọn đủ cả 2 ảnh:\n\n1. Ảnh thả tim bài viết Facebook (Bước 1)\n2. Ảnh bình luận Facebook có câu tỏ tình kèm mã (Bước 3)\n\nVui lòng kiểm tra lại 2 ảnh ở Bước 1 và Bước 3 rồi bấm lại nút SOS nhé!");
-                    if (btn) {
-                        btn.disabled = false;
-                        btn.innerText = "🆘 Bị treo / Duyệt lỗi? Gửi SOS nhờ Palette duyệt tay";
-                    }
-                    return;
-                }
-
-                imagesList = [
-                    { label: "Ảnh tim Facebook", src: fbThumb },
-                    { label: "Ảnh cmt Facebook", src: cmtThumb }
-                ];
-
-                if (sosHashes.length > 0) {
-                    await saveUsedProofImageHashes(sosUserKey, targetChar, sosHashes);
-                }
-
+                const imagesList = directSosSelectedImages.map((src, idx) => ({
+                    label: `Ảnh SOS ${idx + 1}`,
+                    src
+                }));
                 const now = new Date();
                 const timestampStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN');
-                const modeLbl = mode === 'fast' ? "Sắc Màu Nhanh Nhẹn (SOS)" : `Tô Màu: ${targetChar.name} (SOS)`;
-                const failReason = lastFailedProofContext?.failReason || "User chắc chắn gửi đúng hình nhưng máy từ chối / treo";
+                const modeLbl = directSosMode === 'fast' ? "Sắc Màu Nhanh Nhẹn (SOS)" : `Tô Màu: ${targetChar.name} (SOS)`;
 
                 await db.collection("manual_proof_requests").add({
                     username: currentUser.username,
@@ -9933,9 +10015,9 @@
                     avatar: getUserAvatarOrDefault(currentUser.username),
                     charId: targetChar.id,
                     charName: targetChar.name,
-                    mode: mode,
+                    mode: directSosMode,
                     modeLabel: modeLbl,
-                    failReason: failReason,
+                    failReason: note,
                     images: imagesList,
                     createdAt: now.getTime(),
                     timestamp: timestampStr
@@ -9943,45 +10025,49 @@
 
                 await markUserHelpUsedForChar(currentUser.username, targetChar.id);
 
-                logMemberActivity("Gửi SOS duyệt link 🆘", `Nhân vật: ${targetChar.name} (${modeLbl})`, "sos", {
+                logMemberActivity("Gửi SOS duyệt link 🆘", `Nhân vật: ${targetChar.name} · Ghi chú: ${note}`, "sos", {
                     accountKey: getCurrentUserKey(),
                     unlockedDocId: getCurrentUserUnlockedDocId(),
                     charId: targetChar.id,
                     charName: targetChar.name,
-                    failReason: failReason,
+                    failReason: note,
                     proofMode: modeLbl,
                     images: imagesList
                 });
 
                 triggerNotification(
                     "🆘 Có yêu cầu SOS Duyệt Link mới!",
-                    `${currentUser.username} vừa gửi SOS kèm ảnh nhờ duyệt lại cho "${targetChar.name}". Mở mục SOS & Duyệt Link để duyệt nhé!`,
+                    `${currentUser.username} vừa gửi SOS kèm ảnh cho "${targetChar.name}". Ghi chú: ${note}`,
                     OWNER_USER
                 );
 
                 sendPhonePushToOwner(
                     `🆘 SOS DUYỆT LINK: ${currentUser.username}`,
-                    `User gửi đúng hình nhưng máy từ chối tại "${targetChar.name}". Mở mục SOS & Duyệt Link để xem ảnh nhé!`,
+                    `Char: ${targetChar.name}\nGhi chú: ${note}`,
                     5
                 );
 
                 playPaletteTingSound();
-                updateDirectSosButtonUI(mode, targetChar.id);
+                updateDirectSosButtonUI(directSosMode, targetChar.id);
 
-                if (btn) {
-                    btn.disabled = true;
-                    btn.className = "w-full bg-emerald-500/25 border border-emerald-300/60 text-emerald-200 font-extrabold py-2.5 px-3 rounded-xl text-xs cursor-not-allowed";
-                    btn.innerText = "✓ Đã gửi sang Palette! Palette sẽ duyệt trong mục Duyệt Link nhé 💖";
-                }
-                alert("✓ Đã gửi sang Palette thành công! Palette sẽ xem ảnh và duyệt trong mục SOS & Duyệt Link cho bạn nhé 💖");
+                isSubmittingDirectSos = false;
+                closeDirectSosModal();
+                alert("✓ Đã gửi ảnh kèm ghi chú lỗi sang Palette thành công! Palette sẽ xem và duyệt trong mục SOS & Duyệt Link cho bạn nhé 💖");
             } catch (err) {
                 console.error("Lỗi gửi SOS:", err);
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerText = "🆘 Thử gửi lại SOS";
-                }
                 alert("Chưa thể gửi SOS lúc này: " + (err?.message || "Vui lòng kiểm tra lại kết nối mạng nhé!"));
+            } finally {
+                isSubmittingDirectSos = false;
+                if (btn) { btn.disabled = false; btn.innerText = "🆘 Gửi SOS Cho Palette Duyệt Tay"; }
             }
+        }
+
+        function triggerDirectSosHelp(mode, btnId) {
+            openDirectSosModal(mode, '');
+        }
+
+        function triggerSosWithConfirm(mode, charId, overrideBtnId = '') {
+            openDirectSosModal(mode, charId);
         }
 
         function buildHelpBoxHtml(btnId, charId) {
@@ -16995,6 +17081,17 @@
                     matched++;
                 }
             }
+            const isFbTruncated = fbNorm.includes('xem them') || fbNorm.includes('see more');
+            if (isFbTruncated && tagWords.length >= 6) {
+                const visiblePrefix = tagWords.slice(0, Math.max(4, Math.ceil(tagWords.length * 0.55)));
+                let prefixMatched = 0;
+                for (const pw of visiblePrefix) {
+                    if (fbNorm.includes(pw) || compactOcr.includes(pw) || fbWords.some(fw => isFuzzyWordMatch(fw, pw))) {
+                        prefixMatched++;
+                    }
+                }
+                if (prefixMatched >= Math.ceil(visiblePrefix.length * 0.7)) return true;
+            }
             const required = tagWords.length <= 2 ? tagWords.length : Math.max(2, Math.ceil(tagWords.length * 0.65));
             return matched >= required;
         }
@@ -17468,9 +17565,21 @@
                 let hasPostTag = checkFbTagCandidates(fbTextRaw);
 
                 if (!hasPostTag && (job.targetPostTag || (job.tagCandidates && job.tagCandidates.length))) {
+                    if (fbSmart && fbSmart.isDark) {
+                        setProgress(48, "Đang đọc lại vùng chữ gốc phía trên...");
+                        const rawTopOcr = await runTesseractOCR(job.fbDataUrl);
+                        if (rawTopOcr?.data?.text) {
+                            fbTextRaw += "\n" + rawTopOcr.data.text;
+                            hasPostTag = checkFbTagCandidates(fbTextRaw);
+                        }
+                    }
+                }
+
+                if (!hasPostTag && (job.targetPostTag || (job.tagCandidates && job.tagCandidates.length))) {
                     const fbStrips = [
-                        [0, 1.0, 1150, 52, "Đang quét nét lại vùng Tag..."],
-                        [0.04, 0.56, 1200, 55, "Đang phóng nét phần trên bài viết..."],
+                        [0.05, 0.42, 1200, 52, "Đang quét riêng vùng Tag phía trên..."],
+                        [0, 1.0, 1150, 54, "Đang quét nét lại vùng Tag..."],
+                        [0.04, 0.56, 1200, 56, "Đang phóng nét phần trên bài viết..."],
                         [0.42, 0.94, 1200, 58, "Đang phóng nét phần dưới bài viết..."]
                     ];
                     for (const [y0, y1, wMax, pct, msg] of fbStrips) {
@@ -17778,8 +17887,12 @@
             feedbackBox.classList.remove('hidden');
 
             try {
+                const normalCheckKeyTmp = getCurrentUserKey() || currentUser.username.toLowerCase();
                 let fbDataUrl = cachedFbDataUrl;
                 if (!fbDataUrl && fbFileInput?.files?.[0]) fbDataUrl = await processImageForFastOCR(fbFileInput.files[0]);
+                if (!fbDataUrl && activeChar?.id) {
+                    fbDataUrl = safeParseLocalJson(getProofStep1StorageKey(normalCheckKeyTmp, 'normal', activeChar.id), null)?.dataUrl || "";
+                }
                 if (!fbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
 
                 let cmtDataUrl = cachedDcDataUrls[0];
@@ -17895,8 +18008,12 @@
                 if (!fastTargetChar) fastTargetChar = characters.find(c => isFastCharActive(c)) || activeChar;
                 if (!fastTargetChar) throw new Error("Không tìm thấy dữ liệu nhân vật!");
 
+                const fastCheckKeyTmp = getCurrentUserKey() || currentUser.username.toLowerCase();
                 let fastFbDataUrl = cachedFastFbDataUrl;
                 if (!fastFbDataUrl && fbFileInput?.files?.[0]) fastFbDataUrl = await processImageForFastOCR(fbFileInput.files[0]);
+                if (!fastFbDataUrl && fastTargetChar?.id) {
+                    fastFbDataUrl = safeParseLocalJson(getProofStep1StorageKey(fastCheckKeyTmp, 'fast', fastTargetChar.id), null)?.dataUrl || "";
+                }
                 if (!fastFbDataUrl) throw new Error("Không đọc được tệp ảnh ở bước 1. Hãy chụp lại ảnh màn hình JPG/PNG nhé!");
 
                 let fastCmtDataUrl = cachedFastCmtDataUrl;
@@ -17966,9 +18083,11 @@
             if (strictAppUi.some(bad => norm.includes(bad))) return true;
 
             const compact = norm.replace(/\s+/g, '');
-            const hasClearFbUi = compact.includes('binhluanduoiten') || compact.includes('binhluanvoitucach')
-                || compact.includes('vietbinhluan') || compact.includes('commentas')
-                || compact.includes('writeacomment') || compact.includes('palettesohoa');
+            const hasClearFbUi = compact.includes('binhluanduoiten') || compact.includes('luanduoiten')
+                || compact.includes('binhluanvoitucach') || compact.includes('vietbinhluan')
+                || compact.includes('commentas') || compact.includes('writeacomment')
+                || compact.includes('palettesohoa') || compact.includes('luotchiase')
+                || (compact.includes('traloi') && (compact.includes('tacgia') || compact.includes('nguoitheodoi') || compact.includes('vuaxong')));
             if (hasClearFbUi) return false;
 
             const otherApps = ['discord', 'zalo', 'messenger', 'tiktok', 'instagram', 'telegram', 'whatsapp', 'snapchat'];
@@ -18047,7 +18166,9 @@
         const FB_COMMENT_BOX_PHRASES = [
             // Bản tiếng Việt (App Android/iOS, Web Desktop, Mobile Web, FB Lite)
             "binh luan duoi ten",
+            "luan duoi ten",
             "binh luan voi tu cach",
+            "luan voi tu cach",
             "binh luan voi ten",
             "viet binh luan",
             "viet binh luan cong khai",
@@ -19941,8 +20062,6 @@
 
         function openFbSampleGateModal(mode = 'normal') {
             activeFbSampleGateMode = (mode === 'fast') ? 'fast' : 'normal';
-            const inputEl = document.getElementById(activeFbSampleGateMode === 'fast' ? 'fastProofFbImg' : 'proofFbImg');
-            if (inputEl) inputEl.value = '';
 
             const labelEl = document.getElementById('fbSampleGateProceedLabel');
             if (labelEl) {
@@ -20084,7 +20203,10 @@
         let cachedFastCmtDataUrl = "";
         let pendingFastCmtPromise = null;
 
+        let fastFbPickSeq = 0;
+
         async function handleFastFbFileSelected(input) {
+            const seq = ++fastFbPickSeq;
             const file = input?.files?.[0];
             const span = document.getElementById('fastProofFbImgName');
             if (!file) {
@@ -20096,6 +20218,14 @@
                 }
                 return;
             }
+            if (file.size === 0) {
+                cachedFastFbDataUrl = "";
+                if (span) {
+                    span.innerText = "⚠️ Ảnh 0 byte (chưa tải từ cloud)";
+                    span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                }
+                return;
+            }
             if (span) {
                 span.innerText = "⏳ Đang nạp ảnh: " + (file.name || "1 ảnh");
                 span.className = "text-[11px] text-amber-200 font-bold truncate flex-1";
@@ -20103,21 +20233,27 @@
 
             const readTask = Promise.race([
                 processImageForFastOCR(file),
-                new Promise(resolve => setTimeout(() => resolve(""), 5000))
+                new Promise(resolve => setTimeout(() => resolve(""), 10000))
             ]).then(async res => {
                 if (res) return res;
                 return await compressUploadedImage(file, 900, 0.7).catch(() => "");
             }).catch(() => "");
 
             pendingFastFbPromise = readTask.then(res => {
+                if (seq !== fastFbPickSeq) return cachedFastFbDataUrl;
                 cachedFastFbDataUrl = res || "";
                 const fCharId = (fastTargetChar || activeChar)?.id;
                 if (cachedFastFbDataUrl && fCharId) {
                     saveProofStep1TempImage('fast', fCharId, cachedFastFbDataUrl);
                 }
                 if (span) {
-                    span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
-                    span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                    if (cachedFastFbDataUrl) {
+                        span.innerText = "✓ " + (file.name || "1 ảnh đã chọn");
+                        span.className = "text-[11px] text-emerald-300 font-extrabold truncate flex-1";
+                    } else {
+                        span.innerText = "⚠️ Không đọc được ảnh này, chọn ảnh JPG/PNG khác nhé";
+                        span.className = "text-[11px] text-amber-300 font-bold truncate flex-1";
+                    }
                 }
                 return cachedFastFbDataUrl;
             });
