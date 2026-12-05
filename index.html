@@ -7650,13 +7650,27 @@
                     if (isOwnerUsername(u)) return;
                     if (haveActs.has(act.id) || dismissed.has(`act:${act.id}`)) return;
 
-                    const ts = Number(act.createdAt) || Date.now();
+                    const rawTs = getExactItemTimestampMs(act) || Date.now();
+                    const ts = rawTs > Date.now() + 120000 ? Date.now() : rawTs;
                     const liveFloor = Number(window.ownerLiveFromV2Ts) || 0;
                     if (liveFloor > 0 && ts < liveFloor) return;
 
+                    const uLow = u.trim().toLowerCase();
+                    const regIdMatch = `reg-${(act.accountKey || uLow)}`;
                     const alreadyHasNotif = [...currentLogs, ...toAdd].some(x => {
                         if (x.activityId && x.activityId === act.id) return true;
-                        if (x.id === `act-live-${act.id}` || x.id === `act-fail-${act.id}` || x.id === `restored-6h-${act.id}` || x.id === `restored-fail-${act.id}`) return true;
+                        if (act.sourceReqId && x.sourceReqId && x.sourceReqId === act.sourceReqId) return true;
+                        if (x.id === `act-live-${act.id}` || x.id === `act-fail-${act.id}` || x.id === `act-bug-${act.id}` || x.id === `restored-6h-${act.id}` || x.id === `restored-fail-${act.id}`) return true;
+                        if (cat === 'other' && (act.title || '').includes('gia nhập') && (x.id === regIdMatch || ((x.title || '').includes('gia nhập') && (x.body || '').toLowerCase().includes(uLow)))) return true;
+                        const xTs = getExactItemTimestampMs(x);
+                        if (Math.abs(xTs - ts) < 30000) {
+                            const xText = `${x.title || ''} ${x.body || ''}`.toLowerCase();
+                            if (xText.includes(uLow)) {
+                                if (cat === 'link' && (x.title || '').toLowerCase().includes('mở')) return true;
+                                if (cat === 'comment' && ((x.title || '').toLowerCase().includes('bình luận') || (x.title || '').toLowerCase().includes('trả lời') || (x.title || '').toLowerCase().includes('ping'))) return true;
+                                if (cat === 'other' && (act.title || '').includes('Điểm danh') && (x.title || '').toLowerCase().includes('điểm danh')) return true;
+                            }
+                        }
                         return false;
                     });
                     if (alreadyHasNotif) return;
@@ -7831,8 +7845,15 @@
                 const docData = doc.exists ? (doc.data() || {}) : {};
                 const rawLogs = sortLogsNewestFirst(docData.logs || []);
                 const ownerFloor = isOwnerUsername(username) ? (Number(window.ownerLiveFromV2Ts) || Number(localStorage.getItem('palette_owner_live_v3_ts')) || 0) : 0;
-                const newLogs = ownerFloor > 0
-                    ? rawLogs.filter(item => getExactItemTimestampMs(item) >= ownerFloor && !String(item.body || '').includes('(Hồi từ lịch sử)'))
+                const newLogs = isOwnerUsername(username)
+                    ? rawLogs.filter(item => {
+                        if (String(item.body || '').includes('(Hồi từ lịch sử)')) return false;
+                        if (item.activityId && window.ownerDismissedActIds?.has(String(item.activityId))) return false;
+                        if (item.sourceReqId && window.ownerDismissedActIds?.has(`req:${item.sourceReqId}`)) return false;
+                        const ts = getExactItemTimestampMs(item);
+                        if (ownerFloor > 0 && ts < ownerFloor) return false;
+                        return true;
+                    })
                     : rawLogs;
                 window.userDismissedNotifyKeys[uKey] = Array.isArray(docData.dismissedKeys) ? docData.dismissedKeys : [];
                 const latest = newLogs[0];
@@ -7960,7 +7981,13 @@
             const actBadge = document.getElementById('ownerUnreadActivityBadge');
             const navBadge = document.getElementById('navUnreadNotifyBadge');
             const ownerLogs = userNotificationLogs[OWNER_USER.toLowerCase()] || [];
-            const unreadLogsCount = isOwner ? ownerLogs.filter(item => getExactItemTimestampMs(item) > ownerAckNotifTs).length : 0;
+            const nowBadgeCap = Date.now() + 120000;
+            const unreadLogsCount = isOwner
+                ? ownerLogs.filter(item => {
+                    const ts = getExactItemTimestampMs(item);
+                    return ts > ownerAckNotifTs && ts <= nowBadgeCap;
+                }).length
+                : 0;
 
             if (actBadge) {
                 if (isOwner && ownerUnreadActivitiesCount > 0) {
@@ -8067,10 +8094,12 @@
                 if (remoteSeen > localSeen) {
                     localStorage.setItem(ownerSeenActTsKey, String(remoteSeen));
                 }
-                if (memberActivities.length > 0) {
-                    ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
-                    updateOwnerUnreadActivityBadge();
-                }
+                const nowActCap = Date.now() + 120000;
+                ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => {
+                    const ts = getExactItemTimestampMs(a);
+                    return ts > ownerAckActTs && ts <= nowActCap;
+                }).length;
+                updateOwnerUnreadActivityBadge();
             }, () => {});
 
             const notifyOwnerForActivity = (act) => {
@@ -8152,10 +8181,11 @@
                 }
 
                 if (!prevIds) {
+                    const nowMissedCap = Date.now() + 120000;
                     const missedActs = memberActivities.filter(a => {
                         if (notifiedOwnerActivityIds.has(a.id)) return false;
-                        const ts = Number(a.createdAt) || 0;
-                        return ts >= liveFloorTs && savedSeenTs > 0 && ts > savedSeenTs;
+                        const ts = getExactItemTimestampMs(a);
+                        return ts >= liveFloorTs && ts <= nowMissedCap && savedSeenTs > 0 && ts > savedSeenTs;
                     });
                     missedActs.forEach(a => notifiedOwnerActivityIds.add(a.id));
                     if (missedActs.length === 1) {
@@ -8333,40 +8363,47 @@
                 window.ownerLiveFromV2Ts = sinceTs;
                 window._ownerLiveV2Ready = true;
                 try { localStorage.setItem('palette_owner_live_v3_ts', String(sinceTs)); } catch (_) {}
+                const ownerKeySync = OWNER_USER.toLowerCase();
+                if (Array.isArray(userNotificationLogs[ownerKeySync])) {
+                    userNotificationLogs[ownerKeySync] = userNotificationLogs[ownerKeySync].filter(item => {
+                        if (item.activityId && window.ownerDismissedActIds?.has(String(item.activityId))) return false;
+                        if (item.sourceReqId && window.ownerDismissedActIds?.has(`req:${item.sourceReqId}`)) return false;
+                        return getExactItemTimestampMs(item) >= sinceTs;
+                    });
+                    updateOwnerUnreadActivityBadge();
+                }
                 window.startOwnerLiveActivitiesStream(sinceTs);
                 renderUserNotifications();
             })();
 
             const isUsersModalOpen = () => !document.getElementById('registeredUsersModal')?.classList.contains('hidden');
 
-            // Đọc đúng tổng số thành viên chỉ tốn 1–2 reads (không tải 2000 hồ sơ)
+            // Đọc đúng 100% tổng số thành viên thực tế từ collection "users" (Compat SDK không hỗ trợ .count())
+            try { localStorage.removeItem('palette_exact_total_users'); localStorage.removeItem('palette_exact_users_sync_at'); } catch (_) {}
             window.syncExactMemberCountLightweight = async (forceServer = false) => {
                 if (!checkIsOwnerAccount()) return;
-                const lastSync = Number(localStorage.getItem('palette_exact_users_sync_at')) || 0;
-                const cachedCnt = Number(localStorage.getItem('palette_exact_total_users')) || 0;
+                const lastSync = Number(localStorage.getItem('palette_exact_users_v2_sync_at')) || 0;
+                const cachedCnt = Number(localStorage.getItem('palette_exact_total_users_v2')) || 0;
                 if (cachedCnt > 0) {
                     window.exactTotalMembersCount = cachedCnt;
                     updateRegisteredUsersCountUI();
                 }
-                if (!forceServer && cachedCnt > 0 && (Date.now() - lastSync < 6 * 60 * 60 * 1000)) return;
+                if (!forceServer && cachedCnt > 0 && (Date.now() - lastSync < 12 * 60 * 60 * 1000)) return;
                 try {
-                    let countVal = 0;
-                    if (typeof db.collection("users").count === 'function') {
-                        const aggSnap = await db.collection("users").count().get();
-                        countVal = Number(aggSnap?.data?.()?.count) || 0;
-                    }
-                    if (countVal <= 0) {
-                        const statSnap = await db.collection("settings").doc("user_stats").get();
-                        if (statSnap.exists) countVal = Number(statSnap.data()?.totalMembers) || 0;
-                    } else {
-                        db.collection("settings").doc("user_stats").set({ totalMembers: countVal, updatedAt: Date.now() }, { merge: true }).catch(() => {});
-                    }
+                    const uSnap = await db.collection("users").get({ source: 'server' }).catch(() => db.collection("users").get());
+                    uSnap.forEach(doc => { registeredUsers[doc.id] = doc.data(); });
+                    const countVal = Math.max(uSnap.size, Object.keys(registeredUsers).length);
                     if (countVal > 0) {
                         window.exactTotalMembersCount = countVal;
                         try {
-                            localStorage.setItem('palette_exact_total_users', String(countVal));
-                            localStorage.setItem('palette_exact_users_sync_at', String(Date.now()));
+                            localStorage.setItem('palette_exact_total_users_v2', String(countVal));
+                            localStorage.setItem('palette_exact_users_v2_sync_at', String(Date.now()));
                         } catch (_) {}
+                        db.collection("settings").doc("user_stats").set({
+                            totalMembers: countVal,
+                            syncedFullAt: Date.now(),
+                            updatedAt: Date.now()
+                        }, { merge: true }).catch(() => {});
                         updateRegisteredUsersCountUI();
                         if (isUsersModalOpen()) renderUsersModalContent();
                     }
@@ -8389,10 +8426,10 @@
                 });
                 isFirstNewUsersSnap = false;
                 if (newlyJoined.length > 0) {
-                    const curTotal = Number(window.exactTotalMembersCount || localStorage.getItem('palette_exact_total_users') || 0);
+                    const curTotal = Number(window.exactTotalMembersCount || localStorage.getItem('palette_exact_total_users_v2') || 0);
                     if (curTotal > 0) {
                         window.exactTotalMembersCount = curTotal + newlyJoined.length;
-                        try { localStorage.setItem('palette_exact_total_users', String(window.exactTotalMembersCount)); } catch (_) {}
+                        try { localStorage.setItem('palette_exact_total_users_v2', String(window.exactTotalMembersCount)); } catch (_) {}
                     }
                 }
                 updateRegisteredUsersCountUI();
@@ -8498,9 +8535,14 @@
                     uSnap.forEach(doc => { registeredUsers[doc.id] = doc.data(); });
                     window.exactTotalMembersCount = Object.keys(registeredUsers).length;
                     try {
-                        localStorage.setItem('palette_exact_total_users', String(window.exactTotalMembersCount));
-                        localStorage.setItem('palette_exact_users_sync_at', String(Date.now()));
+                        localStorage.setItem('palette_exact_total_users_v2', String(window.exactTotalMembersCount));
+                        localStorage.setItem('palette_exact_users_v2_sync_at', String(Date.now()));
                     } catch (_) {}
+                    db.collection("settings").doc("user_stats").set({
+                        totalMembers: window.exactTotalMembersCount,
+                        syncedFullAt: Date.now(),
+                        updatedAt: Date.now()
+                    }, { merge: true }).catch(() => {});
                     pSnap.forEach(doc => {
                         const d = doc.data() || { count: 0 };
                         userPencilsData[doc.id.toLowerCase()] = {
@@ -8857,20 +8899,24 @@
             
             const dismissKeys = new Set(window.userDismissedNotifyKeys?.[ownerKey] || []);
             if (logId) dismissKeys.add(logId);
-            if (actId) dismissKeys.add(`act:${actId}`);
+            if (actId) {
+                dismissKeys.add(`act:${actId}`);
+                addOwnerDismissedActIds([String(actId)]);
+                memberActivities = memberActivities.filter(a => a.id !== actId);
+                updateActivitiesBadgeUI();
+            }
             const nextDismissed = Array.from(dismissKeys).slice(-400);
 
             userNotificationLogs[ownerKey] = nextLogs;
             if (!window.userDismissedNotifyKeys) window.userDismissedNotifyKeys = {};
             window.userDismissedNotifyKeys[ownerKey] = nextDismissed;
+            updateOwnerUnreadActivityBadge();
             renderUserNotifications();
 
             try {
                 await db.collection("notifications").doc(ownerKey).set({ logs: nextLogs, dismissedKeys: nextDismissed }, { merge: true });
                 if (actId) {
-                    await db.collection("activities").doc(actId).delete().catch(() => {});
-                    memberActivities = memberActivities.filter(a => a.id !== actId);
-                    updateActivitiesBadgeUI();
+                    db.collection("activities").doc(actId).delete().catch(() => {});
                 }
             } catch (err) {
                 console.warn("Lỗi xóa thông báo lỗi:", err);
@@ -8895,18 +8941,27 @@
 
             const nextLogs = curLogs.filter(item => !isFail(item));
             const dismissKeys = new Set(window.userDismissedNotifyKeys?.[ownerKey] || []);
+            const actIdsToDismiss = [];
             failItems.forEach(item => {
                 const k = getNotifUniqueKey(item);
                 if (k) dismissKeys.add(k);
                 if (item.id) dismissKeys.add(item.id);
-                if (item.activityId) dismissKeys.add(`act:${item.activityId}`);
-                if (item.sourceReqId) dismissKeys.add(`req:${item.sourceReqId}`);
+                if (item.activityId) {
+                    dismissKeys.add(`act:${item.activityId}`);
+                    actIdsToDismiss.push(String(item.activityId));
+                }
+                if (item.sourceReqId) {
+                    dismissKeys.add(`req:${item.sourceReqId}`);
+                    actIdsToDismiss.push(`req:${item.sourceReqId}`);
+                }
             });
+            if (actIdsToDismiss.length > 0) addOwnerDismissedActIds(actIdsToDismiss);
             const nextDismissed = Array.from(dismissKeys).slice(-400);
 
             userNotificationLogs[ownerKey] = nextLogs;
             if (!window.userDismissedNotifyKeys) window.userDismissedNotifyKeys = {};
             window.userDismissedNotifyKeys[ownerKey] = nextDismissed;
+            updateOwnerUnreadActivityBadge();
             renderUserNotifications();
             try {
                 await db.collection("notifications").doc(ownerKey).set({ logs: nextLogs, dismissedKeys: nextDismissed }, { merge: true });
@@ -8940,9 +8995,10 @@
 
             // Cập nhật số đếm và hành động nút Xóa tất cả theo tab đang lọc
             const clearBtn = listContainer.parentElement?.querySelector('button[onclick*="clearUserNotifications"], button[onclick*="clearNotificationsOrActivities"]');
+            const trackedOwnerActs = currentUser.isOwner ? getTrackedActivitiesSinceBaseline() : [];
             if (currentUser.isOwner) {
                 if (ownerNotifyFilter === 'activities') {
-                    countEl.innerText = memberActivities.length;
+                    countEl.innerText = trackedOwnerActs.length;
                     if (clearBtn) {
                         clearBtn.setAttribute('onclick', 'clearAllActivitiesLog()');
                         clearBtn.innerText = 'Xóa tất cả HĐ';
@@ -8975,7 +9031,7 @@
                             Tất cả (${logs.length})
                         </button>
                         <button type="button" onclick="setOwnerNotifyFilter('activities')" class="flex-1 py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition ${ownerNotifyFilter === 'activities' ? 'bg-amber-500/40 text-white border border-amber-300/60 shadow' : 'bg-white/5 text-amber-200/80 border border-white/10 hover:bg-white/10'}">
-                            ⚡ Hoạt động (${memberActivities.length})
+                            ⚡ Hoạt động (${trackedOwnerActs.length})
                         </button>
                         <button type="button" onclick="setOwnerNotifyFilter('fail')" class="flex-1 py-1 px-1.5 rounded-xl text-[10px] font-extrabold transition ${ownerNotifyFilter === 'fail' ? 'bg-red-500/40 text-white border border-red-300/60 shadow' : 'bg-white/5 text-red-200/80 border border-white/10 hover:bg-white/10'}">
                             ❌ Lỗi (${failCount})
@@ -8997,12 +9053,12 @@
             }
 
             if (currentUser.isOwner && ownerNotifyFilter === 'activities') {
-                if (memberActivities.length === 0) {
+                if (trackedOwnerActs.length === 0) {
                     listContainer.innerHTML = `<div class="text-xs text-sky-200/60 italic text-center py-5">Chưa có hoạt động nào của thành viên.</div>`;
                     return;
                 }
                 const actLimit = window._userNotifActsLimit || 50;
-                memberActivities.slice(0, actLimit).forEach(act => {
+                trackedOwnerActs.slice(0, actLimit).forEach(act => {
                     const el = document.createElement('div');
                     const targetChar = findCharForActivity(act);
                     el.className = `bg-white/5 border border-white/10 p-2.5 rounded-xl text-xs space-y-1 ${targetChar ? 'cursor-pointer hover:border-pink-300/60' : ''}`;
@@ -9018,11 +9074,11 @@
                     `;
                     listContainer.appendChild(el);
                 });
-                if (memberActivities.length > actLimit) {
+                if (trackedOwnerActs.length > actLimit) {
                     const moreActBtn = document.createElement('button');
                     moreActBtn.type = "button";
                     moreActBtn.className = "w-full mt-1 bg-white/10 hover:bg-white/20 border border-white/15 text-sky-200 font-bold py-2 rounded-xl text-[11px] active:scale-95 transition";
-                    moreActBtn.innerText = `Xem thêm 50 hoạt động cũ hơn (còn ${memberActivities.length - actLimit}) ▾`;
+                    moreActBtn.innerText = `Xem thêm 50 hoạt động cũ hơn (còn ${trackedOwnerActs.length - actLimit}) ▾`;
                     moreActBtn.onclick = () => {
                         window._userNotifActsLimit = actLimit + 50;
                         renderUserNotifications();
@@ -9201,13 +9257,14 @@
         async function deleteSingleFailedActItem(actId) {
             if (!checkIsOwnerAccount() || !actId) return;
             try {
-                await db.collection("activities").doc(actId).delete();
+                addOwnerDismissedActIds([String(actId)]);
                 memberActivities = memberActivities.filter(a => a.id !== actId);
                 updateActivitiesBadgeUI();
                 renderAdminPendingLinkReviews();
                 if (!document.getElementById('registeredUsersModal')?.classList.contains('hidden')) {
                     renderUsersModalContent();
                 }
+                db.collection("activities").doc(actId).delete().catch(() => {});
             } catch (err) {
                 alert("Chưa thể xóa mục này: " + (err?.message || ""));
             }
@@ -9224,17 +9281,21 @@
             if (!confirm(`Xác nhận dọn sạch ${resolvedActs.length} mục lỗi của những bạn hiện đã lấy được link rồi?`)) return;
 
             try {
-                for (let i = 0; i < resolvedActs.length; i += 400) {
-                    const batch = db.batch();
-                    resolvedActs.slice(i, i + 400).forEach(act => {
-                        batch.delete(db.collection("activities").doc(act.id));
-                    });
-                    await batch.commit();
-                }
-                const removedSet = new Set(resolvedActs.map(a => a.id));
+                const removedIds = resolvedActs.map(a => String(a.id)).filter(Boolean);
+                addOwnerDismissedActIds(removedIds);
+                const removedSet = new Set(removedIds);
                 memberActivities = memberActivities.filter(a => !removedSet.has(a.id));
                 updateActivitiesBadgeUI();
                 renderAdminPendingLinkReviews();
+                try {
+                    for (let i = 0; i < resolvedActs.length; i += 400) {
+                        const batch = db.batch();
+                        resolvedActs.slice(i, i + 400).forEach(act => {
+                            batch.delete(db.collection("activities").doc(act.id));
+                        });
+                        await batch.commit();
+                    }
+                } catch (_) {}
                 playPaletteTingSound();
                 alert(`✓ Đã dọn sạch ${resolvedActs.length} mục đã lấy được link!`);
             } catch (err) {
@@ -10928,6 +10989,7 @@
             window.userDismissedNotifyKeys[uKey] = nextDismissed;
             lastKnownNotificationTimeKey = "";
             db.collection("notifications").doc(uKey).set({ logs: [], dismissedKeys: nextDismissed }, { merge: true });
+            if (isOwnerUsername(currentUser.username)) markOwnerNotificationsAsRead();
             renderUserNotifications();
         }
 
@@ -11316,7 +11378,7 @@
 
         function updateRegisteredUsersCountUI() {
             const memCount = Object.keys(registeredUsers).length;
-            const cachedTotal = Number(window.exactTotalMembersCount || localStorage.getItem('palette_exact_total_users') || 0);
+            const cachedTotal = Number(window.exactTotalMembersCount || localStorage.getItem('palette_exact_total_users_v2') || 0);
             const count = Math.max(memCount, cachedTotal);
             const badge = document.getElementById('registeredUserCountBadge');
             if (badge) badge.innerText = count;
@@ -11497,10 +11559,15 @@
             return getExactItemTimestampMs(item);
         }
 
-        // Sắp xếp MỚI NHẤT lên hàng đầu tiên, cũ dần xuống dưới
+        // Sắp xếp MỚI NHẤT lên hàng đầu tiên, cũ dần xuống dưới (chặn tin lệch giờ tương lai ghim lên đầu)
         function sortLogsNewestFirst(logs) {
             if (!Array.isArray(logs)) return [];
-            return [...logs].sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
+            const capMs = Date.now() + 120000;
+            const safeSortMs = (item) => {
+                const ms = getExactItemTimestampMs(item);
+                return (ms > capMs && !item?.serverCreatedAt) ? 0 : ms;
+            };
+            return [...logs].sort((a, b) => safeSortMs(b) - safeSortMs(a));
         }
 
         // Hàm tính thời gian hiển thị chính xác (Dùng cho cả cmt và hoạt động)
@@ -11760,7 +11827,7 @@
             container.innerHTML = '';
 
             const userKeys = Object.keys(registeredUsers);
-            const totalUsers = Math.max(userKeys.length, Number(window.exactTotalMembersCount || localStorage.getItem('palette_exact_total_users') || 0));
+            const totalUsers = Math.max(userKeys.length, Number(window.exactTotalMembersCount || localStorage.getItem('palette_exact_total_users_v2') || 0));
 
             // Cập nhật số đếm trên 2 nút tab an toàn
             const btnReg = document.getElementById('tabBtnRegistered');
@@ -13615,10 +13682,17 @@
                     document.getElementById('authModal').classList.add('hidden');
                     document.body.classList.remove('overflow-hidden');
                     applyLogin(newUser);
+                    const regTs = Date.now();
                     await Promise.race([
                         Promise.all([
                             logMemberActivity("Thành viên mới gia nhập ✨", `Tài khoản: ${username}`),
-                            triggerNotification("✨ Thành viên mới gia nhập!", `${username} vừa đăng ký tài khoản mới trên web.`, OWNER_USER),
+                            prependLogToUserNotifications(OWNER_USER, {
+                                id: `reg-${targetAccountKey}`,
+                                title: "✨ Thành viên mới gia nhập!",
+                                body: `${username} vừa đăng ký tài khoản mới trên web.`,
+                                time: new Date(regTs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date(regTs).toLocaleDateString('vi-VN'),
+                                createdAt: regTs
+                            }, 200),
                             sendPhonePushToOwner("✨ Thành viên mới!", `${username} vừa đăng ký tài khoản mới`, 3)
                         ]),
                         new Promise(res => setTimeout(res, 2500))
