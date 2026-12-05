@@ -7644,6 +7644,7 @@
                 actsList.forEach(act => {
                     if (!act || !act.id) return;
                     if (String(act.details || '').includes('(Hồi từ lịch sử)')) return;
+                    if (isOwnerActivityDismissed(act)) return;
                     const cat = getActivityCategory(act);
                     const u = act.username || '';
                     if (isOwnerUsername(u)) return;
@@ -7896,6 +7897,39 @@
             });
         }
 
+        window.ownerDismissedActIds = new Set(safeParseLocalJson('palette_owner_dismissed_act_ids', []));
+        function isOwnerActivityDismissed(act) {
+            if (!act) return false;
+            const set = window.ownerDismissedActIds;
+            if (!set || set.size === 0) return false;
+            if (act.id && set.has(String(act.id))) return true;
+            if (act.sourceReqId && set.has(`req:${act.sourceReqId}`)) return true;
+            return false;
+        }
+        function mergeOwnerDismissedActIds(ids = []) {
+            if (!Array.isArray(ids) || ids.length === 0) return false;
+            const set = window.ownerDismissedActIds || new Set();
+            let changed = false;
+            ids.forEach(id => {
+                const s = String(id || '').trim();
+                if (s && !set.has(s)) { set.add(s); changed = true; }
+            });
+            if (changed) {
+                const arr = Array.from(set).slice(-800);
+                window.ownerDismissedActIds = new Set(arr);
+                try { localStorage.setItem('palette_owner_dismissed_act_ids', JSON.stringify(arr)); } catch (_) {}
+            }
+            return changed;
+        }
+        function addOwnerDismissedActIds(ids = []) {
+            if (!mergeOwnerDismissedActIds(ids)) return;
+            if (checkIsOwnerAccount()) {
+                db.collection("settings").doc("owner_notify_state").set({
+                    dismissedActIds: Array.from(window.ownerDismissedActIds)
+                }, { merge: true }).catch(() => {});
+            }
+        }
+
         let ownerUnreadActivitiesCount = 0;
         let ownerAckActTs = Math.min(Number(localStorage.getItem('palette_owner_ack_act_ts')) || 0, Date.now());
         let ownerAckNotifTs = Math.min(Number(localStorage.getItem('palette_owner_ack_notif_ts')) || 0, Date.now());
@@ -7983,23 +8017,36 @@
             db.collection("settings").doc("owner_notify_state").onSnapshot((doc) => {
                 if (!doc.exists) return;
                 const d = doc.data() || {};
-                const remoteLiveV2 = Number(d.liveFromV2Ts) || 0;
-                if (remoteLiveV2 > (window.ownerLiveFromV2Ts || 0) && window._ownerLiveV2Ready) {
-                    window.ownerLiveFromV2Ts = remoteLiveV2;
-                    try { localStorage.setItem('palette_owner_live_v2_ts', String(remoteLiveV2)); } catch (_) {}
-                    memberActivities = memberActivities.filter(a => getExactItemTimestampMs(a) >= remoteLiveV2);
+                let shouldRefreshUi = false;
+                if (Array.isArray(d.dismissedActIds) && mergeOwnerDismissedActIds(d.dismissedActIds)) {
+                    memberActivities = memberActivities.filter(a => !isOwnerActivityDismissed(a));
+                    shouldRefreshUi = true;
+                }
+                const nowCap = Date.now();
+                const rawRemoteLive = Math.max(Number(d.liveFromV3Ts) || 0, Number(d.liveFromV2Ts) || 0);
+                const remoteLive = rawRemoteLive > nowCap + 60000 ? nowCap : rawRemoteLive;
+                if (remoteLive > (window.ownerLiveFromV2Ts || 0) && window._ownerLiveV2Ready) {
+                    window.ownerLiveFromV2Ts = remoteLive;
+                    try { localStorage.setItem('palette_owner_live_v3_ts', String(remoteLive)); } catch (_) {}
+                    memberActivities = memberActivities.filter(a => getExactItemTimestampMs(a) >= remoteLive);
                     if (typeof window.startOwnerLiveActivitiesStream === 'function') {
-                        window.startOwnerLiveActivitiesStream(remoteLiveV2);
+                        window.startOwnerLiveActivitiesStream(remoteLive);
                     }
-                    updateActivitiesBadgeUI();
-                    renderUsersModalContent();
+                    shouldRefreshUi = true;
                 }
                 if (d.clearedCatCutoffs && typeof d.clearedCatCutoffs === 'object') {
                     Object.keys(d.clearedCatCutoffs).forEach(k => {
                         const v = Number(d.clearedCatCutoffs[k]) || 0;
-                        if (v > (Number(clearedCategoryCutoffs[k]) || 0)) clearedCategoryCutoffs[k] = v;
+                        if (v > (Number(clearedCategoryCutoffs[k]) || 0)) {
+                            clearedCategoryCutoffs[k] = v;
+                            shouldRefreshUi = true;
+                        }
                     });
                     try { localStorage.setItem('palette_cleared_cat_cutoffs', JSON.stringify(clearedCategoryCutoffs)); } catch (_) {}
+                }
+                if (shouldRefreshUi) {
+                    updateActivitiesBadgeUI();
+                    renderUsersModalContent();
                 }
                 if (d.oneTime12hRecoveredV9 === true) {
                     window._remote12hRecoveredV9 = true;
@@ -8086,6 +8133,7 @@
                     const data = doc.data() || {};
                     if (String(data.details || '').includes('(Hồi từ lịch sử)')) return;
                     const item = { id: doc.id, ...data };
+                    if (isOwnerActivityDismissed(item)) return;
                     if (liveFloorTs > 0 && getExactItemTimestampMs(item) < liveFloorTs) return;
                     fresh.push(item);
                 });
@@ -8212,8 +8260,9 @@
                 const d = new Date();
                 const startToday = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
                 window.ownerLiveFromV2Ts = startToday;
-                try { localStorage.setItem('palette_owner_live_v2_ts', String(startToday)); } catch (_) {}
+                try { localStorage.setItem('palette_owner_live_v3_ts', String(startToday)); } catch (_) {}
                 await db.collection("settings").doc("owner_notify_state").set({
+                    liveFromV3Ts: startToday,
                     liveFromV2Ts: startToday
                 }, { merge: true }).catch(() => {});
                 window.startOwnerLiveActivitiesStream(startToday);
@@ -8250,18 +8299,30 @@
 
             (async () => {
                 let sinceTs = Number(localStorage.getItem('palette_owner_live_v3_ts')) || 0;
+                if (sinceTs > Date.now() + 60000) sinceTs = Date.now();
                 try {
                     const stateSnap = await Promise.race([
                         db.collection("settings").doc("owner_notify_state").get({ source: 'server' }).catch(() => db.collection("settings").doc("owner_notify_state").get()),
                         new Promise(res => setTimeout(() => res(null), 2000))
                     ]);
-                    const srvSince = (stateSnap && stateSnap.exists) ? (Number(stateSnap.data()?.liveFromV3Ts) || 0) : 0;
+                    const sd = (stateSnap && stateSnap.exists) ? (stateSnap.data() || {}) : {};
+                    if (Array.isArray(sd.dismissedActIds)) mergeOwnerDismissedActIds(sd.dismissedActIds);
+                    if (sd.clearedCatCutoffs && typeof sd.clearedCatCutoffs === 'object') {
+                        Object.keys(sd.clearedCatCutoffs).forEach(k => {
+                            const v = Number(sd.clearedCatCutoffs[k]) || 0;
+                            if (v > (Number(clearedCategoryCutoffs[k]) || 0)) clearedCategoryCutoffs[k] = v;
+                        });
+                        try { localStorage.setItem('palette_cleared_cat_cutoffs', JSON.stringify(clearedCategoryCutoffs)); } catch (_) {}
+                    }
+                    const rawSrv = Math.max(Number(sd.liveFromV3Ts) || 0, Number(sd.liveFromV2Ts) || 0);
+                    const srvSince = rawSrv > Date.now() + 60000 ? Date.now() : rawSrv;
                     if (srvSince > 0) {
                         sinceTs = Math.max(sinceTs, srvSince);
                     } else if (!sinceTs) {
                         sinceTs = Date.now();
                         db.collection("settings").doc("owner_notify_state").set({
                             liveFromV3Ts: sinceTs,
+                            liveFromV2Ts: sinceTs,
                             lastAckActTs: sinceTs,
                             lastSeenActTs: sinceTs
                         }, { merge: true }).catch(() => {});
@@ -8924,9 +8985,7 @@
                                 🗑️ Xóa sạch tất cả thông báo lỗi
                             </button>
                         ` : ''}
-                        <button type="button" onclick="restoreLastThreeHoursNotifications();" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-sky-500/20 hover:bg-sky-500/35 border border-sky-300/45 text-sky-100 active:scale-95 transition shadow">
-                            ↺ Hồi thông báo 3 tiếng gần nhất
-                        </button>
+                         
                         <button type="button" onclick="retroactiveSyncAllPastLinksAndHearts(true);" class="w-full py-1 px-2 rounded-xl text-[10px] font-extrabold bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/45 text-pink-100 active:scale-95 transition shadow">
                             💖 Đồng bộ Tim/Link quá khứ
                         </button>
@@ -10937,243 +10996,7 @@
             );
         }
 
-        window.restoreLastThreeHoursNotifications = async function() {
-            if (!checkIsOwnerAccount()) return;
-            if (window._isRestoring3hNotifs) return;
-            if (!confirm("Bạn có chắc chắn muốn hồi lại toàn bộ thông báo trong 3 tiếng gần nhất (trừ các SOS đã duyệt) không?\n\n• Tin nào trong 3 tiếng qua đã bị xóa sẽ quay về.\n• Tin nào vẫn đang còn thì giữ nguyên, không nhân đôi.")) return;
-
-            window._isRestoring3hNotifs = true;
-            const nowMs = Date.now();
-            const threeHoursAgo = nowMs - (3 * 60 * 60 * 1000);
-            const ownerKey = OWNER_USER.toLowerCase();
-            const notifRef = db.collection("notifications").doc(ownerKey);
-
-            try {
-                const [actSnap, notifSnap] = await Promise.all([
-                    db.collection("activities").where("createdAt", ">=", threeHoursAgo).get({ source: 'server' }).catch(() => db.collection("activities").where("createdAt", ">=", threeHoursAgo).get()),
-                    notifRef.get({ source: 'server' }).catch(() => notifRef.get())
-                ]);
-
-                // 1. Hồi các hoạt động bị thiếu trong 3 tiếng gần nhất (trừ SOS đã duyệt & hồi từ lịch sử)
-                const existingActIdsSet = new Set((memberActivities || []).map(a => a.id).filter(Boolean));
-                const missingActs = [];
-                actSnap.forEach(doc => {
-                    const data = doc.data() || {};
-                    if (String(data.details || '').includes('(Hồi từ lịch sử)')) return;
-                    const item = { id: doc.id, ...data };
-                    const ts = getExactItemTimestampMs(item);
-                    if (ts < threeHoursAgo) return;
-                    const cat = getActivityCategory(item);
-                    if (cat === 'sos' && isApprovedSosActivity(item)) return;
-                    if (!existingActIdsSet.has(item.id)) {
-                        missingActs.push(item);
-                    }
-                });
-
-                if (missingActs.length > 0) {
-                    memberActivities = [...missingActs, ...(memberActivities || [])]
-                        .sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a))
-                        .slice(0, 2000);
-
-                    // Mở lùi mốc hiển thị về đúng 3 tiếng trước nếu đang bị chặn ở mốc mới hơn
-                    let needCutoffUpdate = false;
-                    Object.keys(clearedCategoryCutoffs || {}).forEach(k => {
-                        if ((Number(clearedCategoryCutoffs[k]) || 0) >= threeHoursAgo) {
-                            clearedCategoryCutoffs[k] = threeHoursAgo - 1;
-                            needCutoffUpdate = true;
-                        }
-                    });
-                    if (needCutoffUpdate) {
-                        try { localStorage.setItem('palette_cleared_cat_cutoffs', JSON.stringify(clearedCategoryCutoffs)); } catch (_) {}
-                        db.collection("settings").doc("owner_notify_state").set({ clearedCatCutoffs: clearedCategoryCutoffs }, { merge: true }).catch(() => {});
-                    }
-                    if (!window.ownerLiveFromV2Ts || window.ownerLiveFromV2Ts > threeHoursAgo) {
-                        window.ownerLiveFromV2Ts = threeHoursAgo;
-                        try { localStorage.setItem('palette_owner_live_v3_ts', String(threeHoursAgo)); } catch (_) {}
-                        db.collection("settings").doc("owner_notify_state").set({ liveFromV3Ts: threeHoursAgo }, { merge: true }).catch(() => {});
-                        if (typeof window.startOwnerLiveActivitiesStream === 'function') {
-                            window.startOwnerLiveActivitiesStream(threeHoursAgo);
-                        }
-                    }
-                }
-
-                // 2. Hồi các thông báo đã xóa trong 3 tiếng gần nhất vào hòm 🔔 Thông báo đã nhận (giữ nguyên cái đang còn)
-                const docData = notifSnap.exists ? (notifSnap.data() || {}) : {};
-                const currentLogs = Array.isArray(docData.logs) ? [...docData.logs] : [];
-                let dismissedKeys = Array.isArray(docData.dismissedKeys) ? [...docData.dismissedKeys] : [];
-
-                const existingIds = new Set(currentLogs.map(x => getNotifUniqueKey(x)));
-                const existingNotifActIds = new Set(currentLogs.map(x => x.activityId).filter(Boolean));
-                const existingReqIds = new Set(currentLogs.map(x => x.sourceReqId).filter(Boolean));
-                const existingBodyKeys = new Set(currentLogs.map(x => `${x.title || ''}|${x.body || ''}`));
-
-                const hasSimilarRecentLog = (uName, ts, charName = '', actTitle = '', actDetails = '', actCat = '') => {
-                    const uLow = String(uName || '').trim().toLowerCase();
-                    const cLow = String(charName || '').trim().toLowerCase();
-                    const detLow = String(actDetails || '').trim().toLowerCase();
-                    if (!uLow) return false;
-                    return currentLogs.some(x => {
-                        const xTs = Number(x.createdAt) || 0;
-                        if (Math.abs(xTs - ts) >= 15000) return false;
-                        const xTitleLow = (x.title || '').toLowerCase();
-                        const xBodyLow = (x.body || '').toLowerCase();
-                        const xText = `${xTitleLow} ${xBodyLow}`;
-                        if (!xText.includes(uLow)) return false;
-                        if (actCat === 'link') return (xTitleLow.includes('mở khóa') || xTitleLow.includes('mở link') || xTitleLow.includes('duyệt mở')) && (!cLow || xText.includes(cLow));
-                        if (actCat === 'comment') return (xTitleLow.includes('bình luận') || xTitleLow.includes('trả lời') || xTitleLow.includes('ping')) && (!cLow || xText.includes(cLow)) && (!detLow || xBodyLow.includes(detLow.slice(0, 25)));
-                        return xTitleLow.includes(String(actTitle || '').toLowerCase()) && (!detLow || xBodyLow.includes(detLow));
-                    });
-                };
-
-                const formatTs = (ms, fallbackStr = '') => {
-                    if (fallbackStr) return fallbackStr;
-                    const d = new Date(Number(ms) || Date.now());
-                    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + d.toLocaleDateString('vi-VN');
-                };
-
-                const restoredNotifs = [];
-                const keysToUndismiss = new Set();
-
-                // Từ bảng activities 3 tiếng qua
-                const acts3h = [];
-                actSnap.forEach(doc => {
-                    const d = doc.data() || {};
-                    if (String(d.details || '').includes('(Hồi từ lịch sử)')) return;
-                    const act = { id: doc.id, ...d };
-                    const ts = getExactItemTimestampMs(act);
-                    if (ts >= threeHoursAgo) acts3h.push(act);
-                });
-
-                acts3h.forEach(act => {
-                    const cat = getActivityCategory(act);
-                    const actTs = getExactItemTimestampMs(act);
-                    const actUser = act.username || '';
-                    if (isOwnerUsername(actUser)) return;
-                    if (cat === 'sos' && isApprovedSosActivity(act)) return;
-                    if (existingNotifActIds.has(act.id)) return;
-                    if (act.sourceReqId && (existingReqIds.has(act.sourceReqId) || restoredNotifs.some(x => x.sourceReqId === act.sourceReqId))) return;
-                    if (hasSimilarRecentLog(actUser, actTs, act.charName || '', act.title || '', act.details || '', cat)) return;
-
-                    if (cat === 'fail') {
-                        const id = `restored-3h-fail-${act.id}`;
-                        if (existingIds.has(id)) return;
-                        const charName = act.charName || 'Nhân vật';
-                        const reason = act.failReason || act.details || 'Không rõ lý do';
-                        const title = act.title || `Duyệt thất bại (${act.proofMode || 'Ảnh'}) ❌`;
-                        const body = `${actUser} duyệt cho "${charName}" bị từ chối. Lý do: ${reason}`;
-                        if (existingBodyKeys.has(`${title}|${body}`)) return;
-                        restoredNotifs.push({
-                            id, createdAt: actTs, title, body, time: formatTs(actTs),
-                            isFail: true, activityId: act.id, targetUsername: actUser,
-                            charId: act.charId || '', charName, modeLabel: act.proofMode || ''
-                        });
-                        keysToUndismiss.add(`act:${act.id}`);
-                        keysToUndismiss.add(`act-fail-${act.id}`);
-                        return;
-                    }
-
-                    const id = `restored-3h-${act.id}`;
-                    if (existingIds.has(id)) return;
-                    const isWebBugAct = (cat === 'web_bug');
-                    const title = isWebBugAct
-                        ? "🐞 Báo lỗi web mới!"
-                        : (cat === 'link'
-                            ? `🔓 ${act.title || 'Mở khóa link'}`
-                            : (cat === 'comment' ? `💬 ${act.title || 'Bình luận mới'}` : (cat === 'wheel' ? `🎮 ${act.title || 'Mini Game'}` : `✨ ${act.title || 'Hoạt động mới'}`)));
-                    const body = `${actUser}${act.details ? `: ${act.details}` : ''}`;
-                    if (existingBodyKeys.has(`${title}|${body}`)) return;
-                    restoredNotifs.push({
-                        id, activityId: act.id,
-                        ...(act.sourceReqId ? { sourceReqId: act.sourceReqId } : {}),
-                        ...(isWebBugAct ? { isWebBug: true } : {}),
-                        createdAt: actTs, title, body, time: formatTs(actTs)
-                    });
-                    keysToUndismiss.add(`act:${act.id}`);
-                    keysToUndismiss.add(`act-live-${act.id}`);
-                });
-
-                // Từ các yêu cầu đang chờ (Ping / Ảnh cmt / SOS chưa duyệt / Báo lỗi web) trong 3 tiếng qua
-                (pendingPencilRequests || []).forEach(req => {
-                    const ts = Number(req.createdAt) || 0;
-                    if (ts < threeHoursAgo || existingReqIds.has(req.id)) return;
-                    const id = `restored-ping-${req.id}`;
-                    const title = "Ping Feedback mới";
-                    const body = `${req.author || 'Thành viên'} đã Ping feedback cho ${req.charName || 'nhân vật'}. Mở Cửa Hàng Bút Chì để xem nhé.`;
-                    if (existingIds.has(id) || existingBodyKeys.has(`${title}|${body}`)) return;
-                    restoredNotifs.push({ id, sourceReqId: req.id, title, body, time: formatTs(ts, req.timestamp), createdAt: ts });
-                    keysToUndismiss.add(`req:${req.id}`);
-                });
-
-                (pendingCmtRewards || []).forEach(req => {
-                    const ts = Number(req.createdAt) || 0;
-                    if (ts < threeHoursAgo || existingReqIds.has(req.id)) return;
-                    if (req.username && req.charId && getRewardedPencilInfoForChar(req.username, req.charId) > 0) return;
-                    const id = `restored-cmt-${req.id}`;
-                    const info = CMT_REWARD_TYPES[req.kind] || CMT_REWARD_TYPES.noti;
-                    const title = "📸 Có ảnh cmt mới chờ duyệt!";
-                    const body = `${req.username || 'Thành viên'} vừa gửi ${info.label} cho "${req.charName || 'nhân vật'}". Mở Cửa Hàng Bút Chì để duyệt (+${req.reward || info.reward} Chì) nhé!`;
-                    if (existingIds.has(id) || existingBodyKeys.has(`${title}|${body}`)) return;
-                    restoredNotifs.push({ id, sourceReqId: req.id, title, body, time: formatTs(ts, req.timestamp), createdAt: ts });
-                    keysToUndismiss.add(`req:${req.id}`);
-                });
-
-                (pendingManualLinkRequests || []).forEach(req => {
-                    const ts = Number(req.createdAt) || 0;
-                    if (ts < threeHoursAgo || existingReqIds.has(req.id)) return;
-                    if (isCharAlreadyApprovedForUser(req.username, req.charId, ts)) return; // Bỏ qua SOS đã duyệt
-                    const id = `restored-help-${req.id}`;
-                    const title = "🆘 Có yêu cầu SOS Duyệt Link mới!";
-                    const body = `${req.username || 'Thành viên'} vừa gửi SOS kèm ảnh nhờ duyệt lại cho "${req.charName || 'nhân vật'}". Mở mục SOS & Duyệt Link để duyệt nhé!`;
-                    if (existingIds.has(id) || existingBodyKeys.has(`${title}|${body}`)) return;
-                    restoredNotifs.push({ id, sourceReqId: req.id, title, body, time: formatTs(ts, req.timestamp), createdAt: ts });
-                    keysToUndismiss.add(`req:${req.id}`);
-                });
-
-                (pendingSosReports || []).forEach(rep => {
-                    const ts = Number(rep.createdAt) || 0;
-                    if (ts < threeHoursAgo || existingReqIds.has(rep.id)) return;
-                    const id = `restored-sosbug-${rep.id}`;
-                    const title = rep.type === 'integrity_alert' ? "🚨 Cảnh báo mất Link/Tim!" : "🐞 Báo lỗi web mới!";
-                    const body = `${rep.username || 'Thành viên'}: ${String(rep.message || '').slice(0, 120)}`;
-                    if (existingIds.has(id) || existingBodyKeys.has(`${title}|${body}`)) return;
-                    restoredNotifs.push({ id, sourceReqId: rep.id, title, body, time: formatTs(ts, rep.timestamp), isWebBug: true, createdAt: ts });
-                    keysToUndismiss.add(`req:${rep.id}`);
-                });
-
-                if (restoredNotifs.length > 0) {
-                    if (!window.ownerLiveFromV2Ts || window.ownerLiveFromV2Ts > threeHoursAgo) {
-                        window.ownerLiveFromV2Ts = threeHoursAgo;
-                        try { localStorage.setItem('palette_owner_live_v3_ts', String(threeHoursAgo)); } catch (_) {}
-                        db.collection("settings").doc("owner_notify_state").set({ liveFromV3Ts: threeHoursAgo }, { merge: true }).catch(() => {});
-                    }
-                    dismissedKeys = dismissedKeys.filter(k => !keysToUndismiss.has(k));
-                    const nextLogs = trimLogsOnlyAtFirestoreByteCap(sortLogsNewestFirst([...restoredNotifs, ...currentLogs]));
-                    await notifRef.set({ logs: nextLogs, dismissedKeys }, { merge: true });
-                    const visibleNext = nextLogs.filter(item => getExactItemTimestampMs(item) >= (Number(window.ownerLiveFromV2Ts) || 0) && !String(item.body || '').includes('(Hồi từ lịch sử)'));
-                    userNotificationLogs[ownerKey] = visibleNext;
-                    if (!window.userDismissedNotifyKeys) window.userDismissedNotifyKeys = {};
-                    window.userDismissedNotifyKeys[ownerKey] = dismissedKeys;
-                    visibleNext.forEach(item => window.knownUserNotificationKeys?.add(getNotifUniqueKey(item)));
-                }
-
-                updateActivitiesBadgeUI();
-                updateOwnerUnreadActivityBadge();
-                renderUsersModalContent();
-                renderUserNotifications();
-                playPaletteTingSound();
-
-                if (missingActs.length === 0 && restoredNotifs.length === 0) {
-                    alert("✓ Thông báo trong 3 tiếng gần nhất hiện vẫn còn đầy đủ (hoặc chưa có tin bị xóa cần hồi lại)!");
-                } else {
-                    alert(`✓ Đã hồi lại ${missingActs.length} hoạt động & ${restoredNotifs.length} thông báo bị thiếu trong 3 tiếng gần nhất (đã bỏ qua các SOS đã duyệt). Những tin vẫn đang còn được giữ nguyên!`);
-                }
-            } catch (err) {
-                console.error("Lỗi hồi thông báo 3 tiếng:", err);
-                alert("Chưa thể hồi thông báo lúc này: " + (err?.message || "Kiểm tra lại kết nối / hạn mức Firebase!"));
-            } finally {
-                window._isRestoring3hNotifs = false;
-            }
-        };
+         
 
         async function restoreOwnerMissingNotifications(forceIgnoreDismissed = false) {
             if (!checkIsOwnerAccount()) return;
@@ -11614,9 +11437,13 @@
             return 'other';
         }
 
-        // Trích xuất mili-giây chuẩn xác từ mọi định dạng thông báo để không bao giờ bị sai mốc giờ
+        // Trích xuất mili-giây chuẩn xác (ưu tiên serverCreatedAt để không bị lệch do giờ thiết bị user)
         function getExactItemTimestampMs(item) {
             if (!item) return 0;
+            if (item.serverCreatedAt && typeof item.serverCreatedAt === 'object') {
+                if (typeof item.serverCreatedAt.toMillis === 'function') return item.serverCreatedAt.toMillis();
+                if (item.serverCreatedAt.seconds) return item.serverCreatedAt.seconds * 1000;
+            }
             if (item.createdAt && typeof item.createdAt === 'object') {
                 if (typeof item.createdAt.toMillis === 'function') return item.createdAt.toMillis();
                 if (item.createdAt.seconds) return item.createdAt.seconds * 1000;
@@ -11876,15 +11703,12 @@
             const result = [];
             const liveFloor = Number(window.ownerLiveFromV2Ts) || 0;
 
-            const sorted = [...memberActivities].sort((a, b) => {
-                const tA = Number(a.createdAt) || getExactItemTimestampMs(a);
-                const tB = Number(b.createdAt) || getExactItemTimestampMs(b);
-                return tB - tA;
-            });
+            const sorted = [...memberActivities].sort((a, b) => getExactItemTimestampMs(b) - getExactItemTimestampMs(a));
 
             sorted.forEach(act => {
                 if (String(act.details || '').includes('(Hồi từ lịch sử)')) return;
-                const ts = Number(act.createdAt) || getExactItemTimestampMs(act);
+                if (isOwnerActivityDismissed(act)) return;
+                const ts = getExactItemTimestampMs(act);
                 if (liveFloor > 0 && ts < liveFloor) return;
                 if (ts <= getClearedCategoryCutoff(getActivityCategory(act))) return;
                 const uid = act.id || `${act.username}_${act.title}_${ts}`;
@@ -12130,7 +11954,7 @@
                 const existingBugReqIds = new Set(trackedActs.map(a => a.sourceReqId).filter(Boolean));
                 const bugLiveFloor = Number(window.ownerLiveFromV2Ts) || 0;
                 const extraBugActs = (pendingSosReports || [])
-                    .filter(rep => rep && rep.id && !existingBugReqIds.has(rep.id) && (!bugLiveFloor || getExactItemTimestampMs(rep) >= bugLiveFloor))
+                    .filter(rep => rep && rep.id && !existingBugReqIds.has(rep.id) && !isOwnerActivityDismissed({ id: `rec-bug-${rep.id}`, sourceReqId: rep.id }) && (!bugLiveFloor || getExactItemTimestampMs(rep) >= bugLiveFloor) && getExactItemTimestampMs(rep) > getClearedCategoryCutoff('web_bug'))
                     .map(rep => ({
                         id: `rec-bug-${rep.id}`,
                         username: rep.username || "Thành viên",
@@ -12184,9 +12008,6 @@
                             </button>
                             <button type="button" onclick="testOwnerLiveActivityPing()" class="text-[10px] px-2 py-1 rounded-lg font-bold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/45 text-amber-200 active:scale-95 transition">
                                 🧪 Test tin mới
-                            </button>
-                            <button type="button" onclick="restoreLastThreeHoursNotifications()" class="text-[10px] px-2 py-1 rounded-lg font-bold bg-sky-500/20 hover:bg-sky-500/35 border border-sky-300/45 text-sky-100 active:scale-95 transition">
-                                ↺ Hồi 3h gần nhất
                             </button>
                             <button type="button" onclick="setActivitySubFilter('all')" class="text-[10px] px-2.5 py-1 rounded-lg font-extrabold active:scale-95 transition border ${activeActivitySubFilter === 'all' ? 'bg-pink-500/35 border-pink-300 text-white shadow' : 'bg-white/10 hover:bg-white/20 border-white/20 text-sky-100'}">
                                 📋 Tất cả (${allTrackedWithBugs.length})
@@ -12464,41 +12285,62 @@
             if (!confirm("Bạn có chắc chắn muốn dọn sạch danh sách hoạt động hiện tại và chỉ nhận tin mới kể từ bây giờ không?\n\n(Hoàn toàn KHÔNG ảnh hưởng dữ liệu bên tài khoản user!)")) return;
             try {
                 const newCutoff = Date.now();
-                const idsToDelete = memberActivities.map(a => a.id).filter(id => id && !String(id).startsWith('rec-'));
-                for (let i = 0; i < idsToDelete.length; i += 400) {
-                    const batch = db.batch();
-                    idsToDelete.slice(i, i + 400).forEach(id => batch.delete(db.collection("activities").doc(id)));
-                    await batch.commit();
-                }
-                if (pendingSosReports.length > 0) {
-                    for (let i = 0; i < pendingSosReports.length; i += 400) {
-                        const batch = db.batch();
-                        pendingSosReports.slice(i, i + 400).forEach(rep => {
-                            batch.delete(db.collection("sos_bug_reports").doc(rep.id));
-                        });
-                        await batch.commit();
+                const idsToDismiss = [];
+                memberActivities.forEach(a => {
+                    if (a?.id) idsToDismiss.push(String(a.id));
+                    if (a?.sourceReqId) idsToDismiss.push(`req:${a.sourceReqId}`);
+                });
+                pendingSosReports.forEach(rep => {
+                    if (rep?.id) {
+                        idsToDismiss.push(`req:${rep.id}`);
+                        idsToDismiss.push(`rec-bug-${rep.id}`);
                     }
-                    pendingSosReports = [];
-                    updateAdminLinkReviewBadge();
-                }
+                });
+
+                const idsToDelete = memberActivities.map(a => a.id).filter(id => id && !String(id).startsWith('rec-'));
+                const sosToDelete = pendingSosReports.map(rep => rep.id).filter(Boolean);
+
+                addOwnerDismissedActIds(idsToDismiss);
                 window.ownerLiveFromV2Ts = newCutoff;
                 try { localStorage.setItem('palette_owner_live_v3_ts', String(newCutoff)); } catch (_) {}
-                await db.collection("settings").doc("owner_notify_state").set({
-                    liveFromV3Ts: newCutoff,
-                    lastAckActTs: newCutoff,
-                    lastSeenActTs: newCutoff
-                }, { merge: true }).catch(() => {});
+                clearedCategoryCutoffs['all'] = newCutoff;
+                try { localStorage.setItem('palette_cleared_cat_cutoffs', JSON.stringify(clearedCategoryCutoffs)); } catch (_) {}
 
-                markClearedCategoryCutoff('all', newCutoff);
                 memberActivities = [];
+                pendingSosReports = [];
                 ownerUnreadActivitiesCount = 0;
                 activeActivitySubFilter = 'all';
-                if (typeof window.startOwnerLiveActivitiesStream === 'function') {
-                    window.startOwnerLiveActivitiesStream(newCutoff);
-                }
+                updateAdminLinkReviewBadge();
                 updateOwnerUnreadActivityBadge();
                 updateActivitiesBadgeUI();
                 renderUsersModalContent();
+
+                await db.collection("settings").doc("owner_notify_state").set({
+                    liveFromV3Ts: newCutoff,
+                    liveFromV2Ts: newCutoff,
+                    lastAckActTs: newCutoff,
+                    lastSeenActTs: newCutoff,
+                    clearedCatCutoffs: clearedCategoryCutoffs,
+                    dismissedActIds: Array.from(window.ownerDismissedActIds || [])
+                }, { merge: true }).catch(() => {});
+
+                if (typeof window.startOwnerLiveActivitiesStream === 'function') {
+                    window.startOwnerLiveActivitiesStream(newCutoff);
+                }
+
+                try {
+                    for (let i = 0; i < idsToDelete.length; i += 400) {
+                        const batch = db.batch();
+                        idsToDelete.slice(i, i + 400).forEach(id => batch.delete(db.collection("activities").doc(id)));
+                        await batch.commit();
+                    }
+                    for (let i = 0; i < sosToDelete.length; i += 400) {
+                        const batch = db.batch();
+                        sosToDelete.slice(i, i + 400).forEach(id => batch.delete(db.collection("sos_bug_reports").doc(id)));
+                        await batch.commit();
+                    }
+                } catch (_) {}
+
                 alert("Đã dọn sạch! Từ giờ bảng chỉ cập nhật các hoạt động mới phát sinh nhé.");
             } catch (err) {
                 console.error("Lỗi xóa hoạt động:", err);
@@ -12509,22 +12351,29 @@
         async function deleteSingleActivity(actId) {
             if (!checkIsOwnerAccount() || !actId) return;
             try {
+                const targetAct = memberActivities.find(a => a.id === actId);
+                const dismissBatch = [String(actId)];
+                if (targetAct?.sourceReqId) dismissBatch.push(`req:${targetAct.sourceReqId}`);
+                if (String(actId).startsWith('rec-bug-')) {
+                    dismissBatch.push(`req:${String(actId).slice('rec-bug-'.length)}`);
+                }
+                addOwnerDismissedActIds(dismissBatch);
+
+                memberActivities = memberActivities.filter(a => a.id !== actId);
                 if (String(actId).startsWith('rec-bug-')) {
                     const bugId = String(actId).slice('rec-bug-'.length);
-                    await db.collection("sos_bug_reports").doc(bugId).delete().catch(() => {});
                     pendingSosReports = pendingSosReports.filter(r => r.id !== bugId);
                     updateAdminLinkReviewBadge();
+                    db.collection("sos_bug_reports").doc(bugId).delete().catch(() => {});
                 } else if (!String(actId).startsWith('rec-')) {
-                    const targetAct = memberActivities.find(a => a.id === actId);
                     if (targetAct?.sourceReqId) {
-                        db.collection("sos_bug_reports").doc(targetAct.sourceReqId).delete().catch(() => {});
                         pendingSosReports = pendingSosReports.filter(r => r.id !== targetAct.sourceReqId);
                         updateAdminLinkReviewBadge();
+                        db.collection("sos_bug_reports").doc(targetAct.sourceReqId).delete().catch(() => {});
                     }
-                    await db.collection("activities").doc(actId).delete().catch(() => {});
+                    db.collection("activities").doc(actId).delete().catch(() => {});
                 }
-                memberActivities = memberActivities.filter(a => a.id !== actId);
-                ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => getExactItemTimestampMs(a) > ownerAckActTs).length;
                 updateOwnerUnreadActivityBadge();
                 updateActivitiesBadgeUI();
                 renderUsersModalContent();
@@ -12559,31 +12408,47 @@
             if (!confirm(`Bạn có chắc muốn xóa toàn bộ ${totalCount} thông báo trong mục "${labels[category] || category}" không?\n\n(Chỉ xóa thông báo hiển thị của Chủ Web, các mục khác và toàn bộ dữ liệu bên tài khoản user vẫn giữ nguyên 100%!)`)) return;
 
             try {
-                const realIds = targetActs.map(a => a.id).filter(id => id && !String(id).startsWith('rec-'));
-                for (let i = 0; i < realIds.length; i += 400) {
-                    const batch = db.batch();
-                    realIds.slice(i, i + 400).forEach(id => {
-                        batch.delete(db.collection("activities").doc(id));
+                const dismissBatch = [];
+                targetActs.forEach(a => {
+                    if (a?.id) dismissBatch.push(String(a.id));
+                    if (a?.sourceReqId) dismissBatch.push(`req:${a.sourceReqId}`);
+                });
+                const sosToDelete = (category === 'web_bug') ? pendingSosReports.map(r => r.id).filter(Boolean) : [];
+                if (category === 'web_bug') {
+                    sosToDelete.forEach(id => {
+                        dismissBatch.push(`req:${id}`);
+                        dismissBatch.push(`rec-bug-${id}`);
                     });
-                    await batch.commit();
-                }
-                if (category === 'web_bug' && pendingSosReports.length > 0) {
-                    for (let i = 0; i < pendingSosReports.length; i += 400) {
-                        const batch = db.batch();
-                        pendingSosReports.slice(i, i + 400).forEach(rep => {
-                            batch.delete(db.collection("sos_bug_reports").doc(rep.id));
-                        });
-                        await batch.commit();
-                    }
                     pendingSosReports = [];
                     updateAdminLinkReviewBadge();
                 }
+
+                const realIds = targetActs.map(a => a.id).filter(id => id && !String(id).startsWith('rec-'));
+                addOwnerDismissedActIds(dismissBatch);
                 markClearedCategoryCutoff(category, Date.now());
                 memberActivities = memberActivities.filter(a => getActivityCategory(a) !== category);
-                ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => (Number(a.createdAt) || 0) > ownerAckActTs).length;
+                ownerUnreadActivitiesCount = getTrackedActivitiesSinceBaseline().filter(a => getExactItemTimestampMs(a) > ownerAckActTs).length;
                 updateOwnerUnreadActivityBadge();
                 updateActivitiesBadgeUI();
                 renderUsersModalContent();
+
+                try {
+                    for (let i = 0; i < realIds.length; i += 400) {
+                        const batch = db.batch();
+                        realIds.slice(i, i + 400).forEach(id => {
+                            batch.delete(db.collection("activities").doc(id));
+                        });
+                        await batch.commit();
+                    }
+                    for (let i = 0; i < sosToDelete.length; i += 400) {
+                        const batch = db.batch();
+                        sosToDelete.slice(i, i + 400).forEach(id => {
+                            batch.delete(db.collection("sos_bug_reports").doc(id));
+                        });
+                        await batch.commit();
+                    }
+                } catch (_) {}
+
                 playPaletteTingSound();
                 alert(`✓ Đã xóa sạch thông báo mục "${labels[category] || category}"! Dữ liệu tài khoản user không bị ảnh hưởng.`);
             } catch (e) {
